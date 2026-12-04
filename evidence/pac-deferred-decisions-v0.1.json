@@ -1,0 +1,50 @@
+{
+  "schema": "pac.evidence.deferred-decisions/v1",
+  "parent": "ac8209c8e8f7c899a3fc8f5bf45953947738616a",
+  "node": "24.22.3",
+  "scope": "generated scoped durable SQLite enqueue + one separate terminal decision on a created row, synthetic only",
+  "domains": [
+    "eShop-derived reservation/confirm/decline with exact stock restoration",
+    "independent CRM contact review"
+  ],
+  "rootRepeat": {
+    "tests": 10,
+    "browser": {
+      "version": "158.0.8127.107",
+      "fourViewportCases": [
+        1365,
+        390,
+        1365,
+        390
+      ],
+      "real202": true,
+      "pendingVisible": true,
+      "terminalSameOriginAPIReadback": true,
+      "terminalAutoRefresh": false,
+      "nonLoopbackRequests": 0
+    },
+    "tlc": {
+      "statesPerDomain": 12,
+      "partialEnqueueMutant": "RecordJobParity violated",
+      "partialSettlementMutant": "RecordJobParity violated"
+    },
+    "cases": [
+      "authorization before scoped queue limit",
+      "atomic reservation, enqueue and receipt",
+      "decline restores original reserved units exactly once",
+      "competing resolvers and retained response after crashed resolver",
+      "both stock and outcome roll back after late receipt failure"
+    ]
+  },
+  "workerRegressions": {
+    "totalIncludingNew": 209,
+    "legacyConnectedCheckout": "pass"
+  },
+  "limits": [
+    "one decision only; no general workflow engine or automatic worker/lease",
+    "no production identity, real provider payment, fulfillment, or full product",
+    "no Dapr/Postgres or deployment",
+    "no automatic terminal UI refresh",
+    "bounded TLA+ models; no refinement, Lean/Dafny or liveness proof"
+  ]
+}

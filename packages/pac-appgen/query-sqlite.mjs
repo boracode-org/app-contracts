@@ -53,9 +53,10 @@ function ddl(plan,entity) {
 
 // Explicit synthetic fixture ingestion for independent verification. Refuses to overwrite,
 // validates all types and same-tenant references, and never inserts opaque SQL/schema.
-export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash}={}) {
+export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash,deferred=false}={}) {
   if(commandHash!==undefined&&(typeof commandHash!=='string'||!/^[a-f0-9]{64}$/.test(commandHash)))
     throw Error('Invalid command fixture plan hash');
+  if(typeof deferred!=='boolean'||deferred&&commandHash===undefined)throw Error('Invalid deferred fixture options');
   createQueryEngine(plan,snapshot); // Validates the complete typed data and reference keys.
   closeSync(openSync(path,'wx',0o600));
   const db=new DatabaseSync(path,options);
@@ -67,6 +68,10 @@ export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash}={}) {
       db.exec('CREATE TABLE "pac_q_command_manifest" (plan_hash TEXT NOT NULL CHECK (length(plan_hash)=64)) STRICT');
       db.prepare('INSERT INTO "pac_q_command_manifest" VALUES (?)').run(commandHash);
       db.exec('CREATE TABLE "pac_q_command_receipts" (tenant BLOB NOT NULL, actor BLOB NOT NULL, key TEXT NOT NULL, request_hash TEXT NOT NULL, response TEXT NOT NULL, PRIMARY KEY (tenant, actor, key)) STRICT, WITHOUT ROWID');
+    }
+    if(deferred){
+      db.exec('CREATE TABLE "pac_q_decisions" (tenant BLOB NOT NULL, command TEXT NOT NULL, id TEXT NOT NULL, target BLOB NOT NULL, linked BLOB, put_back INTEGER CHECK (put_back > 0), outcome TEXT, response TEXT, CHECK ((linked IS NULL) = (put_back IS NULL)), CHECK ((outcome IS NULL) = (response IS NULL)), PRIMARY KEY (tenant, command, id), UNIQUE (tenant, command, target)) STRICT, WITHOUT ROWID');
+      db.exec('CREATE INDEX "pac_q_pending_decisions" ON "pac_q_decisions" (tenant, command, id) WHERE outcome IS NULL');
     }
     for(const entity of plan.entities) db.exec(ddl(plan,entity));
     for(const entity of plan.entities) {

@@ -19,6 +19,8 @@ Use the normal App Contract build:
 
 The existing generated synthetic command API accepts the expected related revision, unique request key and typed inputs. First it checks the authenticated principal, current related row, scope, revision and guards. Then it inserts the new row, optionally updates the existing row, and persists the exact response bytes in one transaction. A repeat with the same key and identical payload returns the same prior ID and result, even after process restart, provided the caller still holds the required scope. A conflicting payload, stale revision, guard violation or failed receipt write does not create a row or partially update the related one. A command can read only the release-authorized source fields. SQL values are bound parameters.
 
+An optional [deferred decision](DEFERRED-DECISIONS.md) returns HTTP 202 after atomically enqueuing a separately authorized decision.
+
 An acknowledgement failure is visibly different from a rule rejection: **Retry same request** sends the body and key the browser already submitted, with no hidden retry. The browser does not invent records, infer that a submission succeeded, or treat a display rule as authorization.
 
 ## Evidence and limits

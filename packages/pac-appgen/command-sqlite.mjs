@@ -52,7 +52,7 @@ function canAct(entity,cmd,row,actor) {
 // including the receipt ledger and its plan binding, are created in a new DB transaction.
 export function createSQLiteCommandFixture(readPlan,commandPlan,snapshot,path) {
   commandScope(readPlan,commandPlan);
-  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan)});
+  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan),deferred:commandPlan.commands.some(c=>c.defer)});
 }
 export function createSQLiteCommandEngine(readSource,commandSource,path) {
   commandScope(readSource,commandSource);
@@ -66,6 +66,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       const seen=db.prepare('SELECT plan_hash FROM '+quote(name)+' LIMIT 2').all();
       if(seen.length!==1||seen[0].plan_hash!==hash)throw Error('Command store plan binding mismatch');
     }
+    if(commandPlan.commands.some(c=>c.defer))db.prepare('SELECT command, id, target, linked, put_back, outcome, response FROM pac_q_decisions LIMIT 0');
   }catch(error){db.close();throw error;}
   function authority(actor,name){
     if(!validActor(actor))return null;
@@ -258,10 +259,13 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
          cmd.create.nonblank.some(i=>initial[i].trim().length===0))return err('COMMAND_CONSTRAINT');
       if(!canAct(target,cmd.create,initial,actor))return denied();
       const project=(definition,fields,values)=>Object.fromEntries(definition.project.map(i=>[fields[i].name,values[i]]));
+      if(cmd.defer&&db.prepare('SELECT count(*) AS n FROM pac_q_decisions').get().n>=MAX_RECEIPTS)
+        return err('COMMAND_UNAVAILABLE');
+      const job=cmd.defer?{id:randomUUID(),status:'pending'}:null;
       const response={ok:true,records:{
         [record.alias]:{id:expected[0].id,revision:row.revision+(record.set.length?1:0),record:project(record,entity.fields,after)},
         created:{id,revision:0,record:project(cmd.create,target.fields,initial)}
-      }};
+      },...(job?{job}:{})};
       const bytes=prepareReceipt(response);
       if(typeof bytes!=='string')return bytes;
       if(record.set.length)update(record,row,assigned);
@@ -269,7 +273,72 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       const wrote=db.prepare('INSERT INTO '+table(target)+' ('+columns.join(', ')+') VALUES ('+columns.map(()=>'?').join(', ')+')')
         .run(...target.fields.map((field,i)=>toStore(field,initial[i])));
       if(wrote.changes!==1)throw Error('Expected exactly one created entity row');
+      if(job) {
+        const reverse=cmd.defer.reverse;
+        db.prepare('INSERT INTO pac_q_decisions (tenant, command, id, target, linked, put_back) VALUES (?,?,?,?,?,?)')
+          .run(toStore(genericId,actor.tenant),cmd.name,job.id,toStore(genericId,id),
+            reverse?row.key:null,reverse?args[reverse.arg]:null);
+      }
       retain(keys,hash,bytes);
+      return response;
+    });
+  }
+  function activeDecision(actor,name) {
+    if(!validActor(actor))return null;
+    const cmd=queries.get(name);
+    if(!cmd?.defer||!cmd.defer.roles.includes(actor.role))return null;
+    const target=readPlan.entities[cmd.create.entity];
+    return own(target.access,actor.role)?{cmd,target,scope:{entity:cmd.create.entity,owner:null,set:[{at:cmd.defer.at}]}}:null;
+  }
+  function pending(actor,name,input) {
+    const auth=activeDecision(actor,name);
+    if(!auth)return denied();
+    if(!shape(input,['limit'])||!Number.isInteger(input.limit)||input.limit<1||input.limit>25)return err('COMMAND_INPUT');
+    const {cmd,target}=auth, col=i=>'q.'+quote(target.fields[i].name);
+    const where=['j.tenant=?','j.command=?','j.outcome IS NULL',col(cmd.defer.at)+'=?'];
+    const params=[toStore(genericId,actor.tenant),cmd.name,toStore(target.fields[cmd.defer.at],cmd.defer.pending)];
+    for(const test of target.access[actor.role].where){
+      where.push(col(test.index)+'=?');
+      params.push(toStore(target.fields[test.index],test.actor?actor.id:test.value));
+    }
+    const rows=db.prepare('SELECT j.id, j.target FROM pac_q_decisions AS j INNER JOIN '+table(target)+
+      ' AS q ON '+col(target.tenant)+'=j.tenant AND '+col(target.id)+'=j.target WHERE '+
+      where.join(' AND ')+' ORDER BY j.id LIMIT ?').all(...params,input.limit);
+    return {ok:true,items:rows.map(r=>({id:r.id,target:fromStore(genericId,r.target)}))};
+  }
+  function resolve(actor,name,input) {
+    const auth=activeDecision(actor,name);
+    if(!auth)return denied();
+    if(!shape(input,['id','decision'])||!validValue(genericId,input.id)||typeof input.decision!=='string'||
+      !own(auth.cmd.defer.decisions,input.decision))return err('COMMAND_INPUT');
+    const {cmd,target,scope}=auth;
+    const keys=[toStore(genericId,actor.tenant),cmd.name,input.id];
+    return transact(true,()=>{
+      const job=db.prepare('SELECT target, linked, put_back, outcome, response FROM pac_q_decisions WHERE tenant=? AND command=? AND id=?').get(...keys);
+      if(!job)return denied();
+      const id=fromStore(genericId,job.target), row=scopedRow(actor,target,scope,id);
+      if(!row)return denied();
+      if(job.outcome!==null) return job.outcome===input.decision?JSON.parse(job.response):err('COMMAND_KEY_REUSED');
+      if(row.before[cmd.defer.at]!==cmd.defer.pending||row.revision===MAX_REVISION)return err('COMMAND_STALE');
+      const after=[...row.before], state=cmd.defer.decisions[input.decision];
+      after[cmd.defer.at]=state;
+      if(!canAct(target,scope,after,actor))return denied();
+      const response={ok:true,id:input.id,target:id,decision:input.decision,state,revision:row.revision+1};
+      const reverse=cmd.defer.reverse;
+      if(reverse?.decision===input.decision) {
+        const related=readPlan.entities[reverse.entity];
+        const sourceScope={entity:reverse.entity,owner:null,set:[{at:reverse.at}]};
+        const source=scopedRow(actor,related,sourceScope,fromStore(genericId,job.linked));
+        if(!source)return denied();
+        const delta=job.put_back,next=source.before[reverse.at]+delta;
+        if(!Number.isSafeInteger(delta)||delta<=0||!validValue(related.fields[reverse.at],next))return err('COMMAND_CONSTRAINT');
+        if(source.revision===MAX_REVISION)return err('COMMAND_STALE');
+        update(sourceScope,source,[toStore(related.fields[reverse.at],next)]);
+      }
+      update(scope,row,[toStore(target.fields[cmd.defer.at],state)]);
+      const changed=db.prepare('UPDATE pac_q_decisions SET outcome=?, response=? WHERE tenant=? AND command=? AND id=? AND outcome IS NULL')
+        .run(input.decision,JSON.stringify(response),...keys);
+      if(changed.changes!==1)throw Error('Unexpected deferred decision race');
       return response;
     });
   }
@@ -321,5 +390,5 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       return response;
     });
   }
-  return Object.freeze({revision,run,close:()=>db.close()});
+  return Object.freeze({revision,run,pending,resolve,close:()=>db.close()});
 }

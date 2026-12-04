@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
 import {compileCreateCommand,sameCreateAuthority} from './create-command-compile.mjs';
+import {deferredFormalArtifacts} from './deferred-formal.mjs';
 import {atomicFormalArtifacts} from './atomic-command-formal.mjs';
 import {fieldPlan} from '../pac-compiler/query-profile.mjs';
 import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
@@ -105,6 +106,18 @@ export function composeCommandProfiles(leaves,query,app,release) {
   }
   for(const command of commands.values()) for(const record of participants(command))
     need(record.set.every(entry=>!ownership.get(record.entity)?.has(entry.at)),command.name+' shared owner field not writable');
+  const deferred=new Map();
+  for(const command of commands.values())if(command.defer){
+    const entity=command.create.entity;
+    need(!deferred.has(entity),command.name+' only one lifecycle per typed entity is supported');
+    deferred.set(entity,command.defer.at);
+  }
+  for(const command of commands.values()){
+    if(command.creation&&deferred.has(command.create.entity))
+      need(command.defer,command.name+' all creates for a lifecycle entity must enqueue the same decision');
+    for(const record of participants(command))
+      need(record.set.every(entry=>deferred.get(record.entity)!==entry.at),command.name+' lifecycle state only writable by decision');
+  }
   const rules=release.commandEffects;
   if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
   for(const [name,cmd] of commands){
@@ -129,7 +142,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
   return {plan,profiles:profiles.sort((a,b)=>cmp(a.id,b.id)),manifest:{
     schema:COMMAND_PLAN,sha256:sha(bytes),readPlanSha256:query.manifest.sha256,
     commands:plan.commands.map(c=>c.name)
-  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan)}};
+  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan),...deferredFormalArtifacts(plan)}};
 }
 
 const obj=(properties)=>({type:'object',required:Object.keys(properties),additionalProperties:false,properties});
@@ -159,7 +172,7 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       const responseShape=withRecord=>obj({ok:{const:true},records:obj({
         ...keyed(record=>withRecord?rowSchema(record):metadata).properties,
         ...(withRecord&&cmd.creation?{created:obj(rowSchema(cmd.create))}:{})
-      })});
+      }),...(withRecord&&cmd.defer?{job:obj({id:idSchema,status:{const:'pending'}})}:{})});
       const protection={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,
         'x-pac-atomic-records':cmd.authority.records,...(cmd.creation?{'x-pac-create':cmd.authority.create}:{})};
       const failures={
@@ -170,13 +183,32 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       api.paths[path]={post:{operationId:cmd.name,...protection,
         requestBody:{required:true,...payload(obj({records:keyed(()=>metadata),
           key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},
-        responses:{200:{description:cmd.creation?'Created or exact prior committed result':'Atomically applied or exact prior result',...payload(responseShape(true))},
+        responses:{[cmd.defer?202:200]:{description:cmd.defer?'Created and queued, or exact prior acceptance':cmd.creation?'Created or exact prior committed result':'Atomically applied or exact prior result',...payload(responseShape(true))},
           422:{description:'Typed guard or constraint failed'},...failures}
       }};
       api.paths[revisionPath]={post:{operationId:revisionId,...protection,
         requestBody:{required:true,...payload(obj({records:keyed(()=>({id:idSchema}))}))},
         responses:{200:{description:'Current authorized revisions after binding validation; no mutation',...payload(responseShape(false))},...failures}
       }};
+      if(cmd.defer) {
+        const granted={security:[{queryToken:[]}],'x-pac-roles':cmd.defer.roles};
+        const operation=kind=>cmd.name+'_'+kind;
+        for(const kind of ['pending','resolve']){
+          if(own(api.paths,path+'/'+kind)||seen.has(operation(kind)))throw Error('Deferred API collision: '+operation(kind));
+          seen.add(operation(kind));
+        }
+        api.paths[path+'/pending']={post:{operationId:operation('pending'),...granted,
+          requestBody:{required:true,...payload(obj({limit:{type:'integer',minimum:1,maximum:25}}))},
+          responses:{200:{description:'Authorized pending work only',...payload(obj({ok:{const:true},items:{type:'array',maxItems:25,
+            items:obj({id:idSchema,target:idSchema})}}))},...failures}
+        }};
+        api.paths[path+'/resolve']={post:{operationId:operation('resolve'),...granted,
+          requestBody:{required:true,...payload(obj({id:idSchema,decision:{type:'string',enum:Object.keys(cmd.defer.decisions)}}))},
+          responses:{200:{description:'Applied decision or exact replay',...payload(obj({ok:{const:true},id:idSchema,
+            target:idSchema,revision:rev,decision:{type:'string',enum:Object.keys(cmd.defer.decisions)},state:{enum:Object.values(cmd.defer.decisions),type:'string'}}))},
+            ...failures}
+        }};
+      }
       continue;
     }
     const record=Object.fromEntries(cmd.project.map(i=>readPlan.entities[cmd.entity].fields[i]).map(f=>[f.name,fieldSchema(f)]));

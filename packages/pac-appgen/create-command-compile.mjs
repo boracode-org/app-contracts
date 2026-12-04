@@ -1,3 +1,4 @@
+import {compileDeferred} from './deferred-compile.mjs';
 import {fieldPlan} from '../pac-compiler/query-profile.mjs';
 import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
 const ident=x=>typeof x==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(x)&&!['created','constructor','prototype'].includes(x);
@@ -10,7 +11,7 @@ const registry=(o,max)=>object(o)&&Object.keys(o).length<=max&&Object.keys(o).ev
 const canonical=x=>Array.isArray(x)?x.map(canonical):object(x)?Object.fromEntries(sorted(x).map(k=>[k,canonical(x[k])])):x;
 
 export function compileCreateCommand(name,cmd,query,app,path){
-  need(shape(cmd,['records','create','roles','input','before','set','returns']),path+' shape');
+  need(shape(cmd,['records','create','roles','input','before','set','returns'],['defer']),path+' shape');
   need(registry(cmd.records,1)&&Object.keys(cmd.records).length===1,path+' one existing linked record is required');
   need(list(cmd.roles,16)&&cmd.roles.length>0&&unique(cmd.roles)&&
     cmd.roles.every(r=>typeof r==='string'&&own(app.roles,r)),path+' roles');
@@ -90,27 +91,30 @@ export function compileCreateCommand(name,cmd,query,app,path){
     need(shape(entry,['op','rhs'])&&(entry.op==='assign'||numeric(field)&&['add','sub'].includes(entry.op)),p+' unsupported assignment');
     return {at,op:entry.op,rhs:operand(entry.rhs,field,p,false)};
   });
+  const defer=own(cmd,'defer')?compileDeferred(cmd.defer,target,roles,init,{entity:record,index:recordIndex,owner:recordOwner,set,input},path+'.defer'):null;
   need(shape(cmd.returns,['created',alias]),path+' return projections');
   const project=(entity,fields)=>{
     need(list(fields,16)&&unique(fields)&&fields.every(f=>roleVisible(entity,entitySlot(entity,f))),path+' unreadable output');
     return fields.map(f=>entitySlot(entity,f)).sort((a,b)=>a-b);
   };
   return {
-    name,creation:true,roles,input,before,
+    name,creation:true,roles,input,before,...(defer?{defer:defer.plan}:{}),
     records:[{alias,entity:recordIndex,owner:recordOwner,set,project:project(record,cmd.returns[alias])}],
     create:{entity:createIndex,owner,init,nonblank:nonblank.map(f=>entitySlot(target,f)),project:project(target,cmd.returns.created)},
     authority:{roles,records:{[alias]:{entity:record.name,scope:{kind,...(recordOwner===null?{}:{field:selected.scope.field})},
-      fields:sorted(cmd.set[alias])}},create:{entity:target.name,owner:created.owner,fields:sorted(created.fields)},links,data:'synthetic'}
+      fields:sorted(cmd.set[alias])}},create:{entity:target.name,owner:created.owner,fields:sorted(created.fields)},links,data:'synthetic',...(defer?{defer:defer.authority}:{})}
   };
 }
 export function sameCreateAuthority(got,want) {
-  if(!shape(got,['roles','records','create','links','data'])||!Array.isArray(got.roles)||!Array.isArray(got.links)||
+  if(!shape(got,['roles','records','create','links','data',...(want.defer?['defer']:[])])||!Array.isArray(got.roles)||!Array.isArray(got.links)||
     !shape(got.records,Object.keys(want.records))||!shape(got.create,['entity','owner','fields'])||
     !Array.isArray(got.create.fields))return false;
   for(const row of Object.values(got.records))if(!shape(row,['entity','scope','fields'])||!Array.isArray(row.fields))return false;
+  if(want.defer&&(!shape(got.defer,['field','pending','decisions','roles',...(want.defer.reverse?['reverse']:[])])||!Array.isArray(got.defer.roles)))return false;
   const normalize=x=>canonical({...x,roles:[...x.roles].sort(cmp),
     records:Object.fromEntries(Object.entries(x.records).map(([alias,row])=>[alias,{...row,fields:[...row.fields].sort(cmp)}])),
     create:{...x.create,fields:[...x.create.fields].sort(cmp)},
+    ...(x.defer?{defer:{...x.defer,roles:[...x.defer.roles].sort(cmp)}}:{}),
     links:x.links.map(canonical).sort((a,b)=>cmp(JSON.stringify(a),JSON.stringify(b)))});
   return JSON.stringify(normalize(got))===JSON.stringify(normalize(want));
 }

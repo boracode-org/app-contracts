@@ -1,0 +1,5 @@
+{
+  "command":"create_account_contact",
+  "defer":{"field":"status","pending":"awaiting_review","roles":["manager"],"decisions":{"qualify":"qualified","archive":"archived"}},
+  "release":{"field":"status","pending":"awaiting_review","roles":["manager"],"decisions":{"qualify":"qualified","archive":"archived"}}
+}

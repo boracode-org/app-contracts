@@ -1,6 +1,6 @@
 // Fetch-standard adapter. Route claims must come from the host's authentication, never JSON.
 const readPath = /^\/queries\/([a-z][a-z0-9_]{0,31})$/;
-const writePath = /^\/commands\/([a-z][a-z0-9_]{0,31})(\/revision)?$/;
+const writePath = /^\/commands\/([a-z][a-z0-9_]{0,31})(\/(?:revision|pending|resolve))?$/;
 const MAX_BODY = 16_384;
 const response = (status, body, more = {}) => new Response(JSON.stringify(body), {
   status,
@@ -50,12 +50,12 @@ function createJSONHandler(engine, authenticate, write) {
     if (url.search) return response(400,{ok:false,code:prefix+'_INPUT'});
     const parsed = await jsonBody(request,prefix);
     if (parsed.status) return response(parsed.status,{ok:false,code:parsed.code});
-    const body = write&&match[2]
-      ? (typeof engine.revision==='function'?engine.revision(actor,match[1],parsed.value):{ok:false,code:'COMMAND_UNAVAILABLE'})
-      : engine.run(actor,match[1],parsed.value);
-    const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_TARGET_MISMATCH:409,COMMAND_UNAVAILABLE:503}:
+    const operation=write&&match[2]?match[2].slice(1):'run';
+    const body=typeof engine[operation]==='function'
+      ?engine[operation](actor,match[1],parsed.value):{ok:false,code:operation==='revision'?'COMMAND_UNAVAILABLE':'NOT_FOUND'};
+    const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_TARGET_MISMATCH:409,COMMAND_UNAVAILABLE:503,NOT_FOUND:404}:
       {QUERY_DENIED:403,QUERY_INPUT:400};
-    const status=body.ok?200:Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
+    const status=body.ok?(write&&operation==='run'&&body.job?.status==='pending'?202:200):Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
     return response(status,body);
   };
 }

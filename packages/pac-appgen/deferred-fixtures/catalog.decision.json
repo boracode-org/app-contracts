@@ -1,0 +1,5 @@
+{
+  "command":"create_stock_order",
+  "defer":{"field":"status","pending":"awaiting_decision","roles":["payment_service"],"decisions":{"confirm":"confirmed","decline":"declined"},"reverse":{"decision":"decline","field":"on_hand"}},
+  "release":{"field":"status","pending":"awaiting_decision","roles":["payment_service"],"decisions":{"confirm":"confirmed","decline":"declined"},"reverse":{"decision":"decline","field":"on_hand","entity":"product","scope":"tenant"}}
+}
