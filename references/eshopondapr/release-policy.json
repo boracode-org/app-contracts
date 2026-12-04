@@ -1,0 +1,62 @@
+{
+  "profile": "synthetic_only",
+  "agentExecution": "off",
+  "effects": {
+    "submit_order": {
+      "service": "ordering",
+      "roles": [
+        "buyer"
+      ],
+      "data": "synthetic"
+    },
+    "expire_grace_period": {
+      "service": "clock",
+      "roles": [
+        "clock_service"
+      ],
+      "data": "synthetic"
+    },
+    "buyer_cancel": {
+      "service": "ordering",
+      "roles": [
+        "buyer"
+      ],
+      "data": "synthetic"
+    },
+    "stock_confirmed": {
+      "service": "catalog",
+      "roles": [
+        "catalog_service"
+      ],
+      "data": "synthetic"
+    },
+    "stock_rejected": {
+      "service": "catalog",
+      "roles": [
+        "catalog_service"
+      ],
+      "data": "synthetic"
+    },
+    "payment_succeeded": {
+      "service": "payment",
+      "roles": [
+        "payment_service"
+      ],
+      "data": "synthetic"
+    },
+    "payment_failed": {
+      "service": "payment",
+      "roles": [
+        "payment_service"
+      ],
+      "data": "synthetic"
+    },
+    "ship_order": {
+      "service": "fulfillment",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "data": "synthetic"
+    }
+  }
+}

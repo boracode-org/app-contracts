@@ -1,0 +1,46 @@
+{
+  "schema": "pac.reference.evidence/v1",
+  "source": {
+    "upstream": "ad9a07b4d2b4aa564c53bcefcca25744642dc243",
+    "pac": "5c6e2cdacc1eebf8403031aab72390bb9f58614a"
+  },
+  "node": "v24.22.3",
+  "scope": "source-linked reverse specification and single-order synthetic state projection",
+  "inventory": {
+    "journeys": 18,
+    "evidenceAnchors": 67,
+    "customerRoutes": 6,
+    "upstreamExecuted": false
+  },
+  "compiler": {
+    "untouched": true,
+    "passed": true,
+    "states": 7,
+    "commands": 8,
+    "generatedTests": {
+      "passed": 75,
+      "failed": 0
+    },
+    "independentChecks": {
+      "passed": 13,
+      "failed": 0
+    },
+    "implementationVectorsInTests": 7,
+    "unqualifiedFutureRuntimeGates": 8,
+    "wholeApplicationGenerated": false
+  },
+  "blockers": [
+    "reference proposal and catalog, UX and effects schemas are not app-composer inputs",
+    "runtime value types only integer and boolean in this compiler",
+    "command schema drops neither unknown trigger nor new field types; rejects both",
+    "single aggregate lacks row-owner binding",
+    "no entity queries/collections, timers, notification projections, rendered view tree or payment adapter verified"
+  ],
+  "checkedPolicy": "synthetic_only",
+  "externalEffects": false,
+  "repro": [
+    "node packages/pac-appgen/build.mjs references/eshopondapr/ordering.pac.json references/eshopondapr/scenarios.json /tmp/eshop-order-proof",
+    "node --test /tmp/eshop-order-proof/*.test.mjs",
+    "PAC_ESHOP_SOURCE=/path/to/pinned/eshop node references/eshopondapr/independent-check.mjs /tmp/eshop-order-proof"
+  ]
+}

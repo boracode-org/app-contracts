@@ -1,0 +1,23 @@
+{
+  "schema": "pac.proposal.workflow-effects/v1",
+  "status": "authoring-shape-not-lowered",
+  "workflow": "ordering.pac.json",
+  "aggregate": {"entity":"Order","key":"requestId","owner":"buyerId","revision":"monotone integer"},
+  "snapshot": {"source":"own_basket","persist":["buyerId","safeShippingAddress","lines","totals"],"exclude":["PAN","CVV","raw checkout token","credentials"]},
+  "effects": {
+    "submit_order": {"dispatch":"transactional-outbox","receive":"checkout_accepted","acceptance":"202_with_stable_request_receipt","key":["buyerId","requestId"],"also":["write_order_snapshot","schedule_grace_expiry","add_order_projection","clear_exact_submitted_basket_revision"]},
+    "expire_grace_period": {"dispatch":"durable-timer","afterSeconds":10,"expectedState":"submitted","also":["request_inventory_reservation"]},
+    "stock_confirmed": {"dispatch":"trusted-event","expectedState":"awaiting_stock_validation","also":["request_payment_decision"]},
+    "stock_rejected": {"dispatch":"trusted-event","expectedState":"awaiting_stock_validation","publicReason":"insufficient_stock","also":["release_any_inventory_reservation"]},
+    "payment_succeeded": {"dispatch":"trusted-event","expectedState":"validated","also":["commit_inventory_reservation"]},
+    "payment_failed": {"dispatch":"trusted-event","expectedState":"validated","also":["release_inventory_reservation"],"publicReason":"payment_failed"},
+    "buyer_cancel": {"dispatch":"foreground-command","expectedState":"submitted","requireOwner":true,"also":["invalidate_grace_timer","release_any_inventory_reservation"]},
+    "ship_order": {"dispatch":"foreground-command","expectedState":"paid","requireRole":"fulfillment_operator","also":["append_shipment_activity"]}
+  },
+  "projection": {"name":"order_status","versionKey":"revision","audience":{"list":"subject=buyerId","detail":"subject=buyerId","stream":"subject=buyerId"},"duplicates":"same immutable receipt","outOfOrder":"ignore stale; refetch committed snapshot on gap","reconnect":"lastSeenRevision or authoritative read","applies":"all committed transitions"},
+  "providerProfiles": {
+    "reference_demo": {"kind":"simulated_payment","noFinancialEffects":true,"settings":{"approve":true,"maxOrderTotalMinor":null},"predicate":"approve && (maxOrderTotalMinor == null || subtotalMinor < maxOrderTotalMinor)","data":"synthetic"},
+    "real": {"kind":"unavailable","reason":"tokenized gateway, signed callback, refunds and reconciliation require a separate accepted contract"}
+  },
+  "intentDeltas": ["No raw card fields.", "A failure must cancel the authoritative model as well as the projection.", "Stock reserve/commit/release and durable dedup are PAC acceptance goals, not verified upstream behavior.", "Ownership binds to the authenticated subject; approval and publication are out of slice."]
+}

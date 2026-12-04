@@ -1,0 +1,28 @@
+{
+  "schema": "pac.proposal.catalog/v1",
+  "status": "authoring-shape-not-lowered",
+  "entities": {
+    "Brand": {"key":"id","fields":{"id":{"type":"integer","min":1},"name":{"type":"string","minLength":1,"maxLength":128}}},
+    "ProductType": {"key":"id","fields":{"id":{"type":"integer","min":1},"name":{"type":"string","minLength":1,"maxLength":128}}},
+    "Product": {"key":"id","fields":{"id":{"type":"integer","min":1},"name":{"type":"string","minLength":1,"maxLength":128},"price":{"type":"money","minorUnits":"integer","currency":"USD","min":0},"picture":{"type":"assetReference","origin":"catalog-assets"},"brandId":{"type":"ref","entity":"Brand"},"typeId":{"type":"ref","entity":"ProductType"},"availableStock":{"type":"integer","min":0,"visibility":"service"}}},
+    "Basket": {"key":"buyerId","fields":{"buyerId":{"type":"principalId","derivedFrom":"subject"},"revision":{"type":"integer","min":0},"lines":{"type":"collection","item":"BasketLine","key":"productId"}}},
+    "BasketLine": {"fields":{"productId":{"type":"ref","entity":"Product"},"quantity":{"type":"integer","min":1},"displayName":{"type":"string","source":"Product.name"},"unitPrice":{"type":"money","source":"Product.price"},"picture":{"type":"assetReference","source":"Product.picture"}}}
+  },
+  "queries": {
+    "list_brands":{"result":"Brand[]","audience":["anonymous","buyer"]},
+    "list_types":{"result":"ProductType[]","audience":["anonymous","buyer"]},
+    "catalog_page":{"entity":"Product","resultFields":["id","name","price","picture"],"audience":["anonymous","buyer"],"params":{"brandId":{"type":"optionalRef","entity":"Brand"},"typeId":{"type":"optionalRef","entity":"ProductType"},"page":{"type":"integer","min":0,"default":0},"size":{"type":"integer","min":1,"max":12,"default":12}},"filter":{"operator":"all","operands":[{"ifPresent":"brandId","field":"brandId","equals":"brandId"},{"ifPresent":"typeId","field":"typeId","equals":"typeId"}]},"sort":[["name","ascending"],["id","ascending"]],"pagination":"offset-count"},
+    "items_by_ids":{"entity":"Product","audience":["gateway"],"params":{"ids":{"type":"collection","item":"Product.id","maxItems":100}},"resultFields":["id","name","price","picture"]},
+    "own_basket":{"entity":"Basket","audience":["buyer"],"guard":{"field":"buyerId","equals":"subject"},"resultFields":["revision","lines"],"ifAbsent":"empty"}
+  },
+  "commands": {
+    "set_basket":{"entity":"Basket","role":"buyer","ownerBinding":"subject","expectsRevision":true,"inputs":{"lines":{"type":"collection","key":"productId","maxItems":100,"items":{"productId":"Product.id","quantity":"BasketLine.quantity"}}},"adoptCatalogFields":["name","price","picture"],"duplicateKeys":"sumQuantities","missingProduct":"reject","emptyCollection":"clear"},
+    "clear_basket":{"entity":"Basket","role":"buyer","ownerBinding":"subject","expectsRevision":true}
+  },
+  "rules": [
+    {"id":"public_projection","assert":"Public catalog results never expose inventory fields or principal identifiers."},
+    {"id":"authoritative_basket_prices","assert":"A buy-side amount is obtained from the authoritative catalog, not a client-supplied unit price."},
+    {"id":"catalog_mutation","assert":"No authoring, keyword-search or detail routes are declared in this upstream-parity slice. Merchant authoring is a separately scoped product extension."}
+  ],
+  "intentDeltas": ["Stable ID breaks same-name sorting ties.","The slice requires nonnegative stock and rejects unknown basket products rather than dropping them silently.","Bounded input collections and expected revisions are safeguards, not claims about the upstream implementation."]
+}

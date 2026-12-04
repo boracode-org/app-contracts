@@ -1,0 +1,48 @@
+{
+  "schema": "pac.reference.proposal/v1",
+  "purpose": "Source-faithful eShopOnDapr reverse-spec plus explicit safety deltas",
+  "sourceRevision": "ad9a07b4d2b4aa564c53bcefcca25744642dc243",
+  "imports": [
+    {
+      "path": "ordering.pac.json",
+      "sha256": "cb64da2498a317c9019237b761c5eac5d5436259737a9479f4a14e29b7d006a6",
+      "support": "current-pac"
+    },
+    {
+      "path": "contracts/order-lifecycle.json",
+      "sha256": "bf6b78be4e7a8173f60a3e2697c02ff48b4cdea5c15b939ee4b193794823fb52",
+      "support": "current-pac"
+    },
+    {
+      "path": "contracts/catalog.reference.json",
+      "sha256": "e829b55fa95e4264ce0a4d65c4b3ef1f3aa265ec8f038b90aa52b79caeae5c93",
+      "support": "not-lowered"
+    },
+    {
+      "path": "contracts/integration.reference.json",
+      "sha256": "36eb70650c30af35e5e64944b024d2baaa8020a5db630a34f47de1addbe6a71b",
+      "support": "not-lowered"
+    },
+    {
+      "path": "contracts/experience.reference.json",
+      "sha256": "93c996c688903090df4d5b31b53355b76cb0b578e386dd9d3bd9777df8563cbc",
+      "support": "not-lowered"
+    },
+    {
+      "path": "journeys.json",
+      "sha256": "8468fb72ddb0fde21bd2c6590734f1877b996e64cadcaa6cf6e4186e57cf736f",
+      "support": "source-evidence"
+    },
+    {
+      "path": "fixtures.reference.json",
+      "sha256": "77c52f4eb292e168f646223553cd354f6e0b479adcd67752d1d1cadfe9ec8232",
+      "support": "not-lowered"
+    },
+    {
+      "path": "acceptance-vectors.json",
+      "sha256": "205b9c21a33c244cd8e454e6c4addc33b8606a55165d2d0a22d018ccecc95869",
+      "support": "independent-oracle"
+    }
+  ],
+  "fullApplicationGeneration": "blocked"
+}

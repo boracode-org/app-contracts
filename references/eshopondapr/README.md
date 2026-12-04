@@ -1,0 +1,45 @@
+# eShopOnDapr reverse specification
+
+**Readiness: contract and evidence only.** Upstream: [eShopOnDapr](https://github.com/dotnet-architecture/eShopOnDapr/tree/ad9a07b4d2b4aa564c53bcefcca25744642dc243), final main snapshot used here. PAC source: [5c6e2cd](https://github.com/boracode-org/app-contracts/tree/5c6e2cdacc1eebf8403031aab72390bb9f58614a). No upstream launch, networked App Contracts generation, integrated browser demo or native release. No edits to compiler, renderer, adapters, or the paused merchant prototype.
+
+## What came from the source
+
+- First journey: [Catalog](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Web/BlazorClient/Pages/Catalog.razor#L16-L81) provides brand/type facets, responsive grid, pagination, and a buyer-only add action. The [controller](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Catalog/Catalog.API/Controllers/CatalogController.cs#L15-L89) exposes lookup GETs, not keyword search or a merchant catalog editor. An administrator's product authoring is a new product requirement, not something reverse-engineered from this reference.
+- Checkout accepts an event, it does not synchronously confirm payment. [Basket checkout](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Basket/Basket.API/Controllers/BasketController.cs#L46-L84) returns 202; an order actor sets a timer, confirms stock, and reaches a [simulated payment decision](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Payment/Payment.API/IntegrationEvents/EventHandling/OrderStatusChangedToValidatedIntegrationEventHandler.cs#L20-L47). The scoped order projection and notifications arrive later. Customer cancellation is shown for Submitted only; shipment is a backend API, not a merchant screen.
+- Deliberate PAC corrections, not parity claims: a [failure callback](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Ordering/Ordering.API/Actors/OrderingProcessActor.cs#L126-L138) sets actor state to Paid before [publishing Cancelled](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Ordering/Ordering.API/Actors/OrderingProcessActor.cs#L273-L282). The production contract must keep both authoritative state and projection Cancelled on failure. Stock is checked before payment but not reserved, and [paid processing can decrement below zero in the reference model](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Catalog/Catalog.API/Model/CatalogItem.cs#L41-L49). Require an atomic reservation in the new implementation. Do not carry raw card data from the reference into PAC. The cancellation route's per-order ownership is not established in the inspected source and must be independently verified in PAC.
+
+The full [journey inventory](journeys.json) uses namespaced exact source paths, pinned line ranges and explicit observed/proposed statuses. It includes role, route, network/notification boundary, and documented deployment modes. The route inventory and all line ranges are independently checked against the pinned source. No visual state was observed by executing upstream.
+
+## What an author has specified
+
+| Input | Status |
+| --- | --- |
+| [Reference manifest](reference.pac.json) | Pinned review bundle, deliberately not accepted by current PAC composer |
+| [Catalog, basket, queries and projections](contracts/catalog.reference.json) | Proposed generic data model; compiled UI/API/data bindings not available |
+| [App experience](contracts/experience.reference.json) | Proposed declarative view trees, design tokens, route/role navigation, loading/empty/failure, keyboard/focus and motion constraints |
+| [Durable effects, profiles and recovery](contracts/integration.reference.json) | Proposed durable timers, payment fixture, state/ownership, event/projection semantics |
+| [Synthetic fixture world](fixtures.reference.json) | 13 product records, near-tied sort keys, multiple principals, competing last-unit baskets, nonproduction payment cases |
+| [Ordering root](ordering.pac.json) + [import](contracts/order-lifecycle.json) | Current PAC composes and generates a **single-order** synthetic status machine (no actual external actors, connection, timers, payments, inventory reservation or row authorization) |
+| [Acceptance vectors](acceptance-vectors.json) | Independent expectations for the compiled subset and explicit future runtime gates |
+
+The projected ordering behavior includes role-bound commands, one numeric subtotal, explicit stock and payment outcomes and terminality. It deliberately models only visible Submitted cancellation, stricter scope than upstream controller behavior. It deliberately takes a reviewed synthetic subtotal argument because catalog lookups are not lowered; never expose that fixture command as a checkout authority. The independent test demonstrates that a role-only executor cannot protect an owned row. Its passing result documents a known gap, not authorization. Generated OpenAPI/MCP describe isolated action primitives, not deployment-ready services.
+
+## Generic compiler backlog, in dependency order
+
+1. **Entities, relationships, typed inputs and query projection.** Lower strings, money, principal IDs, aggregate keys, lists, optional filters, sort+paging and exclusion of private fields to schema/API/storage/validation. Qualify against eShop catalog and one unrelated entity model, not merchant-specific lowering.
+2. **Multi-instance, row-scoped actions and transactional effects.** Bind identity to ownership for writes, reads, projections and notifications; add version checks and idempotency keys scoped to the entity. Declare stock reservation/commit/release using generic transactions and contention tests.
+3. **Durable event/timer/projection semantics.** Add scheduled triggers, retries, outbox/inbox dedup, monotone projection updates, and revoke/resume verification. Out-of-order or late results cannot resurrect cancelled work.
+4. **Declarative renderer.** Compile role-aware route trees, collection/forms, focus/layout/token/motion and failure states to browser UX. Exercise 390/1280 widths with keyboard and reduced motion, no hand-authored route screens. Verify agent surfaces independently.
+5. **Runtime adapters and operating evidence.** Start with the synthetic simulator; qualify a tokenized payment sandbox separately, then monetary refund/reconciliation under independent receipts. Checkout lineage must survive seeded upgrades; do not publish production readiness based on generated checks or a formal state projection alone.
+
+## Reproduce in the pinned PAC checkout
+
+With the upstream archive extracted into a disposable directory and existing PAC dependencies available:
+
+```sh
+node packages/pac-appgen/build.mjs references/eshopondapr/ordering.pac.json references/eshopondapr/scenarios.json /tmp/eshop-order-proof
+node --test /tmp/eshop-order-proof/*.test.mjs
+PAC_ESHOP_SOURCE=/path/to/pinned/eshop node references/eshopondapr/independent-check.mjs /tmp/eshop-order-proof
+```
+
+[Receipt](verification.json) scopes the results. No real provider, event broker, credentials, or application runtime was started. Generated compiler outputs stay out of this source bundle.

@@ -1,0 +1,41 @@
+{
+  "schema": "pac.fragment/v1",
+  "roles": {
+    "buyer": "Buyer",
+    "clock_service": "Trusted timer",
+    "catalog_service": "Inventory service",
+    "payment_service": "Payment service",
+    "fulfillment_operator": "Fulfillment operator"
+  },
+  "services": {
+    "ordering": "Order process",
+    "clock": "Grace period",
+    "catalog": "Inventory decision",
+    "payment": "Payment decision",
+    "fulfillment": "Fulfillment"
+  },
+  "fields": {
+    "subtotal_minor": {"type":"integer","min":0,"max":10000000,"initial":0,"label":"Order subtotal, minor units","owner":"ordering"}
+  },
+  "states": ["awaiting_checkout","submitted","awaiting_stock_validation","validated","paid","cancelled","shipped"],
+  "edges": [
+    ["awaiting_checkout","submit_order","submitted"],
+    ["submitted","expire_grace_period","awaiting_stock_validation"],
+    ["submitted","buyer_cancel","cancelled"],
+    ["awaiting_stock_validation","stock_confirmed","validated"],
+    ["awaiting_stock_validation","stock_rejected","cancelled"],
+    ["validated","payment_succeeded","paid"],
+    ["validated","payment_failed","cancelled"],
+    ["paid","ship_order","shipped"]
+  ],
+  "actions": {
+    "submit_order":{"label":"Accept order request","service":"ordering","roles":["buyer"],"input":{"subtotal_minor":{"type":"integer","min":1,"max":10000000}},"checks":[],"set":{"subtotal_minor":["arg","subtotal_minor"]},"emit":"order_submitted"},
+    "expire_grace_period":{"label":"Grace period elapsed","service":"clock","roles":["clock_service"],"input":{},"checks":[],"set":{},"emit":"awaiting_stock_validation"},
+    "buyer_cancel":{"label":"Cancel submitted order","service":"ordering","roles":["buyer"],"input":{},"checks":[],"set":{},"emit":"buyer_cancelled"},
+    "stock_confirmed":{"label":"Inventory confirmed","service":"catalog","roles":["catalog_service"],"input":{},"checks":[],"set":{},"emit":"inventory_confirmed"},
+    "stock_rejected":{"label":"Inventory rejected","service":"catalog","roles":["catalog_service"],"input":{},"checks":[],"set":{},"emit":"inventory_rejected"},
+    "payment_succeeded":{"label":"Payment confirmed by service","service":"payment","roles":["payment_service"],"input":{},"checks":[],"set":{},"emit":"payment_confirmed"},
+    "payment_failed":{"label":"Payment rejected by service","service":"payment","roles":["payment_service"],"input":{},"checks":[],"set":{},"emit":"payment_rejected"},
+    "ship_order":{"label":"Ship paid order","service":"fulfillment","roles":["fulfillment_operator"],"input":{},"checks":[],"set":{},"emit":"order_shipped"}
+  }
+}

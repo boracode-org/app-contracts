@@ -1,0 +1,23 @@
+{
+  "classification":"synthetic_only",
+  "oracle":"Independent intent and expected records. Tests do not derive expected outcomes from the transition table or compiler.",
+  "implemented": [
+    {"id":"I01","target":"single-order runtime","given":"Fresh order; buyer submits $62.00, timer elapses, stock is confirmed, payment succeeds","then":"State progresses to Paid; only the fulfillment role can ship; resulting subtotal stays 6200."},
+    {"id":"I02","target":"single-order runtime","given":"Attempt ship on Submitted and on Validated","then":"ACTION_NOT_AVAILABLE; no revision increment or receipt."},
+    {"id":"I03","target":"single-order runtime","given":"Payment service denies a Validated order","then":"Cancelled, payment_rejected emitted, no state/receipt change when later payment success or shipping attempts arrive."},
+    {"id":"I04","target":"single-order runtime","given":"Inventory service denies an Awaiting-stock order","then":"Cancelled, inventory_rejected emitted; payment event cannot advance the order."},
+    {"id":"I05","target":"single-order runtime","given":"Buyer cancels a Submitted order before the grace action","then":"Cancelled; timer cannot later advance it."},
+    {"id":"I06","target":"single-order runtime","given":"Identical accepted submit retried; reused idempotency key with another amount","then":"Identical receipt, one event, conflict for different payload."},
+    {"id":"I07","target":"single-order runtime","given":"Buyer attempts a payment decision and out-of-bounds subtotal","then":"Role/input both denied; no update."}
+  ],
+  "futureRuntimeGates": [
+    {"id":"G01","target":"entities+queries","given":"13 seeded products with overlapping brand/type facets and two equal-price same-name products","then":"Stable id tiebreaker; page size 12; applying either facet resets page zero; filtering uses AND and counts before paging; public projection omits stock."},
+    {"id":"G02","target":"row authority","given":"Separate synthetic buyers A/B and fulfillment F, each authenticated independently","then":"B cannot list/read/cancel A's order or receive its event; buyer cannot ship; F can ship Paid only; HTTP, projections and agent surfaces enforce same row policy."},
+    {"id":"G03","target":"atomic inventory effects","given":"A and B both submit for the last unit, then a duplicate paid event arrives","then":"At most one paid order and one decrement; no negative units; duplicate is deduped under restart and across processes."},
+    {"id":"G04","target":"durable effects","given":"202 response is lost after checkout commits, then same request ID is retried; a newer basket revision exists","then":"Same order and receipt, one accepted event, retry does not delete newer basket; no real money or duplicate email."},
+    {"id":"G05","target":"idempotent compensation","given":"An inventory reservation exists and simulated gateway rejects payment; stale success arrives after failure","then":"Order and projection Cancelled, remaining stock restored once, no false success, no side-effect leakage."},
+    {"id":"G06","target":"transport/projection","given":"Buyer disconnects, notifications duplicate and arrive out of order, then reconnects","then":"Reconcile with committed revision/snapshot, do not duplicate an announcement or regress status."},
+    {"id":"G07","target":"generated UX","given":"A clean generator produces storefront/basket/checkout/orders at 390 and 1280px with keyboard only and reduced motion on","then":"Accessible labels, focus on new heading/invalid field, empty/failed states, no clipping, no unnecessary animation."},
+    {"id":"G08","target":"runtime readiness","given":"Synthetic connector becomes unavailable between event commit and publish","then":"Pending retained and eventually dispatched once according to the contract; no silently successful rollout and no paid external activity."}
+  ]
+}

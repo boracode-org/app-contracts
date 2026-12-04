@@ -1,0 +1,19 @@
+{
+  "schema": "pac.compose/v1",
+  "app": {
+    "title": "eShop order lifecycle projection",
+    "description": "Single synthetic order-state model reconstructed from the reference; not an application or event service.",
+    "id": "eshop_order",
+    "initial": "awaiting_checkout",
+    "terminal": [
+      "cancelled",
+      "shipped"
+    ]
+  },
+  "imports": [
+    {
+      "path": "contracts/order-lifecycle.json",
+      "sha256": "bf6b78be4e7a8173f60a3e2697c02ff48b4cdea5c15b939ee4b193794823fb52"
+    }
+  ]
+}
