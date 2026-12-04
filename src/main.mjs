@@ -80,6 +80,6 @@ function App(){
  h('div',{className:'links'},resource('App Contract','ridealong.json'),resource('OpenAPI','openapi.json'),resource('GraphQL','schema.graphql'),resource('MCP tools','mcp-tools.json')),
  h('p',null,'Consent and scores are authoritative. Only independent practice notes merge. Fixture state resets on reload; practice notes are stored in this browser.')))),
  h('div',{className:'grid proof'},h(FocusPanel),h(VerificationPanel)),
- h('footer',null,'REFERENCE IMPLEMENTATION · OPEN SOURCE · NO CUSTOMER DATA')));
+ h('footer',null,'REFERENCE IMPLEMENTATION · OPEN SOURCE · NO CUSTOMER DATA · ',h('a',{href:'./compiler/page.html'},'PAC Compiler Lab'))));
 }
 createRoot(document.getElementById('root')).render(h(App));

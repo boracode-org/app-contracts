@@ -1,0 +1,218 @@
+{
+  "browser": "156.0.8078.129",
+  "complete": true,
+  "profile": "Chromium CPU WASM single-thread",
+  "checkpoint": {
+    "id": "LiquidAI/LFM2.5-350M-GGUF",
+    "revision": "657e078c94084481950a2d555a941481f715536b",
+    "sha256": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+    "bytes": 229312224,
+    "name": "LFM2.5-350M-Q4_K_M.gguf"
+  },
+  "loadMs": 2341,
+  "results": [
+    {
+      "name": "review",
+      "lintAndCompile": true,
+      "intentOracle": true,
+      "ms": 8845,
+      "trace": [
+        {
+          "tool": "proposeSpec",
+          "received": true,
+          "attempt": 1
+        },
+        {
+          "tool": "lintSpec",
+          "ok": true,
+          "diagnostics": []
+        },
+        {
+          "tool": "compileSpec",
+          "ok": true
+        }
+      ],
+      "spec": {
+        "schema": "pac.machine/v1",
+        "id": "review",
+        "initial": "draft",
+        "states": [
+          "approved",
+          "declined",
+          "draft",
+          "review"
+        ],
+        "terminal": [
+          "approved",
+          "declined"
+        ],
+        "edges": [
+          [
+            "draft",
+            "submit",
+            "review"
+          ],
+          [
+            "review",
+            "approve",
+            "approved"
+          ],
+          [
+            "review",
+            "decline",
+            "declined"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "loaner",
+      "lintAndCompile": true,
+      "intentOracle": false,
+      "ms": 19440,
+      "trace": [
+        {
+          "tool": "proposeSpec",
+          "received": true,
+          "attempt": 1
+        },
+        {
+          "tool": "lintSpec",
+          "ok": false,
+          "diagnostics": [
+            {
+              "code": "BAD_INITIAL",
+              "path": "initial"
+            },
+            {
+              "code": "UNKNOWN_STATE",
+              "path": "edges.2"
+            },
+            {
+              "code": "UNREACHABLE",
+              "path": "states.draft"
+            },
+            {
+              "code": "UNREACHABLE",
+              "path": "states.review"
+            },
+            {
+              "code": "UNREACHABLE",
+              "path": "states.approved"
+            },
+            {
+              "code": "UNREACHABLE",
+              "path": "states.declined"
+            }
+          ]
+        },
+        {
+          "tool": "proposeSpec",
+          "received": true,
+          "attempt": 2
+        },
+        {
+          "tool": "lintSpec",
+          "ok": true,
+          "diagnostics": []
+        },
+        {
+          "tool": "compileSpec",
+          "ok": true
+        }
+      ],
+      "spec": {
+        "schema": "pac.machine/v1",
+        "id": "review",
+        "initial": "draft",
+        "states": [
+          "approved",
+          "declined",
+          "draft",
+          "review"
+        ],
+        "terminal": [
+          "approved",
+          "declined"
+        ],
+        "edges": [
+          [
+            "draft",
+            "submit",
+            "review"
+          ],
+          [
+            "review",
+            "approve",
+            "approved"
+          ],
+          [
+            "review",
+            "decline",
+            "declined"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "shipment",
+      "lintAndCompile": true,
+      "intentOracle": false,
+      "ms": 8701,
+      "trace": [
+        {
+          "tool": "proposeSpec",
+          "received": true,
+          "attempt": 1
+        },
+        {
+          "tool": "lintSpec",
+          "ok": true,
+          "diagnostics": []
+        },
+        {
+          "tool": "compileSpec",
+          "ok": true
+        }
+      ],
+      "spec": {
+        "schema": "pac.machine/v1",
+        "id": "review",
+        "initial": "draft",
+        "states": [
+          "approved",
+          "declined",
+          "draft",
+          "review"
+        ],
+        "terminal": [
+          "approved",
+          "declined"
+        ],
+        "edges": [
+          [
+            "draft",
+            "submit",
+            "review"
+          ],
+          [
+            "review",
+            "approve",
+            "approved"
+          ],
+          [
+            "review",
+            "decline",
+            "declined"
+          ]
+        ]
+      }
+    }
+  ],
+  "deterministic": {
+    "compilerTests": 4,
+    "generatedTests": 16,
+    "tlcDistinctStates": 4,
+    "terminalEscapeMutation": "rejected"
+  }
+}

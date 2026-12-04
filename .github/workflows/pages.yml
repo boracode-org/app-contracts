@@ -18,7 +18,10 @@ jobs:
       - run: npm test
       - run: npm run pac:launcher:test
       - run: npm run pac:desktop:build
+      - run: npm ci --prefix packages/pac-compiler --ignore-scripts --no-audit --no-fund
+      - run: node --test packages/pac-compiler/test.mjs
       - run: npm run build
+      - run: npm run pac:compiler:build
       - run: node packages/pac-launcher/export.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -17,7 +17,8 @@
     "verify": "node scripts/verify.mjs",
     "pac:desktop:build": "vite build --config packages/pac-launcher/desktop/vite.config.mjs",
     "pac:desktop": "npm exec --yes --package=electron@45.6.1 -- electron packages/pac-launcher/desktop/main.mjs",
-    "pac:launcher:test": "node --test packages/pac-launcher/test.mjs packages/pac-launcher/desktop/view.test.mjs"
+    "pac:launcher:test": "node --test packages/pac-launcher/test.mjs packages/pac-launcher/desktop/view.test.mjs",
+    "pac:compiler:build": "vite build --config packages/pac-compiler/vite.config.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.29.0",
