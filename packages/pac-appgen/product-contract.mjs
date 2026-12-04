@@ -3,6 +3,15 @@ const label=x=>typeof x==='string'&&x.length>0&&x.length<=320
 const own=(o,k)=>Object.hasOwn(o,k)
 const names=/^[a-z][a-z0-9_]{0,31}$/
 function assert(b,m){if(!b)throw Error(m)}
+const palettes=['accent','background','ink','paper']
+export function validatePresentation(design,presentation){
+ assert(design&&Object.keys(design).sort().join()===palettes.join()&&Object.values(design).every(x=>typeof x==='string'&&/^#[0-9a-fA-F]{6}$/.test(x)),'invalid design tokens')
+ if(presentation===undefined)return
+ assert(presentation&&Object.keys(presentation).sort().join()==='cardRadius,collectionGap,collectionHeading,heroArt,typography','invalid presentation shape')
+ const {cardRadius,collectionGap,collectionHeading,heroArt,typography}=presentation
+ assert(Number.isInteger(cardRadius)&&cardRadius>=0&&cardRadius<=40&&Number.isInteger(collectionGap)&&collectionGap>=8&&collectionGap<=48,'layout values outside supported range')
+ assert(label(collectionHeading)&&['illustrated','text_only'].includes(heroArt)&&['editorial','system'].includes(typography),'unsupported presentation choice')
+}
 export function validateProduct(plan,p,agent){
  assert(p&&agent,'product and agent subcontracts required')
  assert(['brand','hero','tagline'].every(k=>label(p[k])),'missing storefront copy')
@@ -28,7 +37,8 @@ export function validateProduct(plan,p,agent){
   }
   assert(plan.machine.terminal.includes(at),'journey is not terminal')
  }
- assert(plan.actions[p.shortStep]&&Object.values(p.design).every(x=>/^#[0-9a-fA-F]{6}$/.test(x)),'unbound fallback or design token')
+ assert(plan.actions[p.shortStep],'unbound fallback')
+ validatePresentation(p.design,p.presentation)
  const x=p.interaction
  assert(x&&[x.motionMs,x.settleMs].every(n=>Number.isSafeInteger(n)&&n>=80&&n<=500)&&x.easing==='cubic-bezier(.22,.72,.24,1)'&&x.respectReducedMotion===true&&x.focusOnRoute===true&&x.announceCart===true&&['heading','content'].includes(x.focus?.navigation)&&['credential','feedback'].includes(x.focus?.credentialFailure)&&['feedback','heading'].includes(x.focus?.checkoutFailure),'invalid interaction contract')
  assert(label(agent.name)&&own(plan.roles,agent.proposalRole)&&agent.execution==='host_authorized'&&Array.isArray(agent.externalConnections)&&agent.externalConnections.length===0,'invalid agent authority')

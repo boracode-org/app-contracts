@@ -29,3 +29,7 @@ UX is part of the contract: information architecture, design tokens, accessible 
 Later commerce increment: one generated storefront now has a verified same-origin connected mode behind the durable SQLite host, in addition to its standalone preview. This qualifies the synthetic checkout and restart. The connected account/tenant, operational admin, returns, real delivery and payment adaptation, and full-refinement gates still apply.
 
 The commerce operations contract adds an imported lifecycle and a synthetic fixture profile. Customer identity is a host-bound principal, not a choice of role in the UI. Order and return actions are resolved from the imported workflow and tested under competing server processes. Focus on credential failures is covered in Chromium. Extension points for account enrollment, real payments/fulfillment adapters, and full formal refinement remain explicit release gates.
+
+## Authoring and enterprise expressibility
+
+The app author's deliverable is the App Contract, not a collection of handwritten layers. See the [contract-first authoring profile and Salesforce-scale acceptance matrix](contract-first-authoring.md) for the product/platform distinction and explicit coverage targets. The published storefront interview is a software-backed authoring increment; it does not satisfy the commerce product gates above.

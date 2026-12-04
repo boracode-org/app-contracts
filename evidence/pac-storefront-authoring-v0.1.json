@@ -1,0 +1,39 @@
+{
+  "sourceBase": "3b2c4fc0920f38a49b3ac5dff648d42d4816eff3",
+  "node": "24.22.3",
+  "chromium": "158.0.8127.107",
+  "baselineTestsPassed": 16,
+  "generatedCommerceTestsPassed": 152,
+  "browser": {
+    "changedOnlyContractAndPin": true,
+    "identicalInputsIdenticalDraft": true,
+    "negativeCases": 5,
+    "focusMovedToContent": true,
+    "transitionDurationMs": 260,
+    "reducedMotionStillStopsAnimation": true,
+    "desktopColumns": 3,
+    "mobileColumns": 1,
+    "productProof": "contract-authored storefront presentation; not full retail functionality",
+    "viewports": [
+      "390x844",
+      "1280x900"
+    ],
+    "checked": [
+      "headline",
+      "collection heading",
+      "hero asset omission",
+      "card radius",
+      "grid gap",
+      "typography",
+      "theme",
+      "keyboard focus",
+      "motion",
+      "reduced motion"
+    ]
+  },
+  "limits": [
+    "deterministic guided answer intake; no LLM run",
+    "browser presentation only; no native or connected integration retest",
+    "no retail payment/refund or Salesforce parity claims"
+  ]
+}
