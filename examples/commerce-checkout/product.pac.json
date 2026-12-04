@@ -14,19 +14,19 @@
   "imports": [
     {
       "path": "contracts/basket.json",
-      "sha256": "2a4faef65102f7e914cc12ce41e229a21ebb8b032446fa177d6b1bc45eabfaec"
+      "sha256": "90eb3379bbeee5326fdb92f2a75b6349fac2ee97edca162930385f1cb93bce6c"
     },
     {
       "path": "contracts/catalog.json",
-      "sha256": "fd7ba6205a2f4d1e6fab33aac6b9f4031577907ad0d1ed5594b8e1f8b1511a25"
+      "sha256": "05d791e7a3003f5225bf075dc5f322f3ef32819f4ae808b37d3d90759faf8f41"
     },
     {
       "path": "contracts/payment.json",
-      "sha256": "622a2e6445eb7e2b49abb2da3eb559a2509fa39ef1e00fc40b4727c24beded25"
+      "sha256": "3aa88175241810b141ebc2d390f1f4c79473fb0817bacddb3ba7db71411ce305"
     },
     {
       "path": "contracts/ordering.json",
-      "sha256": "52d6cf1a59846c683e892e0f36f4bb619fb5a00661e9dec0576947291977ccb6"
+      "sha256": "116f24b509515d646cdd9797a5bdf8aa22f324802f28267c8634eca65a0195e7"
     },
     {
       "path": "contracts/workflow.json",
@@ -34,11 +34,19 @@
     },
     {
       "path": "contracts/storefront.json",
-      "sha256": "f00d26ce6f3307596e2889b471ffd1d32434fce7cfa6b8e8076616a831235a6f"
+      "sha256": "8acbac1a52aa7b2ddd136d399c4b75a724d7c6f387d6e2ac8ac77c4b51e1d58b"
     },
     {
       "path": "contracts/agent.json",
       "sha256": "1373a1d694e60ffca90cf241990c58801d0141585cfb3dcbee2c99af62380a55"
+    },
+    {
+      "path": "contracts/order-operations.json",
+      "sha256": "50b01a513c50ae8ed628225649a79c0d7e0ff75c26adfb9bec89ec9995f29650"
+    },
+    {
+      "path": "contracts/fixtures.json",
+      "sha256": "1593fc4fb2797387ada5aa35d64b46ce6ac95bf04ddb4b822b7d1d22985d8754"
     }
   ]
 }

@@ -100,5 +100,27 @@
       "data": "synthetic"
     }
   },
-  "agentExecution": "off"
+  "agentExecution": "off",
+  "orderEffects": {
+    "pack": {
+      "role": "stock_operator",
+      "scope": "staff",
+      "effect": "record"
+    },
+    "fulfill": {
+      "role": "order_operator",
+      "scope": "staff",
+      "effect": "record"
+    },
+    "request_return": {
+      "role": "shopper",
+      "scope": "owner",
+      "effect": "record"
+    },
+    "accept_return": {
+      "role": "returns_operator",
+      "scope": "staff",
+      "effect": "restock"
+    }
+  }
 }

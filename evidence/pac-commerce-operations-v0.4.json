@@ -1,0 +1,67 @@
+{
+  "scope": "two authenticated synthetic customer accounts, one physical inventory store, two local server processes and real Chromium pages; no monetary refunds or external providers",
+  "operations": {
+    "mode": "synthetic_payment_only",
+    "chromium": "158.0.8127.107",
+    "separateProcesses": true,
+    "distinctCustomerAccounts": true,
+    "independentDurableBags": true,
+    "sharedInventory": true,
+    "concurrentLastUnitOnlyOneOrder": true,
+    "losingAccountIsolated": true,
+    "crossAccountReturnDenied": true,
+    "wrongStaffRoleDenied": true,
+    "staffPackAndFulfillInBrowser": true,
+    "buyerReturnInBrowser": true,
+    "returnRestockedExactlyOnce": true,
+    "retryReceiptStable": true,
+    "orderAndStockSurvivedRestart": true,
+    "forbiddenContractMutationRejected": true,
+    "generatedFixtureConsumed": true,
+    "independentOrderPolicyRejectedRoleMutation": true,
+    "credentialErrorFocusVerified": true,
+    "nonOriginBrowserRequests": 0
+  },
+  "focusVariant": {
+    "changedOnlyContractAndPin": true,
+    "focusMovedToContent": true,
+    "transitionDurationMs": 260,
+    "reducedMotionStillStopsAnimation": true
+  },
+  "priorConnectedRegression": {
+    "chromium": "158.0.8127.107",
+    "synthetic": true,
+    "connectedCustomerUi": true,
+    "serverSideRoles": true,
+    "checkoutDidNotExposeServiceCredentials": true,
+    "ackLostAfterCommit": true,
+    "requestRetriedIdentically": true,
+    "byteIdenticalReceiptAfterRestart": true,
+    "confirmedOrderSurvivedServerRestart": true,
+    "oneReservationEvent": true,
+    "onePaymentEvent": true,
+    "oneFulfillmentEvent": true,
+    "differentRoleDenied": true,
+    "keyReuseMismatchDenied": true,
+    "noBrowserLocalStorage": true,
+    "nonOriginRequests": 0
+  },
+  "generatedTestsPassed": 152,
+  "tla": {
+    "model": "OrderInventory",
+    "distinctStates": 20,
+    "conservationMutantRejected": true
+  },
+  "lean": {
+    "version": "Lean (version 4.8.0, x86_64-unknown-linux-gnu, commit df668f00e6c0, Release)",
+    "returnTheorems": 3,
+    "scope": "arithmetic and repeat application"
+  },
+  "dafny": {
+    "verifiedMethods": 1,
+    "errors": 0,
+    "version": "4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2",
+    "scope": "arithmetic no-double-credit model"
+  },
+  "screenshotSha256": "50dc0a3fbe89dfdebfb9b1abf80fde0ed0a9f02ff3011f273f5872bd018171ce"
+}

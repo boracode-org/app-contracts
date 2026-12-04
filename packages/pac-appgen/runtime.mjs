@@ -48,7 +48,7 @@ export function createApp(plan,{persist,restored}={}){
   }
  }
 
- api.checkout=(actor,product,req)=>{
+ api.checkout=(actor,product,req,allowedEnds=plan.machine.terminal)=>{
   if(actor.role!==product.customerRole)return err(403,'ROLE_DENIED')
   if(!req||typeof req!=='object'||Object.keys(req).sort().join()!=='choice,key,revision'||!['approve','decline'].includes(req.choice)||typeof req.key!=='string'||!/^[a-zA-Z0-9_-]{8,60}$/.test(req.key)||!Number.isSafeInteger(req.revision)||req.revision<0)return err(400,'BAD_COMMAND')
   const bucket=JSON.stringify(['journey',actor.id,req.key]), frozen=JSON.stringify([actor.role,req.choice,req.revision])
@@ -68,7 +68,7 @@ export function createApp(plan,{persist,restored}={}){
     return r
    }
   }
-  if(!plan.machine.terminal.includes(tx.read().state))return err(409,'JOURNEY_INCOMPLETE')
+  if(!allowedEnds.includes(tx.read().state))return err(409,'JOURNEY_INCOMPLETE')
   const committed=tx.snapshotForHost()
   const result={ok:true,key:req.key,...view(committed)}
   committed.receipts[bucket]={fingerprint:frozen,result}

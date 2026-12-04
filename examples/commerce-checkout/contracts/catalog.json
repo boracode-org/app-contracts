@@ -3,7 +3,7 @@
   "imports": [
     {
       "path": "identity.json",
-      "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+      "sha256": "f85f0e6c5fec7313e6d41f9fdbe398b42a1ecf3a10ac83a649c96a3d11f30386"
     }
   ],
   "services": {

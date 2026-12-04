@@ -1,3 +1,4 @@
+import {compile as machine} from '../pac-compiler/spec.mjs'
 const label=x=>typeof x==='string'&&x.length>0&&x.length<=320
 const own=(o,k)=>Object.hasOwn(o,k)
 const names=/^[a-z][a-z0-9_]{0,31}$/
@@ -29,8 +30,46 @@ export function validateProduct(plan,p,agent){
  }
  assert(plan.actions[p.shortStep]&&Object.values(p.design).every(x=>/^#[0-9a-fA-F]{6}$/.test(x)),'unbound fallback or design token')
  const x=p.interaction
- assert(x&&[x.motionMs,x.settleMs].every(n=>Number.isSafeInteger(n)&&n>=80&&n<=500)&&x.easing==='cubic-bezier(.22,.72,.24,1)'&&x.respectReducedMotion===true&&x.focusOnRoute===true&&x.announceCart===true,'invalid interaction contract')
+ assert(x&&[x.motionMs,x.settleMs].every(n=>Number.isSafeInteger(n)&&n>=80&&n<=500)&&x.easing==='cubic-bezier(.22,.72,.24,1)'&&x.respectReducedMotion===true&&x.focusOnRoute===true&&x.announceCart===true&&['heading','content'].includes(x.focus?.navigation)&&['credential','feedback'].includes(x.focus?.credentialFailure)&&['feedback','heading'].includes(x.focus?.checkoutFailure),'invalid interaction contract')
  assert(label(agent.name)&&own(plan.roles,agent.proposalRole)&&agent.execution==='host_authorized'&&Array.isArray(agent.externalConnections)&&agent.externalConnections.length===0,'invalid agent authority')
  assert(JSON.stringify(agent.read)==='["capabilities","state"]'&&JSON.stringify(agent.editable)==='["hero","tagline"]','invalid proposal surface')
  return {product:p,agent}
+}
+
+export function validateOperations(plan,product,ops){
+ assert(ops&&ops.customerRole===product.customerRole&&Array.isArray(ops.staffRoles)&&ops.staffRoles.every(r=>r!==ops.customerRole&&own(plan.roles,r)),'invalid operational principals')
+ assert(ops.checkout&&Array.isArray(ops.checkout.approved)&&ops.checkout.approved.length>0,'invalid checkout prefix')
+ let at=plan.machine.edges.find(e=>e[0]===plan.machine.initial&&e[1]===product.checkout)?.[2]
+ for(const id of ops.checkout.approved){
+  assert(plan.actions[id]&&!plan.actions[id].roles.includes(ops.customerRole),'invalid hosted checkout step')
+  at=plan.machine.edges.find(e=>e[0]===at&&e[1]===id)?.[2]
+  assert(at,'hosted checkout step does not exist')
+ }
+ assert(at===ops.checkout.startingStatus&&ops.lifecycle.initial===at&&plan.machine.terminal.includes(ops.checkout.declineTerminal)&&plan.machine.terminal.includes(ops.checkout.stockTerminal),'invalid operational outcomes')
+ const m=machine(ops.lifecycle);assert(m.ok,'invalid operational order workflow')
+ const known=new Set(m.spec.edges.map(e=>e[1]))
+ for(const [id,a] of Object.entries(ops.actions)){
+  assert(known.delete(id)&&label(a.label)&&['record','restock'].includes(a.effect),'invalid order action')
+  assert(a.scope==='owner'?a.role===ops.customerRole&&a.effect==='record':a.scope==='staff'&&ops.staffRoles.includes(a.role),'invalid order boundary')
+  if(a.effect==='restock')assert(m.spec.edges.filter(e=>e[1]===id).every(e=>m.spec.terminal.includes(e[2])),'restock must seal the order')
+ }
+ assert(!known.size,'unbound order action')
+ return {plan:{...structuredClone(ops),lifecycle:m.spec},artifacts:m.artifacts}
+}
+
+export function validateFixtures(plan,product,fixtures){
+ for(const [name,f] of Object.entries(fixtures)){
+  assert(names.test(name)&&f.classification==='synthetic_only'&&Array.isArray(f.principals)&&f.principals.length<=32,'invalid fixture')
+  assert(Object.keys(f).sort().join()==='classification,inventory,principals','fixture may not carry secrets or user data')
+  const seen=new Set
+  for(const p of f.principals){
+   assert(p&&Object.keys(p).sort().join()==='id,role'&&names.test(p.id)&&!seen.has(p.id)&&own(plan.roles,p.role),'invalid fixture principal')
+   seen.add(p.id)
+  }
+  for(const [id,n] of Object.entries(f.inventory)){
+   const item=product.products.find(p=>p.id===id)
+   assert(item&&Number.isSafeInteger(n)&&n>=0&&n<=plan.fields[item.stock].max,'invalid fixture inventory')
+  }
+ }
+ return structuredClone(fixtures)
 }

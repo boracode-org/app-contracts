@@ -1,0 +1,33 @@
+{
+  "schema": "pac.fragment/v1",
+  "fixtures": {
+    "last_unit_race": {
+      "classification": "synthetic_only",
+      "inventory": {
+        "wayfarer": 1
+      },
+      "principals": [
+        {
+          "id": "customer_a",
+          "role": "shopper"
+        },
+        {
+          "id": "customer_b",
+          "role": "shopper"
+        },
+        {
+          "id": "stock_staff",
+          "role": "stock_operator"
+        },
+        {
+          "id": "order_staff",
+          "role": "order_operator"
+        },
+        {
+          "id": "returns_staff",
+          "role": "returns_operator"
+        }
+      ]
+    }
+  }
+}

@@ -16,3 +16,16 @@ export function verifyProfile(plan,policy){
  for(const id of Object.keys(rules))if(!Object.hasOwn(actions,id))fail('STALE_EFFECT_RULE',id)
  return {ok:errors.length===0,errors,profile:'synthetic_only',agentExecution:'off'}
 }
+
+export function verifyOrderEffects(ops,rules){
+ const issues=[]
+ if(!ops)return issues
+ const keys=new Set(Object.keys(rules??{}))
+ for(const [id,s] of Object.entries(ops.actions)){
+  const r=Object.hasOwn(rules??{},id)?rules[id]:null
+  if(!r||r.role!==s.role||r.scope!==s.scope||r.effect!==s.effect)issues.push({code:'ORDER_EFFECT_POLICY_MISMATCH',action:id})
+  keys.delete(id)
+ }
+ for(const id of keys)issues.push({code:'STALE_ORDER_EFFECT',action:id})
+ return issues
+}

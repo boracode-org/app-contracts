@@ -1,0 +1,83 @@
+{
+  "schema": "pac.fragment/v1",
+  "operations": {
+    "customerRole": "shopper",
+    "staffRoles": [
+      "stock_operator",
+      "order_operator",
+      "returns_operator"
+    ],
+    "checkout": {
+      "approved": [
+        "reserve",
+        "approve"
+      ],
+      "startingStatus": "paid",
+      "declineTerminal": "cancelled",
+      "stockTerminal": "stock_short"
+    },
+    "lifecycle": {
+      "schema": "pac.machine/v1",
+      "id": "retail_order",
+      "initial": "paid",
+      "states": [
+        "paid",
+        "packed",
+        "completed",
+        "return_requested",
+        "returned"
+      ],
+      "terminal": [
+        "returned"
+      ],
+      "edges": [
+        [
+          "paid",
+          "pack",
+          "packed"
+        ],
+        [
+          "packed",
+          "fulfill",
+          "completed"
+        ],
+        [
+          "completed",
+          "request_return",
+          "return_requested"
+        ],
+        [
+          "return_requested",
+          "accept_return",
+          "returned"
+        ]
+      ]
+    },
+    "actions": {
+      "pack": {
+        "role": "stock_operator",
+        "scope": "staff",
+        "label": "Pack order",
+        "effect": "record"
+      },
+      "fulfill": {
+        "role": "order_operator",
+        "scope": "staff",
+        "label": "Mark fulfilled",
+        "effect": "record"
+      },
+      "request_return": {
+        "role": "shopper",
+        "scope": "owner",
+        "label": "Request a return",
+        "effect": "record"
+      },
+      "accept_return": {
+        "role": "returns_operator",
+        "scope": "staff",
+        "label": "Accept return and restock",
+        "effect": "restock"
+      }
+    }
+  }
+}

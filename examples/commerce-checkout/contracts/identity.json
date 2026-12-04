@@ -5,6 +5,7 @@
     "stock_operator": "Stock simulator",
     "payment_operator": "Payment simulator",
     "order_operator": "Order operator",
-    "maintainer": "Application maintainer"
+    "maintainer": "Application maintainer",
+    "returns_operator": "Returns operator"
   }
 }

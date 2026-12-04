@@ -19,7 +19,7 @@ export async function compose(path){
  const cfg=source.app
  insist(Object.keys(cfg).sort().join()===['description','id','initial','terminal','title'].join(),'invalid app metadata')
  const parts={roles:{},services:{},fields:{},actions:{},states:[],edges:[]}
- let product,agent
+ let product,agent,operations,fixtures
  const seen=new Map(),active=new Set([await realpath(file)]),rows=[]
  function merge(o,name){
   for(const k of maps)if(o[k]!==undefined){
@@ -31,6 +31,8 @@ export async function compose(path){
   }
   for(const k of ['states','edges'])if(o[k]!==undefined){insist(Array.isArray(o[k]),'invalid '+k);parts[k].push(...o[k])}
   if(o.product!==undefined){insist(!product&&dict(o.product),'duplicate product contract');product=o.product}
+  if(o.fixtures!==undefined){insist(!fixtures&&dict(o.fixtures),'duplicate fixture contract');fixtures=o.fixtures}
+  if(o.operations!==undefined){insist(!operations&&dict(o.operations),'duplicate operations contract');operations=o.operations}
   if(o.agent!==undefined){insist(!agent&&dict(o.agent),'duplicate agent contract');agent=o.agent}
  }
  async function visit(entry,base,depth){
@@ -44,7 +46,7 @@ export async function compose(path){
   const st=await lstat(actual);insist(st.isFile()&&st.size<=131072,'invalid import file: '+r)
   const data=await readFile(actual);insist(digest(data)===entry.sha256,'import hash mismatch: '+r)
   const f=JSON.parse(data)
-  insist(dict(f)&&f.schema==='pac.fragment/v1'&&Object.keys(f).every(k=>['schema','imports','states','edges','product','agent',...maps].includes(k)),'invalid subcontract: '+r)
+  insist(dict(f)&&f.schema==='pac.fragment/v1'&&Object.keys(f).every(k=>['schema','imports','states','edges','product','agent','operations','fixtures',...maps].includes(k)),'invalid subcontract: '+r)
   active.add(actual)
   if(f.imports!==undefined){insist(Array.isArray(f.imports),'invalid nested imports');for(const i of f.imports)await visit(i,dirname(actual),depth+1)}
   merge(f,r);active.delete(actual);seen.set(actual,entry.sha256);rows.push({path:r,sha256:entry.sha256})
@@ -53,5 +55,5 @@ export async function compose(path){
  const app={schema:'pac.app/v1',title:cfg.title,description:cfg.description,
   machine:{schema:'pac.machine/v1',id:cfg.id,initial:cfg.initial,states:parts.states,terminal:cfg.terminal,edges:parts.edges},
   roles:parts.roles,services:parts.services,fields:parts.fields,actions:parts.actions}
- return {app,product,agent,provenance:{rootSha256:digest(bytes),imports:rows}}
+ return {app,product,agent,operations,fixtures,provenance:{rootSha256:digest(bytes),imports:rows}}
 }
