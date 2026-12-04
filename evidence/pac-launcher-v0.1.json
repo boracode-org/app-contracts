@@ -1,0 +1,22 @@
+{
+  "desktop": "Electron 45.6.1",
+  "host": "Linux amd64 headless Chromium",
+  "sandboxed": true,
+  "uiConnected": true,
+  "uiAppInstalled": true,
+  "uiAgentInstalled": true,
+  "offlineResult": 1125,
+  "launcherTests": 6,
+  "labTests": 16,
+  "publicCatalog": {
+    "source": "https://boracode-org.github.io/app-contracts/",
+    "packagesVerifiedByDigest": 2,
+    "networkNote": "HTTPS published bytes verified using external HTTP; direct Node fetch from cloud timed out. Native and CLI full install runs used loopback."
+  },
+  "notVerified": [
+    "signed OS installer",
+    "Windows",
+    "macOS",
+    "external agent runtime"
+  ]
+}
