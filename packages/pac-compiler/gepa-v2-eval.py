@@ -139,6 +139,16 @@ def evaluate(candidate, example, phase="metric"):
 def score(prompt):
     return [dict(fixture=x, result=evaluate(prompt, x, "heldout")[1]) for x in holdout]
 
+if os.getenv("PAC_GEPA_BASELINE_ONLY") == "1":
+    baseline = []
+    for fixture in holdout:
+        outcome = evaluate(SEED, fixture, "heldout")[1]
+        baseline.append(dict(fixture=fixture, result=outcome))
+        print(json.dumps({k: outcome[k] for k in ("case", "syntax", "exact", "ms")}), flush=True)
+    with target.open("x") as receipt:
+        json.dump(dict(baseline=baseline, seed=SEED, calls=calls), receipt, indent=2)
+    raise SystemExit(0)
+
 base_scores = score(SEED)
 # Held-out cases are never supplied to GEPA, the reflector, or the validation data.
 # Persist the baseline to survive process limits or a failed reflection.

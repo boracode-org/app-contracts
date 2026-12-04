@@ -1,0 +1,207 @@
+{
+  "checkpoint": "unsloth/Qwen3.5-0.8B-GGUF",
+  "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+  "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+  "fixture": "GEPA v2 frozen held-out cases and seed only",
+  "thinking": false,
+  "runner": "Sandboxed Chromium 156 CPU WASM, single thread",
+  "addedFineTuning": false,
+  "gepaCalls": 0,
+  "exact": 8,
+  "total": 10,
+  "profileGatePassed": false,
+  "graphQualification": {
+    "return": {
+      "compiled": true,
+      "exactTrace": true,
+      "oracleVectors": 12
+    },
+    "device": {
+      "compiled": true,
+      "exactTrace": true,
+      "oracleVectors": 9
+    }
+  },
+  "cases": [
+    {
+      "kind": "edge",
+      "case": "return:0",
+      "requested": "When lodge fires the parcel arrives in pending; it had been in empty.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "empty",
+        "event": "lodge",
+        "to": "pending"
+      },
+      "expected": {
+        "from": "empty",
+        "event": "lodge",
+        "to": "pending"
+      },
+      "ms": 8799
+    },
+    {
+      "kind": "edge",
+      "case": "return:1",
+      "requested": "The target is returned; it is reached by accept from pending.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "pending",
+        "event": "accept",
+        "to": "returned"
+      },
+      "expected": {
+        "from": "pending",
+        "event": "accept",
+        "to": "returned"
+      },
+      "ms": 8690
+    },
+    {
+      "kind": "edge",
+      "case": "return:2",
+      "requested": "A pending parcel becomes refused on refuse; it does not go back to empty.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "pending",
+        "event": "refuse",
+        "to": "refused"
+      },
+      "expected": {
+        "from": "pending",
+        "event": "refuse",
+        "to": "refused"
+      },
+      "ms": 9322
+    },
+    {
+      "kind": "edge",
+      "case": "device:0",
+      "requested": "Activating with wake takes a device out of asleep and into awake.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "asleep",
+        "event": "wake",
+        "to": "awake"
+      },
+      "expected": {
+        "from": "asleep",
+        "event": "wake",
+        "to": "awake"
+      },
+      "ms": 8319
+    },
+    {
+      "kind": "edge",
+      "case": "device:1",
+      "requested": "Do not confuse wake and sleep: from awake, sleep goes to asleep.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "awake",
+        "event": "sleep",
+        "to": "asleep"
+      },
+      "expected": {
+        "from": "awake",
+        "event": "sleep",
+        "to": "asleep"
+      },
+      "ms": 8346
+    },
+    {
+      "kind": "edge",
+      "case": "device:2",
+      "requested": "Dispose from awake, ending in disposed.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "from": "awake",
+        "event": "dispose",
+        "to": "disposed"
+      },
+      "expected": {
+        "from": "awake",
+        "event": "dispose",
+        "to": "disposed"
+      },
+      "ms": 7813
+    },
+    {
+      "kind": "design",
+      "case": "charge-fern",
+      "requested": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+      "syntax": true,
+      "exact": false,
+      "actual": {
+        "panel": "signal",
+        "button": "glow",
+        "action": "close_charge"
+      },
+      "expected": {
+        "panel": "signal",
+        "button": "fog",
+        "action": "inspect_charge"
+      },
+      "ms": 10536
+    },
+    {
+      "kind": "design",
+      "case": "charge-ink",
+      "requested": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "panel": "lumen",
+        "button": "quartz",
+        "action": "inspect_charge"
+      },
+      "expected": {
+        "panel": "lumen",
+        "button": "quartz",
+        "action": "inspect_charge"
+      },
+      "ms": 10969
+    },
+    {
+      "kind": "design",
+      "case": "shipment-fern",
+      "requested": "Use a regular panel. Make track_shipment the main action.",
+      "syntax": true,
+      "exact": true,
+      "actual": {
+        "panel": "canvas",
+        "button": "glow",
+        "action": "track_shipment"
+      },
+      "expected": {
+        "panel": "canvas",
+        "button": "glow",
+        "action": "track_shipment"
+      },
+      "ms": 10187
+    },
+    {
+      "kind": "design",
+      "case": "shipment-ink",
+      "requested": "Use a regular panel. Make track_shipment the main action.",
+      "syntax": true,
+      "exact": false,
+      "actual": {
+        "panel": "lumen",
+        "button": "quartz",
+        "action": "track_shipment"
+      },
+      "expected": {
+        "panel": "linen",
+        "button": "saffron",
+        "action": "track_shipment"
+      },
+      "ms": 10764
+    }
+  ]
+}

@@ -31,3 +31,9 @@ Version 2 gives the model **one bounded choice** at a time. For workflow edges a
 Neither reflector proposal improved over the seed and no new prompt was promoted. This did not approach the 90% exact gate. A syntactically valid but allowed-and-wrong action is still an intent failure: the model chose one in two of the four UI cases. Render qualification is separate: given a correct role/action choice, both upstream renderers resolve the fixture colors and emit the expected synthetic action in Chromium.
 
 [Evaluation receipt](../../evidence/pac-gepa-v2-2026-12-04.json).
+
+### Matched Qwen baseline
+
+Qwen3.5-0.8B Q4_K_M (no task fine-tuning, thinking disabled) scored **8/10 exact** with the same seed and frozen cases: **6/6 transitions, 2/4 styled views**, and both assembled graphs compiled and matched all 21 independent behavior checks. It still selected one allowed-but-wrong action and failed the 9/10 overall gate. The cloud single-thread CPU took roughly 7.8–11.0 seconds per decision; no hardware WebGPU latency is inferred. Qwen is the stronger workflow candidate here, not an unattended author or a qualified default. The experiment did not apply GEPA to Qwen.
+
+For the matched baseline, set `VITE_PAC_GEPA_MODEL=qwen` for the browser build, give its loopback harness the exact pinned Qwen GGUF, and set `PAC_GEPA_BASELINE_ONLY=1` for the Python evaluator. This prints one progress line per completed fixture. [Qwen receipt](../../evidence/pac-qwen-structured-v0.1.json).
