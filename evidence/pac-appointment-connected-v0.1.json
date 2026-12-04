@@ -1,0 +1,27 @@
+{
+  "profile": "connected PAC appointment intake",
+  "sameContract": "examples/appointment-intake/pac.json + independent intent.json",
+  "backend": "Node 24 loopback HTTP and SQLite WAL",
+  "databaseRace": "Two independent server processes raced for one shared slot; exactly one commit",
+  "persistence": "New process on same SQLite file retained reservation and byte-identical idempotency receipt",
+  "rejected": [
+    "unauthenticated request",
+    "foreign origin",
+    "same key with changed payload",
+    "stale revision",
+    "wrong role",
+    "before consent",
+    "occupied slot"
+  ],
+  "browser": {
+    "chromium": "156.0.8078.129",
+    "persistedQueueAcrossReload": true,
+    "actualBrowserOfflineEmulated": true,
+    "serverConfirmedOnlyAfterReplay": true,
+    "replayAfterDrainHadNoSecondEffect": true,
+    "viewport": 375,
+    "noOverflow": true
+  },
+  "mcp": "Actual MCP stdio read matched authoritative HTTP; mutation absent and denied",
+  "scope": "Synthetic local reference, not Dapr or multi-host persistence"
+}
