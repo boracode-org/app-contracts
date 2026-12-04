@@ -1,0 +1,240 @@
+{
+  "formatVersion": 1,
+  "contractVersion": "0.3.0",
+  "id": "ridealong-lab",
+  "title": "RideAlong Lab",
+  "synthetic": true,
+  "boundary": {
+    "recording": "fixture-only",
+    "consent": "authoritative",
+    "coaching": "authoritative",
+    "notes": "mergeable"
+  },
+  "operations": {
+    "appointment": {
+      "description": "Read one in-scope appointment.",
+      "kind": "query",
+      "roles": [
+        "rep",
+        "manager"
+      ],
+      "agent": true,
+      "input": {
+        "appointmentId": {
+          "type": "string",
+          "enum": [
+            "demo-1"
+          ]
+        }
+      },
+      "output": {
+        "phase": {
+          "type": "string",
+          "enum": [
+            "awaiting",
+            "declined",
+            "ready",
+            "captured",
+            "scored"
+          ]
+        },
+        "score": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "cue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidenceSecond": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rubric": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "recordConsent": {
+      "description": "Record the homeowner's consent decision in the synthetic scenario.",
+      "kind": "command",
+      "roles": [
+        "rep"
+      ],
+      "agent": false,
+      "input": {
+        "appointmentId": {
+          "type": "string",
+          "enum": [
+            "demo-1"
+          ]
+        },
+        "commandId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "granted": {
+          "type": "boolean"
+        }
+      },
+      "result": "appointment"
+    },
+    "capture": {
+      "description": "Attach the fixed synthetic transcript after consent.",
+      "kind": "command",
+      "roles": [
+        "rep"
+      ],
+      "agent": false,
+      "input": {
+        "appointmentId": {
+          "type": "string",
+          "enum": [
+            "demo-1"
+          ]
+        },
+        "commandId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "result": "appointment"
+    },
+    "score": {
+      "description": "Score the captured fixture against the pricing objection rubric.",
+      "kind": "command",
+      "roles": [
+        "rep"
+      ],
+      "agent": false,
+      "input": {
+        "appointmentId": {
+          "type": "string",
+          "enum": [
+            "demo-1"
+          ]
+        },
+        "commandId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "result": "appointment"
+    }
+  },
+  "policy": {
+    "scope": "host"
+  },
+  "scenarios": [
+    {
+      "id": "consentToCoaching",
+      "steps": [
+        {
+          "operation": "capture",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "early"
+          },
+          "error": "CONSENT_REQUIRED"
+        },
+        {
+          "operation": "recordConsent",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "decline",
+            "granted": false
+          },
+          "expect": {
+            "phase": "declined"
+          }
+        },
+        {
+          "operation": "recordConsent",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "grant",
+            "granted": true
+          },
+          "expect": {
+            "phase": "ready"
+          }
+        },
+        {
+          "operation": "capture",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "capture"
+          },
+          "expect": {
+            "phase": "captured"
+          }
+        },
+        {
+          "operation": "capture",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "capture"
+          },
+          "expect": {
+            "phase": "captured"
+          }
+        },
+        {
+          "operation": "score",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "capture"
+          },
+          "error": "ID_CONFLICT"
+        },
+        {
+          "operation": "score",
+          "identity": "rep",
+          "input": {
+            "appointmentId": "demo-1",
+            "commandId": "score"
+          },
+          "expect": {
+            "score": 20,
+            "evidenceSecond": 16,
+            "rubric": "pricing-objection@1"
+          }
+        },
+        {
+          "operation": "appointment",
+          "identity": "manager",
+          "input": {
+            "appointmentId": "demo-1"
+          },
+          "expect": {
+            "phase": "scored",
+            "score": 20
+          }
+        },
+        {
+          "operation": "appointment",
+          "identity": "outside",
+          "input": {
+            "appointmentId": "demo-1"
+          },
+          "error": "FORBIDDEN"
+        }
+      ]
+    }
+  ]
+}

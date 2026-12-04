@@ -1,0 +1,11 @@
+import {Server} from '@modelcontextprotocol/sdk/server/index.js';
+import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
+import {ListToolsRequestSchema,CallToolRequestSchema} from '@modelcontextprotocol/sdk/types.js';
+import {bindSystem,bundles} from './system.mjs';
+const bundle=bundles[process.argv[2]??'ridealong-lab'];
+if(!bundle)throw new Error('Unknown bundle');
+const system=bindSystem(bundle), identity=bundle.identities.manager??bundle.identities.observer;
+const server=new Server({name:'app-contracts-ridealong-lab',version:'0.3.0'},{capabilities:{tools:{}}});
+server.setRequestHandler(ListToolsRequestSchema,()=>system.artifacts.mcp);
+server.setRequestHandler(CallToolRequestSchema,req=>system.callTool(req.params.name,req.params.arguments??{},identity));
+await server.connect(new StdioServerTransport());

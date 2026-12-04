@@ -1,0 +1,296 @@
+{
+  "manifest": {
+    "id": "pac.reference-board/v0.1",
+    "operations": [
+      {
+        "name": "board.preview",
+        "kind": "query",
+        "permission": "read",
+        "execution": "portable",
+        "input": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "preview"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "preview": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "description": "Normalize text without a network or side effect.",
+        "requestIdRequired": false,
+        "mayQueue": false,
+        "unavailableIsNotSuccess": true
+      },
+      {
+        "name": "board.saveDraft",
+        "kind": "command",
+        "permission": "write",
+        "execution": "device",
+        "input": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "saved"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "saved": {
+              "type": "boolean"
+            }
+          }
+        },
+        "description": "Save a durable device-local draft. Not published or synchronized.",
+        "requestIdRequired": true,
+        "mayQueue": false,
+        "unavailableIsNotSuccess": true
+      },
+      {
+        "name": "board.publish",
+        "kind": "command",
+        "permission": "publish",
+        "execution": "authority",
+        "input": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "published"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "published": {
+              "type": "boolean"
+            }
+          }
+        },
+        "description": "Commit a board item at the selected authority and enqueue a synthetic effect receipt.",
+        "requestIdRequired": true,
+        "mayQueue": true,
+        "unavailableIsNotSuccess": true
+      },
+      {
+        "name": "runtime.health",
+        "kind": "query",
+        "permission": "inspect",
+        "execution": "host-only",
+        "input": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "result": {
+          "type": "object",
+          "required": [
+            "ready"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ready": {
+              "type": "boolean"
+            }
+          }
+        },
+        "description": "Read a minimal readiness signal through the trusted Dapr host adapter.",
+        "requestIdRequired": false,
+        "mayQueue": false,
+        "unavailableIsNotSuccess": true
+      }
+    ],
+    "receiptStates": [
+      "completed",
+      "local-saved",
+      "confirmed",
+      "queued",
+      "uncertain",
+      "unresolved",
+      "denied",
+      "unavailable",
+      "conflict",
+      "invalid"
+    ]
+  },
+  "mcpToolDefinitions": [
+    {
+      "name": "board.preview",
+      "description": "Normalize text without a network or side effect. Execution: portable.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            }
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "board.saveDraft",
+      "description": "Save a durable device-local draft. Not published or synchronized. Execution: device.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input",
+          "requestId"
+        ],
+        "properties": {
+          "input": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            }
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "board.publish",
+      "description": "Commit a board item at the selected authority and enqueue a synthetic effect receipt. Execution: authority.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input",
+          "requestId"
+        ],
+        "properties": {
+          "input": {
+            "type": "object",
+            "required": [
+              "text"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "pattern": "\\S"
+              }
+            }
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "runtime.health",
+      "description": "Read a minimal readiness signal through the trusted Dapr host adapter. Execution: host-only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "type": "object",
+            "required": [],
+            "additionalProperties": false,
+            "properties": {}
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,80}$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ]
+}

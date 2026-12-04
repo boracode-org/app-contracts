@@ -1,0 +1,33 @@
+{
+  "schemaVersion":1,
+  "capability":{
+    "ratingUnit":"agent version + model/checkpoint/quantization + harness/version + tool grants + task family + budget",
+    "levels":{
+      "A0":"Not rated; no eligible independent benchmark receipt.",
+      "A1":"Executes a bounded task with disclosed human checkpoints; pass rate and interventions recorded.",
+      "A2":"Completes an unseen bounded end-to-end workflow unattended under a fixed budget with an independent verifier.",
+      "A3":"Maintains an existing app across changes; catches and recovers from injected failures under a fixed budget, without silently expanding permissions.",
+      "A4":"Handles an evolving spec across held-out projects; clarifies material ambiguity, adapts across revisions, and preserves release gates."
+    },
+    "requiredMetrics":["eligible starts","passes by deadline","attempts per task","time","tokens or compute","cost","human interventions","budget failures","external invalid attempts","verifier hash"]
+  },
+  "reproducibility":{
+    "ratingUnit":"app contract revision + source digest + environment + evidence bundle",
+    "levels":{
+      "R0":"Versioned contract only; no verified runnable reference.",
+      "R1":"Runnable source, pinned dependency lock, conformance fixtures and a recorded verifier run.",
+      "R2":"R1 plus a verified automated replay from a clean checkout using a pinned environment and hashed machine command receipts.",
+      "R3":"R2 plus a shareable sanitized coding-session trajectory and an independent party reproducing the build and verification from that bundle.",
+      "R4":"R3 plus independent reimplementation from the contract that passes sealed behavior and interoperability checks."
+    },
+    "traceDisclosure":["not captured","private only","sanitized partial","sanitized replayable"],
+    "privacyRule":"Never publish raw user data, private messages, credentials, hidden model reasoning or unlicensed logs. Declare omitted material and downgrade if replay depends on it."
+  },
+  "release":{
+    "capability":"A0",
+    "reproducibility":"R1",
+    "traceDisclosure":"not captured",
+    "evidence":["versioned source","package lock","executable scenarios","contract hashes and conformance receipts"],
+    "notClaimed":["agent capability run","clean-checkout attestation","sanitized coding-session log","independent rebuild","independent implementation"]
+  }
+}

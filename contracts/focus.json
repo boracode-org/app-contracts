@@ -1,0 +1,153 @@
+{
+  "formatVersion": 1,
+  "contractVersion": "0.1.0",
+  "id": "focus-ledger",
+  "title": "Focus Ledger",
+  "synthetic": true,
+  "policy": {
+    "scope": "host"
+  },
+  "operations": {
+    "session": {
+      "description": "Read the current focus block and completed count.",
+      "kind": "query",
+      "roles": [
+        "operator",
+        "observer"
+      ],
+      "agent": true,
+      "input": {
+        "sessionId": {
+          "type": "string",
+          "enum": [
+            "sample"
+          ]
+        }
+      },
+      "output": {
+        "phase": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "focused"
+          ]
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "startBlock": {
+      "description": "Start a focus block.",
+      "kind": "command",
+      "roles": [
+        "operator"
+      ],
+      "agent": false,
+      "input": {
+        "sessionId": {
+          "type": "string",
+          "enum": [
+            "sample"
+          ]
+        },
+        "commandId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "result": "session"
+    },
+    "finishBlock": {
+      "description": "Finish a started block, counting it once.",
+      "kind": "command",
+      "roles": [
+        "operator"
+      ],
+      "agent": false,
+      "input": {
+        "sessionId": {
+          "type": "string",
+          "enum": [
+            "sample"
+          ]
+        },
+        "commandId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        }
+      },
+      "result": "session"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "finishOnce",
+      "steps": [
+        {
+          "operation": "finishBlock",
+          "identity": "operator",
+          "input": {
+            "sessionId": "sample",
+            "commandId": "early"
+          },
+          "error": "STATE_CONFLICT"
+        },
+        {
+          "operation": "startBlock",
+          "identity": "operator",
+          "input": {
+            "sessionId": "sample",
+            "commandId": "start"
+          },
+          "expect": {
+            "phase": "focused",
+            "completed": 0
+          }
+        },
+        {
+          "operation": "finishBlock",
+          "identity": "operator",
+          "input": {
+            "sessionId": "sample",
+            "commandId": "finish"
+          },
+          "expect": {
+            "phase": "idle",
+            "completed": 1
+          }
+        },
+        {
+          "operation": "finishBlock",
+          "identity": "operator",
+          "input": {
+            "sessionId": "sample",
+            "commandId": "finish"
+          },
+          "expect": {
+            "completed": 1
+          }
+        },
+        {
+          "operation": "session",
+          "identity": "observer",
+          "input": {
+            "sessionId": "sample"
+          },
+          "expect": {
+            "completed": 1
+          }
+        },
+        {
+          "operation": "session",
+          "identity": "outside",
+          "input": {
+            "sessionId": "sample"
+          },
+          "error": "FORBIDDEN"
+        }
+      ]
+    }
+  ]
+}

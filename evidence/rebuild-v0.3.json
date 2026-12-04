@@ -1,0 +1,51 @@
+{
+  "release": "0.3.0",
+  "commit": "40a99dc505d582e6eee48ef4f459abfe55b897ed",
+  "toolchain": {
+    "node": "v24.22.3",
+    "npm": "11.19.1",
+    "platform": "Linux x86_64"
+  },
+  "verification": "Same cloud runner, fresh archive of the exact release commit, fresh dependency install and no copied outputs",
+  "commands": [
+    "npm ci --ignore-scripts --no-fund --no-audit",
+    "npm test",
+    "npm run build"
+  ],
+  "inputs": {
+    "package-lock.json": "c4cb00d003124b41ef143c04c0d85a715a741ba7406ac1615be93dcfa60db090",
+    "contracts/evidence-levels.json": "b1237a1e55621195c4eadf16169f1aa0a9e64e7f3bd4dca1f4a70ea3f33f0636",
+    "contracts/focus.json": "11ed6e0228d8dddfae62f849e84082550577faf1f43cdf004266054e97685310",
+    "contracts/ridealong.json": "c92cb8bab750fc68779526aebe372704cdb38692fba0a0ed2da22096f39b04f5"
+  },
+  "automatedTests": {
+    "passed": 16,
+    "total": 16
+  },
+  "conformance": {
+    "passed": 45,
+    "total": 45
+  },
+  "declaredArtifact": "Static application payload supplied for deployment; removes the platform-managed .openai subtree, not app files",
+  "artifactsByteIdentical": true,
+  "files": {
+    "./assets/contract-engine-C0pfsBXD.js": "f07c225f5fd65bee98be618400f2c99c3e3906bfc6dd43f2313446d2222e4a4e",
+    "./assets/index-BLeT6zFt.js": "bab0622bf93b79024ec2b83456c53b01195f059671324b593377fe0bc3b2ed67",
+    "./assets/index-C9oWSsmo.css": "1b31d0fe90683acb9a450bd227dc5ad9f3cf04a3efc7508191beca85b3855f48",
+    "./assets/react-BcCgB6ab.js": "efe4cbbb042813da17f5ef86f72c504fcc7c994f73ec3c56ff237050ba0411b7",
+    "./generated/conformance.json": "bcd3114ad1ed946cad412fa6f61e380797f6bc5bdcf72eca2489184ebb33cf23",
+    "./generated/evidence-levels.json": "b1237a1e55621195c4eadf16169f1aa0a9e64e7f3bd4dca1f4a70ea3f33f0636",
+    "./generated/focus-ledger/contract.json": "11ed6e0228d8dddfae62f849e84082550577faf1f43cdf004266054e97685310",
+    "./generated/focus-ledger/mcp-tools.json": "9caa242bef365bf5f6f21b9a8adfe1db196b1ce21d819a520a6d94354acf323e",
+    "./generated/focus-ledger/openapi.json": "caf9fca170c11a04c0be38e3841edb9707449a6c58506518df1fb4ff37cce559",
+    "./generated/focus-ledger/schema.graphql": "d490f20b83da1a7e086f887c033177aa4d57b1371effd0f81f8baf55e00d035d",
+    "./generated/mcp-tools.json": "6924d084bc1e2502d0e7770f7bcc07b02fcd4858501545964e35b378919ca22e",
+    "./generated/openapi.json": "67f77faaaf6aaf8d20e3df30f2eb3a8207815b858ca9a66af86c5f2557dfa659",
+    "./generated/ridealong.json": "c92cb8bab750fc68779526aebe372704cdb38692fba0a0ed2da22096f39b04f5",
+    "./generated/schema.graphql": "5bf7d34dcd0211f09b1a6561b464159602b766225a0aecffb0c6e81bbfa330cf",
+    "./index.html": "a4ffe89bf0316763242a7d88d5be6acd1a7a8d97ba22f4eca9c180fae11ca0fd"
+  },
+  "independentRunner": false,
+  "codingSessionReplay": false,
+  "githubPagesVerified": false
+}

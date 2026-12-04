@@ -1,0 +1,24 @@
+
+> pac-execution-reference@0.1.0 test
+> node --test test.mjs browser-sim.test.mjs
+
+✔ headless IndexedDB: portable command, offline pending and restart before replay (10.656558ms)
+✔ agent manifest includes execution class and schemas, denies extra dispatch fields (2.290355ms)
+✔ standalone: SQLite survives reopen and authority work stays scoped (5.540951ms)
+✔ real HTTP primary outage selects only a configured relay for the same authority (36.990298ms)
+✔ commit then lost HTTP acknowledgment, two routes, exactly one outbox entry (12.593237ms)
+✔ offline restart then revocation rejects queued command; no fallback on denial (1.446849ms)
+✔ lost acknowledgment followed by revocation remains unresolved, not cleanly rejected (0.534429ms)
+✔ browser portal exports readiness only; raw state, secrets and cross-scope replay are unavailable (0.385683ms)
+✔ second unrelated contract: offline unit conversion, no board code or host required (0.378543ms)
+✔ same two-field authority command survives reordered direct and HTTP retries (7.791665ms)
+✔ Unicode length and explicit nonblank policy are reflected in exported schema (0.464723ms)
+✔ canonical vectors preserve arrays; sort numeric-looking object keys as strings (0.620889ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 204.904642

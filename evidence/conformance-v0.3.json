@@ -1,0 +1,382 @@
+{
+  "kind": "synthetic-contract-conformance",
+  "node": "v24.22.3",
+  "pass": true,
+  "receipts": [
+    {
+      "app": "ridealong-lab",
+      "contractVersion": "0.3.0",
+      "contractSha256": "2b40bf006b4a1fca786ae0a1a383aed4f87e2f7fde42a8225d695b14583d0c85",
+      "runner": "script-fetch",
+      "passed": 9,
+      "total": 9,
+      "steps": [
+        {
+          "scenario": "consentToCoaching",
+          "step": 1,
+          "operation": "capture",
+          "passed": true,
+          "error": "CONSENT_REQUIRED"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 2,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 3,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 4,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 5,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 6,
+          "operation": "score",
+          "passed": true,
+          "error": "ID_CONFLICT"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 7,
+          "operation": "score",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 8,
+          "operation": "appointment",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 9,
+          "operation": "appointment",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    },
+    {
+      "app": "ridealong-lab",
+      "contractVersion": "0.3.0",
+      "contractSha256": "2b40bf006b4a1fca786ae0a1a383aed4f87e2f7fde42a8225d695b14583d0c85",
+      "runner": "node-http",
+      "passed": 9,
+      "total": 9,
+      "steps": [
+        {
+          "scenario": "consentToCoaching",
+          "step": 1,
+          "operation": "capture",
+          "passed": true,
+          "error": "CONSENT_REQUIRED"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 2,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 3,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 4,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 5,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 6,
+          "operation": "score",
+          "passed": true,
+          "error": "ID_CONFLICT"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 7,
+          "operation": "score",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 8,
+          "operation": "appointment",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 9,
+          "operation": "appointment",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    },
+    {
+      "app": "ridealong-lab",
+      "contractVersion": "0.3.0",
+      "contractSha256": "2b40bf006b4a1fca786ae0a1a383aed4f87e2f7fde42a8225d695b14583d0c85",
+      "runner": "node-graphql",
+      "passed": 9,
+      "total": 9,
+      "steps": [
+        {
+          "scenario": "consentToCoaching",
+          "step": 1,
+          "operation": "capture",
+          "passed": true,
+          "error": "CONSENT_REQUIRED"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 2,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 3,
+          "operation": "recordConsent",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 4,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 5,
+          "operation": "capture",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 6,
+          "operation": "score",
+          "passed": true,
+          "error": "ID_CONFLICT"
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 7,
+          "operation": "score",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 8,
+          "operation": "appointment",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "consentToCoaching",
+          "step": 9,
+          "operation": "appointment",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    },
+    {
+      "app": "focus-ledger",
+      "contractVersion": "0.1.0",
+      "contractSha256": "a43486f227a6483cdaea2dbc82249c67a1f1333271bce5dee73cc5f1b020290a",
+      "runner": "script-fetch",
+      "passed": 6,
+      "total": 6,
+      "steps": [
+        {
+          "scenario": "finishOnce",
+          "step": 1,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": "STATE_CONFLICT"
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 2,
+          "operation": "startBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 3,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 4,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 5,
+          "operation": "session",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 6,
+          "operation": "session",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    },
+    {
+      "app": "focus-ledger",
+      "contractVersion": "0.1.0",
+      "contractSha256": "a43486f227a6483cdaea2dbc82249c67a1f1333271bce5dee73cc5f1b020290a",
+      "runner": "node-http",
+      "passed": 6,
+      "total": 6,
+      "steps": [
+        {
+          "scenario": "finishOnce",
+          "step": 1,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": "STATE_CONFLICT"
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 2,
+          "operation": "startBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 3,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 4,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 5,
+          "operation": "session",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 6,
+          "operation": "session",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    },
+    {
+      "app": "focus-ledger",
+      "contractVersion": "0.1.0",
+      "contractSha256": "a43486f227a6483cdaea2dbc82249c67a1f1333271bce5dee73cc5f1b020290a",
+      "runner": "node-graphql",
+      "passed": 6,
+      "total": 6,
+      "steps": [
+        {
+          "scenario": "finishOnce",
+          "step": 1,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": "STATE_CONFLICT"
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 2,
+          "operation": "startBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 3,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 4,
+          "operation": "finishBlock",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 5,
+          "operation": "session",
+          "passed": true,
+          "error": null
+        },
+        {
+          "scenario": "finishOnce",
+          "step": 6,
+          "operation": "session",
+          "passed": true,
+          "error": "FORBIDDEN"
+        }
+      ]
+    }
+  ]
+}
