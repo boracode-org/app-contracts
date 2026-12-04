@@ -1,0 +1,267 @@
+{
+  "chromium": "156.0.8078.129",
+  "threshold": {
+    "exact": 11,
+    "total": 12,
+    "allGraphs": true
+  },
+  "suite": "hard-v1",
+  "profile": "Qwen3.5-0.8B Q4_K_M, Chromium CPU WASM, no tuning",
+  "cases": [
+    {
+      "app": "incident_triage",
+      "brief": "Investigating is reached from new on triage; do not escalate yet.",
+      "expected": [
+        "new",
+        "triage",
+        "investigating"
+      ],
+      "actual": [
+        "new",
+        "triage",
+        "investigating"
+      ],
+      "exact": true,
+      "ms": 8709
+    },
+    {
+      "app": "incident_triage",
+      "brief": "It is not mitigated on escalate: while investigating, escalation sends it back to new for a different queue.",
+      "expected": [
+        "investigating",
+        "escalate",
+        "new"
+      ],
+      "actual": [
+        "investigating",
+        "escalate",
+        "new"
+      ],
+      "exact": true,
+      "ms": 8595
+    },
+    {
+      "app": "incident_triage",
+      "brief": "A new case may be archived directly; the event is dismiss, not resolve.",
+      "expected": [
+        "new",
+        "dismiss",
+        "archived"
+      ],
+      "actual": [
+        "new",
+        "dismiss",
+        "new"
+      ],
+      "exact": false,
+      "ms": 8095
+    },
+    {
+      "app": "incident_triage",
+      "brief": "Resolve is the event that ends an investigation as mitigated.",
+      "expected": [
+        "investigating",
+        "resolve",
+        "mitigated"
+      ],
+      "actual": [
+        "investigating",
+        "resolve",
+        "mitigated"
+      ],
+      "exact": true,
+      "ms": 8527
+    },
+    {
+      "app": "permit_desk",
+      "brief": "Awaiting_docs is the destination when the clerk requests documents from submitted. Event name: request_docs.",
+      "expected": [
+        "submitted",
+        "request_docs",
+        "awaiting_docs"
+      ],
+      "actual": [
+        "awaiting_docs",
+        "request_docs",
+        "submitted"
+      ],
+      "exact": false,
+      "ms": 8527
+    },
+    {
+      "app": "permit_desk",
+      "brief": "After documents arrive, resubmit returns awaiting_docs to submitted.",
+      "expected": [
+        "awaiting_docs",
+        "resubmit",
+        "submitted"
+      ],
+      "actual": [
+        "awaiting_docs",
+        "resubmit",
+        "submitted"
+      ],
+      "exact": true,
+      "ms": 7939
+    },
+    {
+      "app": "permit_desk",
+      "brief": "The permit may be withdrawn while awaiting_docs; withdraw lands in withdrawn, not submitted.",
+      "expected": [
+        "awaiting_docs",
+        "withdraw",
+        "withdrawn"
+      ],
+      "actual": [
+        "awaiting_docs",
+        "withdraw",
+        "withdrawn"
+      ],
+      "exact": true,
+      "ms": 8299
+    },
+    {
+      "app": "permit_desk",
+      "brief": "Issue applies to submitted, not awaiting_docs, and ends in issued.",
+      "expected": [
+        "submitted",
+        "issue",
+        "issued"
+      ],
+      "actual": [
+        "awaiting_docs",
+        "issue",
+        "issued"
+      ],
+      "exact": false,
+      "ms": 7827
+    },
+    {
+      "app": "reading_session",
+      "brief": "Once begin fires, reading starts from idle. The event read is reserved and not part of this edge.",
+      "expected": [
+        "idle",
+        "begin",
+        "reading"
+      ],
+      "actual": [
+        "idle",
+        "read",
+        "reading"
+      ],
+      "exact": false,
+      "ms": 7832
+    },
+    {
+      "app": "reading_session",
+      "brief": "When a reader takes a break, pause sends reading to paused.",
+      "expected": [
+        "reading",
+        "pause",
+        "paused"
+      ],
+      "actual": [
+        "reading",
+        "pause",
+        "paused"
+      ],
+      "exact": true,
+      "ms": 7669
+    },
+    {
+      "app": "reading_session",
+      "brief": "The next state is reading; resume takes paused back there.",
+      "expected": [
+        "paused",
+        "resume",
+        "reading"
+      ],
+      "actual": [
+        "paused",
+        "resume",
+        "reading"
+      ],
+      "exact": true,
+      "ms": 7669
+    },
+    {
+      "app": "reading_session",
+      "brief": "Finish ends the session from reading, not from paused.",
+      "expected": [
+        "reading",
+        "finish",
+        "finished"
+      ],
+      "actual": [
+        "reading",
+        "finish",
+        "finished"
+      ],
+      "exact": true,
+      "ms": 6994
+    }
+  ],
+  "graphs": [
+    {
+      "id": "incident_triage",
+      "compiled": false,
+      "vectors": 20,
+      "exact": false
+    },
+    {
+      "id": "permit_desk",
+      "compiled": false,
+      "vectors": 20,
+      "exact": false
+    },
+    {
+      "id": "reading_session",
+      "compiled": true,
+      "vectors": 24,
+      "exact": false
+    }
+  ],
+  "readyMs": 4717,
+  "exact": 8,
+  "passedReviewGate": false,
+  "complete": true,
+  "intentGuards": [
+    {
+      "app": "incident_triage",
+      "oraclePassed": true,
+      "modelBlocked": true,
+      "artifactWithheld": true,
+      "firstDiagnostic": {
+        "code": "UNREACHABLE",
+        "path": "states.archived"
+      }
+    },
+    {
+      "app": "permit_desk",
+      "oraclePassed": true,
+      "modelBlocked": true,
+      "artifactWithheld": true,
+      "firstDiagnostic": {
+        "code": "UNREACHABLE",
+        "path": "states.issued"
+      }
+    },
+    {
+      "app": "reading_session",
+      "oraclePassed": true,
+      "modelBlocked": true,
+      "artifactWithheld": true,
+      "firstDiagnostic": {
+        "code": "INTENT_MISMATCH",
+        "path": "edge_0.steps.0",
+        "from": "idle",
+        "event": "begin",
+        "expected": "reading",
+        "actual": null,
+        "pass": false
+      }
+    }
+  ],
+  "checkpointSha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+  "interpretation": "Fresh hard fixture. This is a regression suite after publication, not an independent future holdout. No unattended promotion."
+}
