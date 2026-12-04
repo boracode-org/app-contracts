@@ -4,10 +4,10 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {createStore,caseIDs} from './store.mjs'
 function fixtureToken(s){return typeof s==='string'&&/^[a-f0-9]{48}$/.test(s)}
-export function startConnected({path,intakeToken,schedulerToken,alternateSchedulerToken,port=0,daprAssets}){
+export async function startConnected({path,intakeToken,schedulerToken,alternateSchedulerToken,port=0,daprAssets,storeFactory=createStore}){
  if(!fixtureToken(intakeToken)||!fixtureToken(schedulerToken)||intakeToken===schedulerToken)throw Error('Supply two independent fixture tokens')
  if(alternateSchedulerToken!==undefined&&(!fixtureToken(alternateSchedulerToken)||[intakeToken,schedulerToken].includes(alternateSchedulerToken)))throw Error('Alternate scheduler must have an independent token')
- const store=createStore(path)
+ const store=await storeFactory(path)
  const actors=[
   {id:'fixture-intake',token:intakeToken,role:'intake',cases:['case_a','case_b']},
   {id:'fixture-scheduler',token:schedulerToken,role:'scheduler',cases:['case_a','case_b']},
@@ -42,21 +42,28 @@ export function startConnected({path,intakeToken,schedulerToken,alternateSchedul
    if(req.method==='GET'&&u.pathname==='/api/state'){
     const id=u.searchParams.get('case')
     if(!caseIDs.includes(id)||!actor.cases.includes(id))return json(404,{ok:false,code:'CASE_NOT_FOUND'})
-    return json(200,{ok:true,role:actor.role,actorRef:actor.id,...store.snapshot(id)})
+    return json(200,{ok:true,role:actor.role,actorRef:actor.id,...await store.snapshot(id)})
    }
-   if(req.method==='GET'&&u.pathname==='/api/availability')return json(200,{ok:true,slots:store.availability()})
+   if(req.method==='GET'&&u.pathname==='/api/availability')return json(200,{ok:true,slots:await store.availability()})
+   if(req.method==='GET'&&u.pathname==='/api/changes'&&store.changes){
+    const id=u.searchParams.get('case'),after=u.searchParams.get('after')??'0'
+    if(!caseIDs.includes(id)||!actor.cases.includes(id))return json(404,{ok:false,code:'CASE_NOT_FOUND'})
+    if(!/^\d{1,10}$/.test(after)||Number(after)>2147483647)return json(400,{ok:false,code:'BAD_CURSOR'})
+    const changes=await store.changes(id,Number(after))
+    return json(200,{ok:true,caseId:id,after:Number(after),next:changes.at(-1)?.revision??Number(after),changes})
+   }
    if(req.method==='POST'&&u.pathname==='/api/commands'){
     if(req.headers['content-type']?.split(';')[0]!=='application/json')return json(415,{ok:false,code:'JSON_REQUIRED'})
     let n=0;const chunks=[]
     for await(const chunk of req){n+=chunk.length;if(n>4096)return json(413,{ok:false,code:'COMMAND_TOO_LARGE'});chunks.push(chunk)}
     let request;try{request=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return json(400,{ok:false,code:'BAD_JSON'})}
-    const r=store.transact(actor,request)
+    const r=await store.transact(actor,request)
     return json(r.status,r.body)
    }
    return json(404,{ok:false,code:'NOT_FOUND'})
   }catch{return json(500,{ok:false,code:'RUNTIME_ERROR'})}
  })
- server.once('close',()=>store.close())
+ server.once('close',()=>{void store.close()})
  return new Promise((yes,no)=>{server.once('error',no);server.listen(port,'127.0.0.1',()=>yes({server,url:'http://127.0.0.1:'+server.address().port}))})
 }
 if(process.argv[1]&&import.meta.url===new URL('file:'+process.argv[1]).href){

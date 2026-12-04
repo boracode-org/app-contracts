@@ -8,12 +8,13 @@ const read=name=>readFileSync(new URL('../../examples/appointment-intake/'+name,
 const checked=await guardCompilation(compile(JSON.parse(read('pac.json'))),read('intent.json'))
 if(!checked.ok)throw Error('Appointment workflow failed its independent intent checks')
 export const contract=checked.spec
+export const contractHash=checked.intent.pacSha256
 export const caseIDs=['case_a','case_b']
 const eventIDs=new Set(contract.edges.map(x=>x[1]))
 const commandKeys='caseId,event,expectedRevision,key,payload'
 const token=/^[a-zA-Z0-9_-]{12,96}$/
 const fail=(status,code)=>({status,body:{ok:false,code}})
-function validate(o){
+export function validateCommand(o){
  if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).sort().join(',')!==commandKeys||
  !caseIDs.includes(o.caseId)||!eventIDs.has(o.event)||!Number.isSafeInteger(o.expectedRevision)||o.expectedRevision<0||typeof o.key!=='string'||!token.test(o.key))return null
  if(o.event==='schedule'){
@@ -38,7 +39,7 @@ export function createStore(path){
   return e?{caseId:e.id,revision:e.rev,state:e.state,visit:e.visit===null?null:JSON.parse(e.visit)}:null
  }
  function transact(actor,raw){
-  const cmd=validate(raw)
+  const cmd=validateCommand(raw)
   if(!cmd)return fail(400,'BAD_COMMAND')
   if(!actor.cases.includes(cmd.caseId))return fail(403,'CASE_DENIED')
   const fingerprint=createHash('sha256').update(JSON.stringify(cmd)).digest('hex')

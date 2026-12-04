@@ -1,0 +1,1 @@
+{"name":"pac-postgres-authority-fixture","version":"0.1.0","private":true,"type":"module","dependencies":{"pg":"8.16.3"}}

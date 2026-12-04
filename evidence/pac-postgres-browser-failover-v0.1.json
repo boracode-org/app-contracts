@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "chromium": "158.0.8127.107",
+  "postgres": "17.12",
+  "processes": 2,
+  "gatewayOriginStable": true,
+  "backendKilledAfterCommit": true,
+  "browserReceivedNoAck": true,
+  "postgresFsync": true,
+  "synchronousCommit": true,
+  "daprWasm": true,
+  "waSqliteWasm": true,
+  "outboxSurvivedReload": true,
+  "retriedIdenticalCommand": true,
+  "byteIdenticalReceipt": true,
+  "oneReservation": true,
+  "oneReceipt": true,
+  "durableChangeCursorRevisions": [
+    1,
+    2,
+    3
+  ],
+  "duplicateChangeEvents": 0,
+  "changedKeyPayloadRejected": true,
+  "unauthorizedFeedReaderRejected": true,
+  "nonOriginBrowserRequests": 0
+}
