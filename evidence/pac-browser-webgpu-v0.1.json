@@ -1,0 +1,136 @@
+{
+  "wllama": "4.0.0",
+  "hardwareWebGPUVerified": false,
+  "softwareWebGPU": "SwiftShader test only",
+  "source": "pinned digest-verified local GGUF",
+  "cases": {
+    "lfmAuto": {
+      "chromium": "156.0.8078.129",
+      "requested": "auto",
+      "adapter": {
+        "kind": "unavailable",
+        "reason": "No WebGPU adapter"
+      },
+      "checkpoint": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+      "readyMs": 2717,
+      "runtime": {
+        "backend": "cpu-wasm",
+        "layers": null,
+        "reason": "No WebGPU adapter",
+        "engineInitMs": 1499
+      },
+      "samples": [
+        {
+          "ttftMs": 748,
+          "totalMs": 2027,
+          "tokens": 32
+        },
+        {
+          "ttftMs": 635,
+          "totalMs": 1891,
+          "tokens": 32
+        }
+      ],
+      "complete": true
+    },
+    "lfmSoftwareWebGPU": {
+      "chromium": "156.0.8078.129",
+      "requested": "webgpu",
+      "adapter": {
+        "kind": "software",
+        "reason": "Software WebGPU adapter"
+      },
+      "checkpoint": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+      "readyMs": 3309,
+      "runtime": {
+        "backend": "webgpu-software",
+        "layers": {
+          "offloaded": 17,
+          "total": 17
+        },
+        "reason": "Software WebGPU adapter",
+        "engineInitMs": 1610
+      },
+      "samples": [
+        {
+          "ttftMs": 739,
+          "totalMs": 2015,
+          "tokens": 32
+        },
+        {
+          "ttftMs": 634,
+          "totalMs": 1886,
+          "tokens": 32
+        }
+      ],
+      "complete": true
+    },
+    "qwenSoftwareWebGPU": {
+      "chromium": "156.0.8078.129",
+      "requested": "webgpu",
+      "adapter": {
+        "kind": "software",
+        "reason": "Software WebGPU adapter"
+      },
+      "checkpoint": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "readyMs": 7428,
+      "runtime": {
+        "backend": "webgpu-software",
+        "layers": {
+          "offloaded": 25,
+          "total": 25
+        },
+        "reason": "Software WebGPU adapter",
+        "engineInitMs": 2602
+      },
+      "samples": [
+        {
+          "ttftMs": 1671,
+          "totalMs": 4720,
+          "tokens": 32
+        },
+        {
+          "ttftMs": 1517,
+          "totalMs": 4408,
+          "tokens": 32
+        }
+      ],
+      "complete": true
+    },
+    "lfmAutomaticFallbackUI": {
+      "chromium": "156.0.8078.129",
+      "requested": "auto",
+      "adapter": {
+        "kind": "unavailable",
+        "reason": "No WebGPU adapter"
+      },
+      "checkpoint": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+      "readyMs": 4028,
+      "runtime": {
+        "backend": "cpu-wasm",
+        "layers": null,
+        "reason": "No WebGPU adapter",
+        "engineInitMs": 2252
+      },
+      "samples": [
+        {
+          "ttftMs": 766,
+          "totalMs": 2059,
+          "tokens": 32
+        },
+        {
+          "ttftMs": 648,
+          "totalMs": 1938,
+          "tokens": 32
+        }
+      ],
+      "complete": true,
+      "ui": {
+        "localFile": true,
+        "speedReceipt": true,
+        "cpuFallbackLabeled": true,
+        "requireGpuRefusesUnavailable": true
+      }
+    }
+  }
+}

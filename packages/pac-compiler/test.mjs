@@ -42,3 +42,4 @@ test('one authorized view projects to all three formats; unauthorized actions ne
 })
 
 import './design-contract.test.mjs'
+import './browser-backend.test.mjs'

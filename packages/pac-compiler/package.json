@@ -1,1 +1,1 @@
-{"name":"pac-compiler-lab","version":"0.1.0","type":"module","private":true,"dependencies":{"@google/design.md":"0.4.0","@wllama/wllama":"4.0.0"}}
+{"name":"pac-compiler-lab","version":"0.1.0","type":"module","private":true,"dependencies":{"@google/design.md":"0.4.0","@wllama/wllama":"4.0.0","@wllama/wllama-compat":"4.0.0"}}
