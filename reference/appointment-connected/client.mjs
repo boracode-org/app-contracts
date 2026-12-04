@@ -1,17 +1,21 @@
+import {createDaprOutbox} from './dapr-outbox.mjs'
 import {enqueue,flush,readOutbox} from './outbox.mjs'
 const $=id=>document.getElementById(id)
-let snapshot,principal,busy=false
+let snapshot,principal,busy=false,queued=0,outboxReady=false
+const dapr=document.documentElement.dataset.outbox==='dapr'
+const outbox=dapr?createDaprOutbox():localStorage
 const status=x=>{$('status').textContent=x}
-const queue=()=>{$('queued').textContent=readOutbox(localStorage).length+' pending actions'}
+const queue=()=>{$('queued').textContent=outboxReady?queued+' pending actions':(dapr?'Dapr outbox unavailable or initializing':'Outbox unavailable or initializing')}
+async function refreshQueue(){queued=(await readOutbox(outbox)).length;outboxReady=true}
 const session={storage:sessionStorage,key:'pac.connected.browser.snapshot.v1'}
 try{
  const cached=JSON.parse(session.storage.getItem(session.key)??'null')
  if(cached){snapshot=cached.snapshot;principal=cached.principal;$('case').value=snapshot.caseId;$('auth').value=''}
 }catch{/* Not connected */}
 function paint(){
- $('send').disabled=busy||!snapshot||$('case').value!==snapshot.caseId
+ $('send').disabled=busy||!outboxReady||!snapshot||$('case').value!==snapshot.caseId
  $('read').disabled=busy
- $('retry').disabled=busy
+ $('retry').disabled=busy||!outboxReady
  $('current').textContent=snapshot?principal+' · '+snapshot.caseId+' · '+snapshot.state+' · r'+snapshot.revision+(snapshot.visit?' · '+snapshot.visit.slot:''):'Not connected'
  queue()
 }
@@ -30,7 +34,10 @@ function apply(x){
 async function doOnce(fn){
  if(busy)return
  busy=true;paint()
- try{await fn()}catch(e){status(e.message)}finally{busy=false;paint()}
+ try{await fn()}catch(e){status(e.message)}finally{
+  try{await refreshQueue()}catch(e){outboxReady=false;status(e.message)}
+  busy=false;paint()
+ }
 }
 $('case').onchange=paint
 $('read').onclick=()=>doOnce(async()=>{
@@ -41,10 +48,10 @@ $('read').onclick=()=>doOnce(async()=>{
 $('send').onclick=()=>doOnce(async()=>{
  const event=$('operation').value
  const cmd={caseId:snapshot.caseId,expectedRevision:snapshot.revision,event,key:crypto.randomUUID(),payload:event==='schedule'?{service:'assessment',slot:$('slot').value}:null}
- if($('offline').checked){enqueue(localStorage,cmd,principal);status('Queued, not confirmed.');return}
+ if($('offline').checked){await enqueue(outbox,cmd,principal);status('Queued, not confirmed.');return}
  let x
  try{x=await api('/api/commands',cmd)}catch{
-  enqueue(localStorage,cmd,principal);status('No acknowledgement. Queued the same command for safe retry.');return
+  await enqueue(outbox,cmd,principal);status('No acknowledgement. Queued the same command for safe retry.');return
  }
  if(x.ok){apply(x);status('Confirmed by server.')}else status(x.code)
 })
@@ -53,7 +60,7 @@ $('retry').onclick=()=>doOnce(async()=>{
  const selected=await api('/api/state?case='+encodeURIComponent($('case').value))
  if(!selected.ok){status(selected.code);return}
  snapshot=selected;principal=selected.role;remember()
- const r=await flush(localStorage,async cmd=>{
+ const r=await flush(outbox,async cmd=>{
   const x=await api('/api/commands',cmd)
   if(x.ok&&x.key===cmd.key)apply(x)
   return x
@@ -61,3 +68,4 @@ $('retry').onclick=()=>doOnce(async()=>{
  status(r.code?'Replay paused: '+r.code+'. Pending commands were retained.':'Replayed '+r.sent+' actions.')
 })
 paint()
+void refreshQueue().then(paint,e=>{status(e.message);paint()})

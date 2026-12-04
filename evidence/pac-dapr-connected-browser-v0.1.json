@@ -1,0 +1,47 @@
+{
+  "scope": "synthetic single-client fixture; host-supplied embedded Dapr DirectAPI using wa-sqlite; no private assets published",
+  "runtime": {
+    "go": "1.26.0",
+    "dapr": "1.17.2",
+    "waSqlite": "1.0.0",
+    "wasmBytes": 97753078,
+    "wasmSha256": "025b88f7216c88f2145170d14db4cb2ec53a6b0f13fe05de30f1e3bfe01a8cc1"
+  },
+  "negativeControl": {
+    "legacyBrowserBridgeReady": false,
+    "attemptedLoopbackHealthPolling": true,
+    "externalRequestsDeniedByHarness": 127
+  },
+  "worker": {
+    "checks": [
+      "real fork health",
+      "committed transactional state",
+      "invalid batch has no partial effects",
+      "fresh worker health",
+      "SQLite persistence after worker termination",
+      "embedded stored null distinct from missing",
+      "denied /v1.0/secrets/env/X",
+      "denied /v1.0/invoke/service/method/path",
+      "denied /v1.0/state/other/x",
+      "denied http://127.0.0.1:3500/v1.0/healthz"
+    ],
+    "nonOriginRequests": 0
+  },
+  "connected": {
+    "chromium": "158.0.8127.107",
+    "synthetic": true,
+    "daprWasm": true,
+    "waSqliteWasm": true,
+    "localStorageFallback": false,
+    "actualBrowserOffline": true,
+    "freshDocumentPending": true,
+    "wrongRoleRetained": true,
+    "exactlyOneServerConfirmation": true,
+    "secondReplayNoEffect": true,
+    "nonOriginRequests": 0
+  },
+  "nodeTestPasses": {
+    "connected": 4,
+    "root": 16
+  }
+}

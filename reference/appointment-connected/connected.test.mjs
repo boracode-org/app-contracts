@@ -59,15 +59,15 @@ test('lost acknowledgement retries the same queued key; conflict retains intent 
  const path=join(mkdtempSync(join(tmpdir(),'pac-appt-outbox-')),'state.sqlite'),a=await launch(path);t.after(a.stop)
  const mem=new Map(),store={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)}
  const cmd=make('case_a','begin',0)
- enqueue(store,cmd,'intake')
+ await enqueue(store,cmd,'intake')
  const r=await flush(store,async c=>{assert.equal((await call(a.url,'intake',c)).status,200);throw Error('lost ack')},'intake')
- assert.equal(r.code,'OFFLINE');assert.equal(readOutbox(store).length,1)
+ assert.equal(r.code,'OFFLINE');assert.equal((await readOutbox(store)).length,1)
  assert.equal((await flush(store,c=>call(a.url,'scheduler',c).then(r=>r.body),'scheduler')).code,'OUTBOX_ACTOR_MISMATCH')
  assert.equal((await flush(store,c=>call(a.url,'intake',c).then(r=>r.body),'intake')).sent,1)
  assert.equal((await snapshot(a.url,'case_a')).revision,1)
- enqueue(store,make('case_a','grant',0),'intake')
+ await enqueue(store,make('case_a','grant',0),'intake')
  assert.equal((await flush(store,c=>call(a.url,'intake',c).then(r=>r.body),'intake')).code,'STALE_REVISION')
- assert.equal(readOutbox(store).length,1)
+ assert.equal((await readOutbox(store)).length,1)
  assert.equal((await snapshot(a.url,'case_a')).state,'awaiting_consent')
 })
 
@@ -83,4 +83,13 @@ test('real MCP stdio reads the same server state and exposes no writes',async t=
  const result=await mcp.callTool({name:'read_appointment',arguments:{caseId:'case_a'}})
  assert.deepEqual(JSON.parse(result.content[0].text),await snapshot(a.url,'case_a','scheduler'))
  assert.equal((await mcp.callTool({name:'schedule',arguments:{caseId:'case_a'}})).isError,true)
+})
+
+test('outbox fails closed when storage is corrupt or refuses a write',async()=>{
+ const broken={async getItem(){return '[{"actorKind":"intake","command":null}]'}}
+ let contacted=false
+ await assert.rejects(flush(broken,async()=>{contacted=true},'intake'),/Invalid offline queue/)
+ assert.equal(contacted,false)
+ const unavailable={async getItem(){return null},async setItem(){throw Error('Dapr storage offline')}}
+ await assert.rejects(enqueue(unavailable,make('case_a','grant',0),'intake'),/Dapr storage offline/)
 })

@@ -27,3 +27,20 @@ node --test reference/appointment-connected/connected.test.mjs
 A real Chromium check cuts network, submits, reconnects, reloads the browser, and replays the same stored action to one new revision. Node integration separately simulates a server commit whose acknowledgement is lost, races two actual server processes and checks persistence after restart. Use `browser-smoke.mjs` with cached sandboxed Electron, a fresh `PAC_CONNECTED_DB`, `PAC_CONNECTED_RECEIPT` and a Node executable in `PAC_NODE`.
 
 Synthetic, two-case, loopback-only reference. It does not use external identity, a calendar or a production database. Local storage is a single-user reference outbox, not a conflict-free cross-tab data structure; server idempotency and revision gates remain authoritative. SQLite proof applies to processes sharing a local file, not distributed nodes sharing a filesystem. There is no automatic retry beyond the explicit Replay action. This connected slice does not establish Dapr runtime parity.
+
+### Optional Dapr Embedded browser outbox
+
+For a host-staged socket-free Dapr Embedded bundle, run
+`PAC_DAPR_BROWSER_ASSETS=/absolute/path/to/browser-assets node serve.mjs /path/to/fixture.sqlite`.
+The server serves only listed runtime files from that folder. The trusted module worker exposes health and the private appointment queue via the Dapr local state API. If configured and the worker fails, the UI disables writes and replay instead of falling back to localStorage. Without this flag, the legacy fixture still uses localStorage. Neither mode stores bearer tokens in its command queue. The cached read-only server view remains separate from the outbox, and the server is always the authority for scheduling.
+
+This reference is for a single tab/client. It does not claim cross-tab conflict handling, browser actors or workflows, or production authentication. The optional WASM bundle is not shipped in this public repo or on GitHub Pages.
+
+To rerun the Dapr browser acceptance, use a fresh database and a Chromium executable:
+```sh
+PAC_PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+PAC_CHROMIUM=/absolute/path/to/chromium \
+PAC_CONNECTED_DB=/absolute/path/to/new-fixture.sqlite \
+PAC_DAPR_BROWSER_ASSETS=/absolute/path/to/browser-assets \
+node dapr-browser-smoke.mjs
+```
