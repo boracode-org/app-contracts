@@ -75,6 +75,7 @@ export async function openModel({file,progress=()=>{},fixture=false,backend='cpu
    if(first===null||!text.trim())throw Error('No generated content')
    return {ttftMs:Math.round(first-start),totalMs:Math.round(end-start),tokens,text}
   },
+  draftViewCopy:prompt=>chat(prompt,{type:'object',required:['title','label'],additionalProperties:false,properties:{title:{type:'string'},label:{type:'string'}}},72),
   testGenerate:(prompt,kind)=>chat(prompt,kind==='reflection'?null:kind==='view'?{type:'object',required:['title','label','action'],additionalProperties:false,properties:{title:{type:'string'},label:{type:'string'},action:{type:'string'}}}:schema,kind==='reflection'?100:kind==='view'?72:150),
   async generate(prompt){
    const r=await w.createChatCompletion({messages:[{role:'user',content:prompt}],temperature:0,seed:42,chat_template_kwargs:{enable_thinking:false},max_tokens:220,abortSignal:AbortSignal.timeout(35000),response_format:{type:'json_schema',json_schema:{name:'pac_machine',schema,strict:true}}})

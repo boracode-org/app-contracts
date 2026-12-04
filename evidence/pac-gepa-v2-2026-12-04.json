@@ -1,0 +1,861 @@
+{
+  "actualMetricCalls": 8,
+  "baseline": [
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "accept",
+            "refuse",
+            "lodge"
+          ],
+          "from": [
+            "pending",
+            "empty",
+            "returned",
+            "refused"
+          ],
+          "to": [
+            "pending",
+            "empty",
+            "returned",
+            "refused"
+          ]
+        },
+        "app": "return",
+        "brief": "When lodge fires the parcel arrives in pending; it had been in empty.",
+        "expected": {
+          "event": "lodge",
+          "from": "empty",
+          "to": "pending"
+        },
+        "index": 0,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "lodge",
+          "from": "empty",
+          "to": "returned"
+        },
+        "case": "return:0",
+        "exact": false,
+        "expected": {
+          "event": "lodge",
+          "from": "empty",
+          "to": "pending"
+        },
+        "kind": "edge",
+        "ms": 4444,
+        "requested": "When lodge fires the parcel arrives in pending; it had been in empty.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "refuse",
+            "lodge",
+            "accept"
+          ],
+          "from": [
+            "returned",
+            "refused",
+            "empty",
+            "pending"
+          ],
+          "to": [
+            "returned",
+            "refused",
+            "empty",
+            "pending"
+          ]
+        },
+        "app": "return",
+        "brief": "The target is returned; it is reached by accept from pending.",
+        "expected": {
+          "event": "accept",
+          "from": "pending",
+          "to": "returned"
+        },
+        "index": 1,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "accept",
+          "from": "pending",
+          "to": "returned"
+        },
+        "case": "return:1",
+        "exact": true,
+        "expected": {
+          "event": "accept",
+          "from": "pending",
+          "to": "returned"
+        },
+        "kind": "edge",
+        "ms": 4343,
+        "requested": "The target is returned; it is reached by accept from pending.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "lodge",
+            "refuse",
+            "accept"
+          ],
+          "from": [
+            "refused",
+            "returned",
+            "pending",
+            "empty"
+          ],
+          "to": [
+            "refused",
+            "returned",
+            "pending",
+            "empty"
+          ]
+        },
+        "app": "return",
+        "brief": "A pending parcel becomes refused on refuse; it does not go back to empty.",
+        "expected": {
+          "event": "refuse",
+          "from": "pending",
+          "to": "refused"
+        },
+        "index": 2,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "refuse",
+          "from": "pending",
+          "to": "empty"
+        },
+        "case": "return:2",
+        "exact": false,
+        "expected": {
+          "event": "refuse",
+          "from": "pending",
+          "to": "refused"
+        },
+        "kind": "edge",
+        "ms": 4335,
+        "requested": "A pending parcel becomes refused on refuse; it does not go back to empty.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "dispose",
+            "wake",
+            "sleep"
+          ],
+          "from": [
+            "awake",
+            "disposed",
+            "asleep"
+          ],
+          "to": [
+            "awake",
+            "disposed",
+            "asleep"
+          ]
+        },
+        "app": "device",
+        "brief": "Activating with wake takes a device out of asleep and into awake.",
+        "expected": {
+          "event": "wake",
+          "from": "asleep",
+          "to": "awake"
+        },
+        "index": 0,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "wake",
+          "from": "awake",
+          "to": "awake"
+        },
+        "case": "device:0",
+        "exact": false,
+        "expected": {
+          "event": "wake",
+          "from": "asleep",
+          "to": "awake"
+        },
+        "kind": "edge",
+        "ms": 4301,
+        "requested": "Activating with wake takes a device out of asleep and into awake.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "wake",
+            "sleep",
+            "dispose"
+          ],
+          "from": [
+            "asleep",
+            "awake",
+            "disposed"
+          ],
+          "to": [
+            "asleep",
+            "awake",
+            "disposed"
+          ]
+        },
+        "app": "device",
+        "brief": "Do not confuse wake and sleep: from awake, sleep goes to asleep.",
+        "expected": {
+          "event": "sleep",
+          "from": "awake",
+          "to": "asleep"
+        },
+        "index": 1,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "sleep",
+          "from": "awake",
+          "to": "asleep"
+        },
+        "case": "device:1",
+        "exact": true,
+        "expected": {
+          "event": "sleep",
+          "from": "awake",
+          "to": "asleep"
+        },
+        "kind": "edge",
+        "ms": 4353,
+        "requested": "Do not confuse wake and sleep: from awake, sleep goes to asleep.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "event": [
+            "sleep",
+            "wake",
+            "dispose"
+          ],
+          "from": [
+            "disposed",
+            "awake",
+            "asleep"
+          ],
+          "to": [
+            "disposed",
+            "awake",
+            "asleep"
+          ]
+        },
+        "app": "device",
+        "brief": "Dispose from awake, ending in disposed.",
+        "expected": {
+          "event": "dispose",
+          "from": "awake",
+          "to": "disposed"
+        },
+        "index": 2,
+        "kind": "edge"
+      },
+      "result": {
+        "actual": {
+          "event": "sleep",
+          "from": "awake",
+          "to": "disposed"
+        },
+        "case": "device:2",
+        "exact": false,
+        "expected": {
+          "event": "dispose",
+          "from": "awake",
+          "to": "disposed"
+        },
+        "kind": "edge",
+        "ms": 4274,
+        "requested": "Dispose from awake, ending in disposed.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "action": [
+            "close_charge",
+            "inspect_charge"
+          ],
+          "button": [
+            "glow",
+            "fog"
+          ],
+          "panel": [
+            "canvas",
+            "signal"
+          ]
+        },
+        "brief": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+        "displayIntent": {
+          "button": "quiet",
+          "panel": "warning"
+        },
+        "expected": {
+          "action": "inspect_charge",
+          "button": "fog",
+          "panel": "signal"
+        },
+        "kind": "design",
+        "label": "Inspect",
+        "name": "charge-fern",
+        "selectionCatalog": {
+          "buttons": {
+            "fog": "quiet",
+            "glow": "primary"
+          },
+          "panels": {
+            "canvas": "ordinary",
+            "signal": "warning"
+          }
+        },
+        "theme": "fern",
+        "title": "Charge anomaly"
+      },
+      "result": {
+        "actual": {
+          "action": "close_charge",
+          "button": "glow",
+          "panel": "canvas"
+        },
+        "case": "charge-fern",
+        "exact": false,
+        "expected": {
+          "action": "inspect_charge",
+          "button": "fog",
+          "panel": "signal"
+        },
+        "kind": "design",
+        "ms": 6056,
+        "requested": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "action": [
+            "inspect_charge",
+            "close_charge"
+          ],
+          "button": [
+            "quartz",
+            "saffron"
+          ],
+          "panel": [
+            "lumen",
+            "linen"
+          ]
+        },
+        "brief": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+        "displayIntent": {
+          "button": "quiet",
+          "panel": "warning"
+        },
+        "expected": {
+          "action": "inspect_charge",
+          "button": "quartz",
+          "panel": "lumen"
+        },
+        "kind": "design",
+        "label": "Inspect",
+        "name": "charge-ink",
+        "selectionCatalog": {
+          "buttons": {
+            "quartz": "quiet",
+            "saffron": "primary"
+          },
+          "panels": {
+            "linen": "ordinary",
+            "lumen": "warning"
+          }
+        },
+        "theme": "ink",
+        "title": "Charge anomaly"
+      },
+      "result": {
+        "actual": {
+          "action": "inspect_charge",
+          "button": "quartz",
+          "panel": "lumen"
+        },
+        "case": "charge-ink",
+        "exact": true,
+        "expected": {
+          "action": "inspect_charge",
+          "button": "quartz",
+          "panel": "lumen"
+        },
+        "kind": "design",
+        "ms": 5936,
+        "requested": "Mark the panel as a warning, keep inspect_charge secondary. Do not select close_charge.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "action": [
+            "track_shipment",
+            "cancel_shipment"
+          ],
+          "button": [
+            "glow",
+            "fog"
+          ],
+          "panel": [
+            "canvas",
+            "signal"
+          ]
+        },
+        "brief": "Use a regular panel. Make track_shipment the main action.",
+        "displayIntent": {
+          "button": "primary",
+          "panel": "ordinary"
+        },
+        "expected": {
+          "action": "track_shipment",
+          "button": "glow",
+          "panel": "canvas"
+        },
+        "kind": "design",
+        "label": "Track",
+        "name": "shipment-fern",
+        "selectionCatalog": {
+          "buttons": {
+            "fog": "quiet",
+            "glow": "primary"
+          },
+          "panels": {
+            "canvas": "ordinary",
+            "signal": "warning"
+          }
+        },
+        "theme": "fern",
+        "title": "Shipment"
+      },
+      "result": {
+        "actual": {
+          "action": "track_shipment",
+          "button": "glow",
+          "panel": "canvas"
+        },
+        "case": "shipment-fern",
+        "exact": true,
+        "expected": {
+          "action": "track_shipment",
+          "button": "glow",
+          "panel": "canvas"
+        },
+        "kind": "design",
+        "ms": 5652,
+        "requested": "Use a regular panel. Make track_shipment the main action.",
+        "syntax": true
+      }
+    },
+    {
+      "fixture": {
+        "allowed": {
+          "action": [
+            "cancel_shipment",
+            "track_shipment"
+          ],
+          "button": [
+            "quartz",
+            "saffron"
+          ],
+          "panel": [
+            "lumen",
+            "linen"
+          ]
+        },
+        "brief": "Use a regular panel. Make track_shipment the main action.",
+        "displayIntent": {
+          "button": "primary",
+          "panel": "ordinary"
+        },
+        "expected": {
+          "action": "track_shipment",
+          "button": "saffron",
+          "panel": "linen"
+        },
+        "kind": "design",
+        "label": "Track",
+        "name": "shipment-ink",
+        "selectionCatalog": {
+          "buttons": {
+            "quartz": "quiet",
+            "saffron": "primary"
+          },
+          "panels": {
+            "linen": "ordinary",
+            "lumen": "warning"
+          }
+        },
+        "theme": "ink",
+        "title": "Shipment"
+      },
+      "result": {
+        "actual": {
+          "action": "cancel_shipment",
+          "button": "quartz",
+          "panel": "lumen"
+        },
+        "case": "shipment-ink",
+        "exact": false,
+        "expected": {
+          "action": "track_shipment",
+          "button": "saffron",
+          "panel": "linen"
+        },
+        "kind": "design",
+        "ms": 5991,
+        "requested": "Use a regular panel. Make track_shipment the main action.",
+        "syntax": true
+      }
+    }
+  ],
+  "best": "Select exactly the values called for in the brief. Return only the requested JSON.",
+  "calls": {
+    "heldout": 10,
+    "metric": 8,
+    "reflection": 2
+  },
+  "candidates": [
+    {
+      "current_candidate": "Select exactly the values called for in the brief. Return only the requested JSON."
+    }
+  ],
+  "fixtureRuntime": {
+    "browser": "156.0.8078.129",
+    "checkpoint": "LiquidAI/LFM2.5-350M-GGUF Q4_K_M",
+    "mode": "single-thread CPU WASM, pinned exact bytes, localhost only",
+    "revision": "657e078c94084481950a2d555a941481f715536b",
+    "sha256": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4"
+  },
+  "graphCompileAndOracleTrace": {
+    "baseline": {
+      "device": {
+        "compiled": false,
+        "diagnostics": [
+          {
+            "code": "NONDETERMINISTIC",
+            "path": "edges.2"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.disposed"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.awake"
+          },
+          {
+            "code": "NO_TERMINAL_PATH",
+            "path": "states.asleep"
+          }
+        ],
+        "exactTrace": false
+      },
+      "return": {
+        "compiled": false,
+        "diagnostics": [
+          {
+            "code": "UNREACHABLE",
+            "path": "states.refused"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.pending"
+          }
+        ],
+        "exactTrace": false
+      }
+    },
+    "optimized": {
+      "device": {
+        "compiled": false,
+        "diagnostics": [
+          {
+            "code": "NONDETERMINISTIC",
+            "path": "edges.2"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.disposed"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.awake"
+          },
+          {
+            "code": "NO_TERMINAL_PATH",
+            "path": "states.asleep"
+          }
+        ],
+        "exactTrace": false
+      },
+      "return": {
+        "compiled": false,
+        "diagnostics": [
+          {
+            "code": "UNREACHABLE",
+            "path": "states.refused"
+          },
+          {
+            "code": "UNREACHABLE",
+            "path": "states.pending"
+          }
+        ],
+        "exactTrace": false
+      }
+    },
+    "oracle": {
+      "device": {
+        "compiled": true,
+        "exactTrace": true,
+        "oracleVectors": 9
+      },
+      "return": {
+        "compiled": true,
+        "exactTrace": true,
+        "oracleVectors": 12
+      }
+    }
+  },
+  "heldoutCases": 10,
+  "latencyMillisOnCloudCpu": {
+    "max": 6056,
+    "median": 4398.5,
+    "min": 4274
+  },
+  "maxMetricCalls": 18,
+  "maxProposals": 2,
+  "optimized": {
+    "rationale": "GEPA returned the exact seed; repeated hold-out skipped.",
+    "sameAsBaseline": true
+  },
+  "oracleGeneratedTests": {
+    "device": {
+      "nodePass": 12,
+      "tlcNoError": true,
+      "tlcStates": 3
+    },
+    "return": {
+      "nodePass": 16,
+      "tlcNoError": true,
+      "tlcStates": 4
+    }
+  },
+  "promotionGate": {
+    "authorizedOnly": true,
+    "exactHeldoutMin": 9,
+    "passed": false,
+    "reason": "4/10 exact; 0/2 graphs exact. GEPA retained baseline; no prompt promoted.",
+    "requiredGraphsExact": 2,
+    "totalHeldout": 10
+  },
+  "renderer": {
+    "caseData": "4 oracle controls and 2 exact model-drafted choices; two fixture theme files; no external action or network",
+    "readings": [
+      {
+        "aDOM": {
+          "button": "rgb(199, 222, 204)",
+          "label": true,
+          "panel": "rgb(255, 237, 191)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "charge-fern",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(199, 222, 204)",
+          "panel": "rgb(255, 237, 191)"
+        },
+        "kind": "oracle",
+        "oDOM": {
+          "button": "rgb(199, 222, 204)",
+          "label": true,
+          "panel": "rgb(255, 237, 191)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      },
+      {
+        "aDOM": {
+          "button": "rgb(39, 55, 82)",
+          "label": true,
+          "panel": "rgb(57, 26, 48)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "charge-ink",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(39, 55, 82)",
+          "panel": "rgb(57, 26, 48)"
+        },
+        "kind": "oracle",
+        "oDOM": {
+          "button": "rgb(39, 55, 82)",
+          "label": true,
+          "panel": "rgb(57, 26, 48)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      },
+      {
+        "aDOM": {
+          "button": "rgb(33, 75, 59)",
+          "label": true,
+          "panel": "rgb(233, 244, 233)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "shipment-fern",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(33, 75, 59)",
+          "panel": "rgb(233, 244, 233)"
+        },
+        "kind": "oracle",
+        "oDOM": {
+          "button": "rgb(33, 75, 59)",
+          "label": true,
+          "panel": "rgb(233, 244, 233)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      },
+      {
+        "aDOM": {
+          "button": "rgb(196, 212, 255)",
+          "label": true,
+          "panel": "rgb(22, 28, 45)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "shipment-ink",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(196, 212, 255)",
+          "panel": "rgb(22, 28, 45)"
+        },
+        "kind": "oracle",
+        "oDOM": {
+          "button": "rgb(196, 212, 255)",
+          "label": true,
+          "panel": "rgb(22, 28, 45)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      },
+      {
+        "aDOM": {
+          "button": "rgb(39, 55, 82)",
+          "label": true,
+          "panel": "rgb(57, 26, 48)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "charge-ink",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(39, 55, 82)",
+          "panel": "rgb(57, 26, 48)"
+        },
+        "kind": "exact-model",
+        "oDOM": {
+          "button": "rgb(39, 55, 82)",
+          "label": true,
+          "panel": "rgb(57, 26, 48)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      },
+      {
+        "aDOM": {
+          "button": "rgb(33, 75, 59)",
+          "label": true,
+          "panel": "rgb(233, 244, 233)"
+        },
+        "aReceipt": true,
+        "actionDenied": true,
+        "case": "shipment-fern",
+        "correctA2UIVariant": true,
+        "exactDOM": true,
+        "expected": {
+          "button": "rgb(33, 75, 59)",
+          "panel": "rgb(233, 244, 233)"
+        },
+        "kind": "exact-model",
+        "oDOM": {
+          "button": "rgb(33, 75, 59)",
+          "label": true,
+          "panel": "rgb(233, 244, 233)"
+        },
+        "oReceipt": true,
+        "openUIParsed": true,
+        "rendered": true
+      }
+    ]
+  },
+  "samePrompt": true,
+  "seed": "Select exactly the values called for in the brief. Return only the requested JSON.",
+  "trainCases": 4,
+  "validationAggregate": [
+    0.39999999999999997
+  ],
+  "validationCandidateOutcomes": [
+    {
+      "minibatchAfter": 0.2,
+      "minibatchBefore": 0.2,
+      "proposed": "Add a clear, concise prompt that explicitly states the required design role and action, reducing ambiguity.",
+      "selected": false
+    },
+    {
+      "minibatchAfter": 0.4,
+      "minibatchBefore": 0.4,
+      "proposed": "Add a clear, concise description of the design role and action, emphasizing its role in the theme and action choices.",
+      "selected": false
+    }
+  ],
+  "validationCases": 4,
+  "version": "0.1.4",
+  "wallSeconds": 121.28
+}

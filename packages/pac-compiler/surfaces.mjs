@@ -15,3 +15,11 @@ export function viewPrompt(brief, allowedActions){
  if(typeof brief!=='string'||!brief.trim()||brief.length>500||!(allowedActions instanceof Set)||allowedActions.size<1||allowedActions.size>8||[...allowedActions].some(a=>!token.test(a)))throw Error('Invalid view request')
  return 'Return JSON only with title, label, action. Preserve the requested title and button wording exactly. Action is its exact lower_snake_case identifier. Valid actions: '+[...allowedActions].join(', ')+'. User request: '+brief
 }
+
+// Free-form text can suggest presentation; the user-selected operation is not
+// a model output. Even an otherwise allowlisted substitute is rejected.
+export function bindSurfaceCopy(copy,selectedAction,approvedActions){
+ if(!copy||typeof copy!=='object'||Array.isArray(copy)||Object.keys(copy).sort().join(',')!=='label,title')throw Error('Model can draft surface copy only')
+ const intent={...copy,action:selectedAction}
+ return {intent,projections:projectSurface(intent,approvedActions)}
+}

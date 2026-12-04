@@ -2,7 +2,7 @@ import React,{useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {compile,example} from './spec.mjs'
 import {runDraft} from './agent.mjs'
-import {projectSurface,viewPrompt} from './surfaces.mjs'
+import {bindSurfaceCopy} from './surfaces.mjs'
 import themes from 'virtual:pac-design-themes'
 import './ui.css'
 const sample='Make a machine named review. Initial draft, event submit takes draft to review. From review, approve goes to approved and decline goes to declined. Approved and declined are terminal.'
@@ -18,7 +18,7 @@ function DesignPreview(){
 }
 function App(){
  const [brief,setBrief]=useState(sample),[code,setCode]=useState(JSON.stringify(example,null,2)),[out,setOut]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('Compiler ready. The model is not loaded.'),[selected,setSelected]=useState('pac.json')
- const [viewBrief,setViewBrief]=useState('Create a screen titled Review Queue with a button labeled Approve Draft mapped to approve_draft.'),[viewResult,setViewResult]=useState(null)
+ const [viewBrief,setViewBrief]=useState('Create a screen titled Review Queue with a button labeled Approve Draft.'),[viewAction,setViewAction]=useState('approve_draft'),[viewResult,setViewResult]=useState(null)
  const engine=useRef(null), local=useRef(null)
  const [backend,setBackend]=useState('auto'),[runtime,setRuntime]=useState(null),[speed,setSpeed]=useState(null)
  const authorized=new Set(['approve_draft','apply_filter','reserve_seat'])
@@ -40,10 +40,8 @@ function App(){
    try{
      const m=await ready()
      setStatus('Drafting a permitted view locally.')
-     const raw=await m.testGenerate(viewPrompt(viewBrief,authorized),'view')
-     const intent=JSON.parse(raw)
-     const projections=projectSurface(intent,authorized)
-     setViewResult({intent,projections})
+     const raw=await m.draftViewCopy('Return a JSON object with title and label only. Match the requested wording exactly. Brief: '+viewBrief)
+     setViewResult(bindSurfaceCopy(JSON.parse(raw),viewAction,authorized))
      setStatus('Projected one approved view to A2UI, OpenUI, and json-render. No action was dispatched.')
    }catch(e){setStatus('View not generated: '+e.message)}finally{setBusy(false)}
  }
@@ -63,7 +61,7 @@ function App(){
  <label htmlFor="browser-backend">Inference backend</label><select id="browser-backend" value={backend} disabled={busy||!!runtime} onChange={e=>setBackend(e.target.value)}><option value="auto">Auto (WebGPU preferred)</option><option value="webgpu">Require WebGPU</option><option value="cpu">CPU WASM</option></select>
  {runtime&&<p id="active-inference-backend" aria-live="polite">{runtime.backend==='webgpu'?'WebGPU: '+runtime.layers.offloaded+'/'+runtime.layers.total+' layers offloaded':'CPU WASM'+(runtime.reason?' ('+runtime.reason+')':'')}</p>}{speed&&<p>Ready in {speed.readyMs} ms. First text in {speed.ttftMs} ms. {speed.tokens||'Unreported'} tokens in {speed.totalMs} ms.</p>}<label htmlFor="model">Use locally saved GGUF</label><input ref={local} id="model" type="file" accept=".gguf" disabled={busy||!!runtime}/></section>
  <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" value={code} onChange={e=>setCode(e.target.value)} /><button disabled={busy} onClick={run}>Lint and compile</button></section>
- <section><h2>Agent UI projection</h2><label htmlFor="view">Title, button label and allowed action</label><textarea id="view" maxLength={500} value={viewBrief} onChange={e=>setViewBrief(e.target.value)} /><p>Allowed: approve_draft, apply_filter, reserve_seat. This demo never dispatches the action.</p><button disabled={busy} onClick={draftView}>Draft A2UI and OpenUI</button>{viewResult&&<div><h3>{viewResult.intent.title}</h3><button disabled>{viewResult.intent.label}</button><details><summary>Show A2UI, OpenUI and json-render output</summary><pre>{JSON.stringify(viewResult.projections,null,2)}</pre></details></div>}</section>
+ <section><h2>Agent UI projection</h2><label htmlFor="view">Title and button label</label><textarea id="view" maxLength={500} value={viewBrief} onChange={e=>setViewBrief(e.target.value)} /><label htmlFor="view-action">Pin the action (the model cannot change it)</label><select id="view-action" value={viewAction} disabled={busy} onChange={e=>{setViewAction(e.target.value);setViewResult(null)}}>{[...authorized].map(a=><option key={a}>{a}</option>)}</select><p>This demo never dispatches the action.</p><button disabled={busy} onClick={draftView}>Draft A2UI and OpenUI</button>{viewResult&&<div><h3>{viewResult.intent.title}</h3><button disabled>{viewResult.intent.label}</button><details><summary>Show A2UI, OpenUI and json-render output</summary><pre>{JSON.stringify(viewResult.projections,null,2)}</pre></details></div>}</section>
  <DesignPreview/>
  <p role="status">{status}</p>{out?.ok&&<section><label htmlFor="artifacts">Generated artifact</label><select id="artifacts" value={selected} onChange={e=>setSelected(e.target.value)}>{Object.keys(out.artifacts).map(x=><option key={x}>{x}</option>)}</select><button onClick={()=>{const u=URL.createObjectURL(new Blob([out.artifacts[selected]],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=selected;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Download</button><pre>{out.artifacts[selected]}</pre></section>}
  {out?.diagnostics&&<pre role="alert">{JSON.stringify(out.diagnostics,null,2)}</pre>}

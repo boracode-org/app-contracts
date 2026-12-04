@@ -38,7 +38,7 @@ async function run(){
   await wc.loadURL(origin+'/page.html')
   const js=code=>wc.executeJavaScript(code)
   async function until(code){
-   for(let i=0;i<140;i++){
+   for(let i=0;i<240;i++){
     const value=await js(code)
     if(value)return value
     await new Promise(r=>setTimeout(r,100))
@@ -54,12 +54,17 @@ async function run(){
   await until('document.querySelector("[role=status]").textContent.includes("speed check finished")')
   assert.match(await js('document.getElementById("active-inference-backend").textContent'),/^CPU WASM/)
   assert.match(await js('document.body.innerText'),/First text in \d+ ms/)
+  await js('[...document.querySelectorAll("button")].find(b=>b.textContent==="Draft A2UI and OpenUI").click()')
+  await until('document.querySelector("[role=status]").textContent.includes("Projected one approved view")')
+  const projection=await js('JSON.parse([...document.querySelectorAll("details pre")][0].textContent)')
+  assert.equal(projection.a2ui[1].updateComponents.components.find(x=>x.id==='action').action.event.name,'approve_draft')
+  assert.match(projection.openui,/"approve_draft"/)
   await js('[...document.querySelectorAll("button")].find(b=>b.textContent==="Unload model").click()')
   await until('!document.getElementById("browser-backend").disabled')
   await js('const s=document.getElementById("browser-backend");s.value="webgpu";s.dispatchEvent(new Event("change",{bubbles:true}))')
   await js('[...document.querySelectorAll("button")].find(b=>b.textContent==="Check local speed").click()')
   await until('document.querySelector("[role=status]").textContent.includes("Speed check unavailable")')
-  result.ui={localFile:true,speedReceipt:true,cpuFallbackLabeled:true,requireGpuRefusesUnavailable:true}
+  result.ui={localFile:true,speedReceipt:true,cpuFallbackLabeled:true,requireGpuRefusesUnavailable:true,modelCopyPinnedActionInBothFormats:true}
  }
  const data={chromium:process.versions.chrome,...result}
  await writeFile(PAC_GPU_RECEIPT,JSON.stringify(data,null,2)+'\n',{flag:'wx'})

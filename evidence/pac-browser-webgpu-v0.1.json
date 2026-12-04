@@ -132,5 +132,12 @@
         "requireGpuRefusesUnavailable": true
       }
     }
+  },
+  "productionProjectionSmoke": {
+    "localFile": true,
+    "speedReceipt": true,
+    "cpuFallbackLabeled": true,
+    "requireGpuRefusesUnavailable": true,
+    "modelCopyPinnedActionInBothFormats": true
   }
 }

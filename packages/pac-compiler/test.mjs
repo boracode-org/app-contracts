@@ -43,3 +43,13 @@ test('one authorized view projects to all three formats; unauthorized actions ne
 
 import './design-contract.test.mjs'
 import './browser-backend.test.mjs'
+
+import './gepa-v2-project.test.mjs'
+import {bindSurfaceCopy} from './surfaces.mjs'
+test('model cannot substitute an action, even one otherwise allowed',()=>{
+ const permitted=new Set(['approve_draft','apply_filter'])
+ const copy={title:'Review queue',label:'Approve draft'}
+ assert.equal(bindSurfaceCopy(copy,'approve_draft',permitted).intent.action,'approve_draft')
+ assert.throws(()=>bindSurfaceCopy({...copy,action:'apply_filter'},'approve_draft',permitted),/copy only/)
+ assert.throws(()=>bindSurfaceCopy(copy,'delete_record',permitted),/approved/)
+})
