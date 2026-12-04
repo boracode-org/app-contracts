@@ -1,0 +1,14 @@
+{
+  "account":[
+    {"id":"shared","workspace":"alpha","owner":"ana","label":"Orbit Works","on_hold":false},
+    {"id":"second","workspace":"alpha","owner":"ben","label":"Cedar Research","on_hold":true},
+    {"id":"shared","workspace":"beta","owner":"ana","label":"South Account","on_hold":false}
+  ],
+  "opportunity":[
+    {"id":"o1","workspace":"alpha","owner":"ana","active":true,"summary":"Pilot","value":205000,"account_id":"shared"},
+    {"id":"o2","workspace":"alpha","owner":"ana","active":true,"summary":"Handoff","value":305000,"account_id":"second"},
+    {"id":"o3","workspace":"alpha","owner":"ben","active":true,"summary":"Pilot","value":985000,"account_id":"second"},
+    {"id":"o4","workspace":"alpha","owner":"ana","active":false,"summary":"Private archive","value":1000000,"account_id":"shared"},
+    {"id":"o1","workspace":"beta","owner":"ana","active":true,"summary":"Pilot","value":5000000,"account_id":"shared"}
+  ]
+}

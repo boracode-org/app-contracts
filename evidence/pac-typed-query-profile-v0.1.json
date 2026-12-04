@@ -1,0 +1,36 @@
+{
+  "schema": "pac.evidence.query-profile/v1",
+  "parent": "0115550179b531f2633b083f3ce90d4f20690d98",
+  "node": "24.22.3",
+  "scope": "portable typed query compiler, generated Fetch adapter and OpenAPI; synthetic in-memory catalog and CRM only",
+  "rootRepeat": {
+    "combinedTests": 48,
+    "newTests": 19,
+    "chromium": {
+      "version": "158.0.8127.107",
+      "offline": true,
+      "passed": [
+        "catalog",
+        "draftDenied",
+        "unapprovedSort",
+        "crm",
+        "relatedDenied",
+        "otherTenant",
+        "authInjection",
+        "emptyWindow"
+      ]
+    }
+  },
+  "workerAdditional": {
+    "legacyGeneratedTests": 16,
+    "repositoryTests": 16
+  },
+  "limits": [
+    "separate query profile not yet imported by composed app contracts",
+    "no database binding or mutations",
+    "authentication callback is supplied by trusted host",
+    "not evidence of a generated UI or full app",
+    "do not ship raw multi-principal snapshots to untrusted browsers",
+    "no timing privacy or formal proof"
+  ]
+}

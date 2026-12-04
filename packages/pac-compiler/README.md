@@ -23,3 +23,5 @@ A reproducible browser evaluation uses bench.html (only built with PAC_BENCH=1),
 See `evidence/pac-agent-renderers-v0.1.json` for actual results and unqualified targets. Lint, generated tests and TLC cannot certify what the user meant. The tested 350M model is suitable as an interactive draft authoring aid, not an unsupervised spec compiler or releaser. No additional training adapters were used.
 
 The hosted lab pins the approved action in a user-controlled selector. The tiny model drafts title and label only; even an otherwise approved model-selected substitute is rejected. See [GEPA v2 and renderer proof](GEPA-V2.md) for the separate baseline in which model action choice was intentionally evaluated.
+
+For typed collections and authorized portable queries, see [Portable read query profiles](QUERY-PROFILES.md).

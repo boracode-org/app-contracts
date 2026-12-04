@@ -1,0 +1,58 @@
+{
+  "schema": "pac.query-profile/v1",
+  "id": "reference_catalog",
+  "roles": ["buyer", "operator", "visitor"],
+  "entities": {
+    "product": {
+      "id": "sku",
+      "tenant": "store",
+      "fields": {
+        "sku": {"type": "id"},
+        "store": {"type": "id"},
+        "name": {"type": "text", "maxLength": 64},
+        "brand_id": {"type": "id"},
+        "price": {"type": "money", "currency": "USD", "max": 9999900},
+        "published": {"type": "bool"},
+        "on_hand": {"type": "int", "min": 0, "max": 100000}
+      },
+      "access": {
+        "buyer": {"read": ["sku", "name", "price"], "where": [{"field": "published", "value": true}]},
+        "operator": {"read": ["sku", "name", "price", "published", "on_hand"], "where": []}
+      },
+      "relations": {"brand": {"using": "brand_id", "entity": "brand"}}
+    },
+    "brand": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {"type": "id"},
+        "store": {"type": "id"},
+        "name": {"type": "text"},
+        "visible": {"type": "bool"}
+      },
+      "access": {
+        "buyer": {"read": ["name"], "where": [{"field": "visible", "value": true}]},
+        "operator": {"read": ["name", "visible"], "where": []}
+      }
+    }
+  },
+  "queries": {
+    "browse": {
+      "entity": "product",
+      "roles": ["buyer", "operator"],
+      "select": {"id":"sku", "title":"name", "amount":"price", "brand_name":"brand.name"},
+      "filter": {"title":["prefix"],"amount":["gte","lte"],"brand_name":["eq"]},
+      "sort": ["title","amount","brand_name"],
+      "order": [{"field":"title","direction":"asc"}],
+      "maxPage": 3
+    },
+    "inventory": {
+      "entity": "product",
+      "roles": ["operator"],
+      "select": {"id":"sku", "title":"name", "publish_state":"published", "quantity":"on_hand"},
+      "filter": {"quantity":["lte"],"publish_state":["eq"]},
+      "sort": ["quantity"],
+      "maxPage": 6
+    }
+  }
+}
