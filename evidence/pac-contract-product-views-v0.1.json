@@ -1,0 +1,47 @@
+{
+  "schema": "pac.evidence.contract-product-views/v1",
+  "parent": "094ffa51f5d65cb64975cafc55af3a349a079b92",
+  "node": "24.22.3",
+  "scope": "two generated product UI slices over real synthetic loopback SQLite auth/query/atomic command",
+  "domains": [
+    "Ridgeline Trade eShop-derived stock allocation",
+    "Crownline synthetic CRM engagement"
+  ],
+  "rootRepeat": {
+    "productViewTests": 6,
+    "browser": {
+      "version": "158.0.8127.107",
+      "liveKeyboardRuns": 4,
+      "viewports": [
+        "1365x930",
+        "390x844"
+      ],
+      "overflowAtTestWidths": false,
+      "nonLoopbackRequests": 0
+    },
+    "cases": [
+      "exact same React renderer for both",
+      "card-to-table layout, title, action label and focus change from view contract alone; backend and other artifacts byte-identical",
+      "true lost acknowledgement and exact retry with one commit",
+      "keyboard selection, receipt focus, query readback, loading, empty and real 401",
+      "reduced motion"
+    ]
+  },
+  "workerRechecks": {
+    "atomic": 11,
+    "entity": 11,
+    "query": 11,
+    "compiler": 48,
+    "repo": 16,
+    "eshopGenerated": 75,
+    "eshopIndependent": 13,
+    "legacyConnectedCheckout": "pass",
+    "priorDebugNote": "Both pinned parent and change pass with official resource-complete Chromium; six legacy UI files byte-identical. Previous trimmed runner was not trustworthy for debug UI."
+  },
+  "limits": [
+    "functional product slices, not full eShop checkout or CRM",
+    "existing rows only",
+    "no real accounts or financial effects, no native/TUI/Dapr backend",
+    "no deployment"
+  ]
+}

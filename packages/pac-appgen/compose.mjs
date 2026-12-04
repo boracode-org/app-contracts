@@ -3,8 +3,9 @@ import {resolve,relative,dirname,sep} from 'node:path'
 import {createHash} from 'node:crypto'
 import {QUERY_PROFILE} from '../pac-compiler/query-profile.mjs'
 import {COMMAND_PROFILE} from './command-compile.mjs'
+import {VIEW_PROFILE} from './view-compile.mjs'
 const digest=b=>createHash('sha256').update(b).digest('hex')
-const pathOK=/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.json$/
+const pathOK=/^(?:[a-zA-Z0-9_-]+\/)*(?:[a-zA-Z0-9_.-]+\.json|DESIGN\.md)$/
 const shaOK=/^[0-9a-f]{64}$/
 const dict=x=>x&&typeof x==='object'&&!Array.isArray(x)
 const id=/^[a-z][a-z0-9_]{0,31}$/
@@ -22,7 +23,7 @@ export async function compose(path){
  insist(Object.keys(cfg).sort().join()===['description','id','initial','terminal','title'].join(),'invalid app metadata')
  const parts={roles:{},services:{},fields:{},actions:{},states:[],edges:[]}
  let product,agent,operations,fixtures
- const seen=new Map(),active=new Set([await realpath(file)]),rows=[],queryProfiles=[],commandProfiles=[]
+ const seen=new Map(),active=new Set([await realpath(file)]),rows=[],queryProfiles=[],commandProfiles=[],viewProfiles=[],designs=[]
  function merge(o,name){
   for(const k of maps)if(o[k]!==undefined){
    insist(dict(o[k]),'invalid '+k+' in '+name)
@@ -47,9 +48,16 @@ export async function compose(path){
   if(seen.has(actual)){insist(seen.get(actual)===entry.sha256,'conflicting import pin: '+r);return}
   const st=await lstat(actual);insist(st.isFile()&&st.size<=131072,'invalid import file: '+r)
   const data=await readFile(actual);insist(digest(data)===entry.sha256,'import hash mismatch: '+r)
+  if(r.endsWith('/DESIGN.md')||r==='DESIGN.md'){
+   insist(data.length<=16384,'oversize DESIGN.md: '+r)
+   const source=new TextDecoder('utf-8',{fatal:true}).decode(data)
+   designs.push({source,path:r,sha256:entry.sha256})
+   seen.set(actual,entry.sha256);rows.push({path:r,sha256:entry.sha256})
+   return
+  }
   const f=JSON.parse(data)
-  if(dict(f)&&[QUERY_PROFILE,COMMAND_PROFILE].includes(f.schema)){
-   const target=f.schema===QUERY_PROFILE?queryProfiles:commandProfiles
+  if(dict(f)&&[QUERY_PROFILE,COMMAND_PROFILE,VIEW_PROFILE].includes(f.schema)){
+   const target=f.schema===QUERY_PROFILE?queryProfiles:f.schema===COMMAND_PROFILE?commandProfiles:viewProfiles
    target.push({source:f,path:r,sha256:entry.sha256})
    seen.set(actual,entry.sha256);rows.push({path:r,sha256:entry.sha256})
    return
@@ -63,5 +71,5 @@ export async function compose(path){
  const app={schema:'pac.app/v1',title:cfg.title,description:cfg.description,
   machine:{schema:'pac.machine/v1',id:cfg.id,initial:cfg.initial,states:parts.states,terminal:cfg.terminal,edges:parts.edges},
   roles:parts.roles,services:parts.services,fields:parts.fields,actions:parts.actions}
- return {app,product,agent,operations,fixtures,queryProfiles,commandProfiles,provenance:{rootSha256:digest(bytes),imports:rows}}
+ return {app,product,agent,operations,fixtures,queryProfiles,commandProfiles,viewProfiles,designs,provenance:{rootSha256:digest(bytes),imports:rows}}
 }

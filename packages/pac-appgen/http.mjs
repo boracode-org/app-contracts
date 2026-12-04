@@ -8,7 +8,23 @@ import {createApp} from './runtime.mjs'
 const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.url),'utf8'))
 const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
 const compiledManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')):{}
-const {queryProfile:queryManifest,commandProfile:commandManifest}=compiledManifest
+const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest}=compiledManifest
+const viewContent=new Map()
+if(viewManifest){
+ if(viewManifest.schema!=='pac.view-plan/v1'||!queryManifest||!commandManifest||
+  viewManifest.queryPlanSha256!==queryManifest.sha256||viewManifest.commandPlanSha256!==commandManifest.sha256||
+  ![viewManifest.sha256,viewManifest.themeSha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))throw Error('Invalid generated view binding')
+ const staticFiles=[
+  ['/', 'index.html','text/html'], ['/pac-view.js','pac-view.js','text/javascript'],
+  ['/pac-view.css','pac-view.css','text/css'], ['/pac.view-theme.css','pac.view-theme.css','text/css',viewManifest.themeSha256],
+  ['/pac.view.json','pac.view.json','application/json',viewManifest.sha256]
+ ]
+ for(const [url,name,type,hash] of staticFiles){
+  const data=readFileSync(new URL('./'+name,import.meta.url))
+  if(hash!==undefined&&createHash('sha256').update(data).digest('hex')!==hash)throw Error('Generated view artifact integrity mismatch')
+  viewContent.set(url,{type,data})
+ }
+}
 const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals,PAC_ENABLE_ENTITY_COMMANDS:enableCommands}=process.env
 if(commandManifest&&(!queryManifest||commandManifest.readPlanSha256!==queryManifest.sha256))
  throw Error('Entity command manifest requires the exact merged read plan')
@@ -55,6 +71,11 @@ const server=createServer(async(req,res)=>{
  const json=(code,v)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(v))
  const host='127.0.0.1:'+server.address().port
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(403,{ok:false,code:'ORIGIN_DENIED'})
+ if(req.method==='GET'&&viewContent.has(req.url)){
+  const {type,data}=viewContent.get(req.url)
+  return res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
+   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}).end(data)
+ }
  if(commandManifest&&req.url?.startsWith('/commands/')){
   if(!queryHost||!enableCommands)return json(503,{ok:false,code:'COMMAND_UNAVAILABLE'})
   return queryHost.respond(req,res,host)

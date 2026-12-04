@@ -10,6 +10,7 @@ import {validateProduct,validateOperations,validateFixtures} from './product-con
 import {compileApp} from './compile.mjs'
 import {composeQueryProfiles, mergeQueryOpenAPI} from './query-composition.mjs'
 import {composeCommandProfiles, mergeCommandOpenAPI} from './command-compile.mjs'
+import {compileView} from './view-compile.mjs'
 const here=fileURLToPath(new URL('./',import.meta.url))
 const [source='examples/commerce-checkout/product.pac.json',scenario='examples/commerce-checkout/scenarios.json',output='dist/shop']=process.argv.slice(2)
 const composition=await compose(source)
@@ -26,6 +27,7 @@ const security=verifyProfile(plan,policy)
 const command=composeCommandProfiles(composition.commandProfiles,query,plan,policy)
 const orderEffects=verifyOrderEffects(ops?.plan,policy.orderEffects)
 if(!security.ok||orderEffects.length)throw Error(JSON.stringify({security,orderEffects}))
+const view=await compileView(composition.viewProfiles,composition.designs,query,command,surface)
 const out=resolve(output)
 if(surface){
  const api=JSON.parse(artifacts['openapi.json'])
@@ -49,6 +51,7 @@ if(command){
  Object.assign(artifacts,command.artifacts)
  composition.provenance.commandProfiles=command.profiles
 }
+if(view){Object.assign(artifacts,view.files);composition.provenance.viewProfile=view.provenance}
 await mkdir(out,{recursive:true})
 if(command)await copyFile(join(here,'command-sqlite.mjs'),join(out,'command-sqlite.mjs'))
 if(query){
@@ -79,8 +82,14 @@ if(surface){
 }
 await copyFile(join(here,'theme.css'),join(out,'app.css'))
 const esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-await writeFile(join(out,surface?'debug.html':'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(plan.title)+'</title><link rel="stylesheet" href="./app.css"><div id="root"></div><script type="module" src="./app.js"></script></html>\n')
+await writeFile(join(out,surface||view?'debug.html':'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(plan.title)+'</title><link rel="stylesheet" href="./app.css"><div id="root"></div><script type="module" src="./app.js"></script></html>\n')
 await build({entryPoints:[join(here,'browser.jsx')],outfile:join(out,'app.js'),bundle:true,minify:true,define:{__PAC_PLAN__:JSON.stringify(plan),'process.env.NODE_ENV':'"production"'}})
+if(view){
+ await writeFile(join(out,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(view.plan.labels.title)+'</title><link rel="stylesheet" href="/pac-view.css"><link rel="stylesheet" href="/pac.view-theme.css"></head><body><div id="root"></div><script type="module" src="/pac-view.js"></script></body></html>')
+ await copyFile(join(here,'product-view.css'),join(out,'pac-view.css'))
+ await build({entryPoints:[join(here,'product-view.jsx')],outfile:join(out,'pac-view.js'),bundle:true,minify:true,
+  define:{'process.env.NODE_ENV':'"production"'}})
+}
 if(surface){
  await copyFile(join(here,'storefront.css'),join(out,'storefront.css'))
  await writeFile(join(out,'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(surface.product.brand)+'</title><link rel="stylesheet" href="./storefront.css"><div id="root"></div><script type="module" src="./storefront.js"></script></html>\n')
@@ -107,4 +116,4 @@ for(const [id,role] of ${JSON.stringify(roleChecks)})test('role denied: '+role+'
  assert.equal(app.dispatch({id:role,role},id,{key:'fixture_000',revision:0,input:{}}).code,'ROLE_DENIED');
  assert.deepEqual(app.read(),before);
 });\n`)
-await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[])]},null,2)+'\n')
+await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')

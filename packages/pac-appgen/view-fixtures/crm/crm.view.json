@@ -1,0 +1,114 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "sales_pipeline",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "representative"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "compact",
+    "breakpoint": 780
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "labels": {
+    "brand": "Crownline Sales",
+    "eyebrow": "PIPELINE OPERATIONS",
+    "title": "Move the right deals forward.",
+    "intro": "Review your owned opportunities, confirm the account, and move qualified work into active engagement.",
+    "collection": "My pipeline",
+    "detail": "OPPORTUNITY REVIEW",
+    "detailEmpty": "Select an opportunity",
+    "search": "Find an opportunity",
+    "loading": "Refreshing the pipeline\u2026",
+    "empty": "No opportunities match that search.",
+    "error": "The pipeline could not load.",
+    "access": "Connect to your pipeline",
+    "accessHint": "Enter your workspace access key. Only the records you are allowed to work on will be shown.",
+    "continue": "Open pipeline",
+    "disconnect": "Disconnect",
+    "footer": "Owned opportunities & account engagement"
+  },
+  "collection": {
+    "query": "engagement_pipeline",
+    "id": "id",
+    "title": "label",
+    "search": "label",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "stage",
+        "label": "Stage",
+        "format": "badge"
+      },
+      {
+        "alias": "amount",
+        "label": "Contract value",
+        "format": "money"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "id",
+        "label": "Opportunity ID",
+        "format": "text"
+      },
+      {
+        "alias": "stage",
+        "label": "Current stage",
+        "format": "badge"
+      },
+      {
+        "alias": "amount",
+        "label": "Contract value",
+        "format": "money"
+      }
+    ]
+  },
+  "action": {
+    "command": "promote_engagement",
+    "label": "Start engagement",
+    "heading": "Start account engagement",
+    "copy": "Promote the opportunity and mark the linked account as engaged in one operation.",
+    "success": "Engagement started",
+    "empty": "No linked account is available under your permissions.",
+    "records": {
+      "opportunity": {
+        "selection": true
+      },
+      "account": {
+        "query": "engagement_accounts",
+        "id": "id",
+        "match": {
+          "field": "id",
+          "selection": "account"
+        },
+        "label": "Linked account",
+        "title": "company"
+      }
+    },
+    "input": {
+      "memo": {
+        "label": "Engagement note",
+        "placeholder": "e.g. Stakeholders confirmed"
+      }
+    },
+    "availability": [
+      {
+        "record": "opportunity",
+        "field": "stage",
+        "equals": "qualified"
+      },
+      {
+        "record": "account",
+        "field": "engaged",
+        "equals": false
+      }
+    ],
+    "unavailable": "Only a qualified opportunity on an unengaged account can start a new engagement."
+  }
+}

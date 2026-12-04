@@ -1,0 +1,258 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+
+const human=value=>typeof value==='string'&&/^[a-z]+(_[a-z]+)*$/.test(value)?value.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase()):value;
+const number=new Intl.NumberFormat('en');
+const money=new Map();
+function readable(field,row) {
+  const value=row[field.alias];
+  if(value===null||value===undefined)return 'Not available';
+  if(field.format==='money') {
+    if(!money.has(field.currency))money.set(field.currency,new Intl.NumberFormat('en',{style:'currency',currency:field.currency}));
+    const fmt=money.get(field.currency);
+    return fmt.format(value/10**fmt.resolvedOptions().maximumFractionDigits);
+  }
+  if(field.format==='number')return number.format(value);
+  if(field.format==='boolean')return value?'Yes':'No';
+  return human(value);
+}
+function Field({field,row}) {
+  return <span className={field.format==='badge'?'badge':field.format==='money'?'amount':undefined}>{readable(field,row)}</span>;
+}
+const reason={
+  AUTH_REQUIRED:'This access key was not accepted.',
+  QUERY_DENIED:'This access key cannot view this workspace.',
+  COMMAND_DENIED:'You do not have access to every record in this action.',
+  COMMAND_STALE:'One of the records changed. Reload the current details before applying the action.',
+  COMMAND_KEY_REUSED:'This key already belongs to a different request.',
+  COMMAND_TARGET_MISMATCH:'These records are not linked. Choose a matching record.',
+};
+async function post(path,body,token,signal) {
+  if(!/^\/(?:queries|commands)\/[a-z][a-z0-9_]{0,31}(?:\/revision)?$/.test(path))throw Error('Invalid generated binding');
+  const response=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',signal,
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
+  let data;
+  try {data=await response.json();}catch {throw Error('The workspace returned an unreadable reply.');}
+  if(!response.ok||!data.ok) {
+    const message=(Object.hasOwn(reason,data.code)?reason[data.code]:null)??(String(data.code).startsWith('RULE_')?
+      'This action did not meet the record rules: '+human(data.code.slice(5).toLowerCase())+'.':'The workspace could not complete the request.');
+    throw Object.assign(Error(message),{status:response.status});
+  }
+  return data;
+}
+function Toolbar({labels,token,exit,disabled}) {
+  return <header className="top"><div className="top-inner"><div className="brand"><span className="brand-icon" aria-hidden="true">◈</span>{labels.brand}</div>
+    {token?<button type="button" className="session" disabled={disabled} onClick={exit}>{labels.disconnect}</button>:<span className="top-note">Workspace</span>}
+  </div></header>;
+}
+function Hero({labels}) {
+  return <section className="hero" aria-labelledby="hero-heading"><div className="hero-content">
+    <p className="eyebrow">{labels.eyebrow}</p><h1 id="hero-heading">{labels.title}</h1><p className="intro">{labels.intro}</p>
+  </div><div className="hero-art" aria-hidden="true"><i/><i/><i/><i/><span>✦</span></div></section>;
+}
+function Cards({rows,collection,selectedId,choose,disabled}) {
+  return <div className="collection-grid">{rows.map((row,index)=>{
+    const id=row[collection.id], name=row[collection.title], initials=String(name);
+    const media=collection.media, drawing=media&&Object.hasOwn(media.assets,row[media.field])?media.assets[row[media.field]]:null;
+    return <button type="button" className={'card card-tone-'+index%4} key={id} disabled={disabled}
+      aria-label={'Inspect '+name} aria-pressed={id===selectedId} onClick={()=>choose(id)}>
+      <span className="card-art" aria-hidden="true"><span className="orbit"/><span className="grain"/>
+        {drawing?<svg className="drawing" viewBox="0 0 120 88" aria-hidden="true">
+          {drawing.map((path,i)=><path d={path} key={i}/>)}
+        </svg>:<span className="monogram">{initials[0]?.toUpperCase()??'✦'}</span>}
+        <span className="art-index">{String(index+1).padStart(2,'0')}</span>
+      </span>
+      <span className="card-body"><strong>{name}</strong>{collection.fields.map(field=><span key={field.alias} className="card-value">
+        <small>{field.label}</small><Field field={field} row={row}/>
+      </span>)}</span>
+    </button>;
+  })}</div>;
+}
+function Table({rows,collection,selectedId,choose,disabled}) {
+  return <div className="table-wrap"><table><thead><tr><th scope="col">Record</th>
+    {collection.fields.map(field=><th scope="col" key={field.alias}>{field.label}</th>)}</tr></thead>
+    <tbody>{rows.map(row=>{
+      const id=row[collection.id],name=row[collection.title];
+      return <tr key={id} data-selected={id===selectedId}>
+        <th scope="row"><button type="button" disabled={disabled} aria-label={'Inspect '+name} aria-pressed={id===selectedId}
+          onClick={()=>choose(id)}><strong>{name}</strong><small>{id}</small></button></th>
+        {collection.fields.map(field=><td key={field.alias}><Field field={field} row={row}/></td>)}
+      </tr>;
+    })}</tbody></table></div>;
+}
+function Receipt({value,focus,label}) {
+  return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={label}>
+    <strong>✓ {label}</strong><p>Committed together</p>
+    <ul>{Object.entries(value.records).map(([alias,row])=><li key={alias}>{row.id} · revision {row.revision}</li>)}</ul>
+  </div>;
+}
+function App({plan}) {
+  const {labels,layout,collection,action,focus}=plan;
+  const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState('');
+  const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
+  const [items,setItems]=useState([]),[count,setCount]=useState(0),[next,setNext]=useState(null);
+  const [loading,setLoading]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
+  const [selectedId,setSelectedId]=useState(null),[related,setRelated]=useState({}),[picks,setPicks]=useState({});
+  const [relatedLoading,setRelatedLoading]=useState(false),[relatedError,setRelatedError]=useState('');
+  const [form,setForm]=useState({}),[receipt,setReceipt]=useState(null),[actionError,setActionError]=useState('');
+  const [saving,setSaving]=useState(false),[retry,setRetry]=useState(false);
+  const request=useRef(null);
+  const search=useRef(null), heading=useRef(null), detail=useRef(null), receiptFocus=useRef(null);
+  const selected=items.find(row=>row[collection.id]===selectedId);
+  function reload(){setVersion(v=>v+1);}
+  function connect(e){
+    e.preventDefault();
+    setError('');setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
+    setToken(keyInput.trim());setKeyInput('');
+  }
+  function exit(){
+    setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
+    setReceipt(null);setActionError('');setRetry(false);request.current=null;
+  }
+  function choose(id){
+    if(request.current||saving)return;
+    setSelectedId(id);setPicks({});setRelated({});setForm({});setReceipt(null);setActionError('');setRetry(false);
+  }
+  useEffect(()=>{
+    if(!token)return;
+    const ctrl=new AbortController();
+    setLoading(true);setError('');
+    const requestBody={limit:collection.size,offset,filters:filter?[{field:collection.search,op:'prefix',value:filter}]:[]};
+    post(collection.route,requestBody,token,ctrl.signal).then(page=>{
+      setItems(page.items);setCount(page.count);setNext(page.nextOffset);
+      setSelectedId(id=>page.items.some(r=>r[collection.id]===id)?id:null);
+    }).catch(err=>{
+      if(!ctrl.signal.aborted){setError(err.message);setItems([]);setCount(0);setNext(null);}
+    }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
+    return ()=>ctrl.abort();
+  },[token,offset,filter,version]);
+  useEffect(()=>{
+    if(!token||!selected){setRelatedLoading(false);return;}
+    const ctrl=new AbortController();
+    setRelatedLoading(true);setRelatedError('');
+    Promise.all(action.records.filter(r=>r.mode==='related').map(async r=>{
+      const value=selected[r.match.selection];
+      if(value===null||value===undefined)return [r.alias,[]];
+      const data=await post(r.route,{limit:r.limit,filters:[{field:r.match.field,op:'eq',value}]},token,ctrl.signal);
+      return [r.alias,data.items];
+    })).then(entries=>{
+      setRelated(Object.fromEntries(entries));
+      setPicks(previous=>Object.fromEntries(entries.map(([alias,rows])=>{
+        const key=action.records.find(x=>x.alias===alias).id;
+        return [alias,rows.some(r=>r[key]===previous[alias])?previous[alias]:rows.length===1?rows[0][key]:''];
+      })));
+    }).catch(err=>{if(!ctrl.signal.aborted){setRelated({});setRelatedError(err.message);}})
+      .finally(()=>{if(!ctrl.signal.aborted)setRelatedLoading(false);});
+    return ()=>ctrl.abort();
+  },[token,selectedId,selected,version]);
+  useEffect(()=>{
+    if(token)(focus.initial==='search'?search.current:heading.current)?.focus();
+  },[token]);
+  useEffect(()=>{
+    if(selectedId!==null&&focus.afterSelect==='detail')detail.current?.focus();
+  },[selectedId]);
+  useEffect(()=>{
+    if(receipt)(focus.afterApply==='receipt'?receiptFocus.current:detail.current)?.focus();
+  },[receipt,selectedId]);
+  const chosen=Object.fromEntries(action.records.map(r=>[r.alias,r.mode==='selection'?selected:
+    related[r.alias]?.find(row=>row[r.id]===picks[r.alias])]));
+  const missing=action.records.some(r=>!chosen[r.alias]);
+  const available=!missing&&action.availability.every(c=>chosen[c.record][c.field]===c.equals);
+  async function apply(e){
+    e.preventDefault();
+    if(saving||loading||(!request.current&&!available))return;
+    setSaving(true);setActionError('');setRetry(false);
+    try {
+      if(!request.current){
+        const input=Object.fromEntries(action.controls.map(c=>[c.name,c.mode==='literal'?c.value:
+          c.mode==='text'?form[c.name]??'':chosen[c.record][c.field]]));
+        const lookup=Object.fromEntries(action.records.map(r=>[r.alias,{id:chosen[r.alias][r.id]}]));
+        const rev=await post(action.route+'/revision',{records:lookup},token);
+        if(!Object.keys(lookup).every(k=>rev.records[k]?.id===lookup[k].id&&Number.isSafeInteger(rev.records[k]?.revision)))
+          throw Error('The returned revisions do not match the selected records.');
+        request.current={records:rev.records,key:crypto.randomUUID(),input};
+      }
+      const committed=await post(action.route,request.current,token);
+      setReceipt(committed);
+      request.current=null;reload();
+    }catch(err){
+      if(request.current&&(!err.status||err.status>=500)){
+        setRetry(true);
+        setActionError('No confirmed reply. Retry sends the same request key without applying it twice.');
+      }else{
+        request.current=null;setActionError(err.message);
+      }
+    }finally{setSaving(false);}
+  }
+  const lock=saving||retry;
+  return <><Toolbar labels={labels} token={token} exit={exit} disabled={lock}/>
+    <main className={'shell shell-'+layout.kind}><Hero labels={labels}/>
+    {!token?<section className="signin panel" aria-labelledby="access-title"><h2 id="access-title">{labels.access}</h2>
+      <p>{labels.accessHint}</p><form onSubmit={connect}><label htmlFor="access-key">Workspace access key</label>
+        <div className="line"><input id="access-key" type="password" required pattern="[a-f0-9]{48}" autoComplete="off" value={keyInput} onChange={e=>setKeyInput(e.target.value)}/>
+          <button type="submit" className="primary">{labels.continue}</button></div></form>
+    </section>:<div className={'content layout-'+layout.kind+(selected?' has-selection':'')+(layout.density?' density-'+layout.density:'')}>
+      <section className="collection" aria-labelledby="collection-heading" aria-busy={loading}>
+        <div className="collection-bar"><div><p className="section-kicker">WORKSPACE RECORDS</p>
+          <h2 ref={heading} tabIndex="-1" id="collection-heading">{labels.collection}</h2></div>
+          <form className="search" onSubmit={e=>{e.preventDefault();setOffset(0);setFilter(term.trim());if(term.trim()===filter&&offset===0)reload();}}>
+            <label className="sr-only" htmlFor="collection-search">{labels.search}</label>
+            <input ref={search} type="search" id="collection-search" maxLength={collection.searchLength} value={term}
+              placeholder={labels.search} disabled={lock} onChange={e=>setTerm(e.target.value)}/>
+            <button className="secondary" type="submit" disabled={lock}>Search</button>
+          </form>
+        </div>
+        {loading&&<p className="banner loading" role="status">{labels.loading}</p>}
+        {error&&<div className="banner error" role="alert"><strong>{labels.error}</strong><p>{error}</p>
+          <button className="secondary" type="button" onClick={reload} disabled={lock}>Retry load</button></div>}
+        {!loading&&!error&&!items.length&&<div className="banner empty" role="status"><strong>{labels.empty}</strong>
+          {filter&&<button className="secondary" type="button" onClick={()=>{setTerm('');setFilter('');setOffset(0);}}>Clear search</button>}</div>}
+        {items.length>0&&(layout.kind==='cards'?<Cards rows={items} collection={collection} selectedId={selectedId} choose={choose} disabled={lock}/>:
+          <Table rows={items} collection={collection} selectedId={selectedId} choose={choose} disabled={lock}/>)}
+        {!!count&&<nav className="pager" aria-label="Collection pages"><span>{offset+1}–{offset+items.length} of {count}</span>
+          {offset>0&&<button className="secondary" onClick={()=>setOffset(Math.max(0,offset-collection.size))} disabled={lock}>Previous</button>}
+          {next!==null&&<button className="secondary" onClick={()=>setOffset(next)} disabled={lock}>Next page</button>}</nav>}
+      </section>
+      {(selected||layout.kind==='split')&&<aside className="detail panel" aria-labelledby="detail-heading">
+        <p className="section-kicker">{labels.detail}</p>
+        <h2 id="detail-heading" ref={detail} tabIndex="-1">{selected?selected[collection.title]:labels.detailEmpty}</h2>
+        {selected&&<>
+          <dl className="facts">{collection.detail.map(field=><div key={field.alias}><dt>{field.label}</dt><dd><Field field={field} row={selected}/></dd></div>)}</dl>
+          <section className="command" aria-labelledby="command-heading"><h3 id="command-heading">{action.heading}</h3><p>{action.copy}</p>
+            {relatedLoading&&<p className="loading" role="status">{labels.loading}</p>}
+            {relatedError&&<p className="banner error" role="alert">{relatedError}</p>}
+            {!relatedLoading&&!relatedError&&missing&&<p className="helper">{action.empty}</p>}
+            {!relatedLoading&&!relatedError&&!missing&&!available&&<p className="helper" role="status">{action.unavailable}</p>}
+            <form onSubmit={apply}>
+              {action.records.filter(r=>r.mode==='related').map(r=><label key={r.alias}>{r.label}
+                <select value={picks[r.alias]??''} disabled={lock||relatedLoading} onChange={e=>setPicks({...picks,[r.alias]:e.target.value})}>
+                  <option value="">Choose a record</option>
+                  {(related[r.alias]??[]).map(row=><option key={row[r.id]} value={row[r.id]}>
+                    {human(row[r.title])} {r.title!==r.id?' · '+row[r.id]:''}
+                  </option>)}
+                </select></label>)}
+              {action.controls.filter(field=>field.mode==='text').map(field=><label key={field.name}>{field.label}
+                <input value={form[field.name]??''} disabled={lock} placeholder={field.placeholder} maxLength={field.maxLength}
+                  onChange={e=>setForm({...form,[field.name]:e.target.value})}/></label>)}
+              <button type="submit" className="primary" disabled={saving||loading||(!retry&&(!available||relatedLoading||!!relatedError))}>
+                {saving?'Applying…':retry?'Retry same request':action.label}</button>
+            </form>
+            {actionError&&<p className="banner error" role="alert">{actionError}</p>}
+            {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+          </section>
+        </>}
+        {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+      </aside>}
+      {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+    </div>}
+    <footer>{labels.footer} <span>{labels.brand}</span></footer>
+    </main></>;
+}
+const root=createRoot(document.getElementById('root'));
+fetch('/pac.view.json',{cache:'no-store',credentials:'same-origin'}).then(r=>{
+  if(!r.ok)throw Error('Workspace not available');
+  return r.json();
+}).then(plan=>{
+  if(plan.schema!=='pac.view-plan/v1')throw Error('Unsupported workspace profile');
+  root.render(<App plan={plan}/>);
+}).catch(()=>root.render(<main className="shell"><h1>Workspace unavailable</h1><p role="alert">Check the compiled view and reconnect.</p></main>));

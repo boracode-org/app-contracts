@@ -1,0 +1,153 @@
+import {createHash} from 'node:crypto';
+import {cmp,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
+
+export const VIEW_PROFILE='pac.view-profile/v1';
+const VIEW_PLAN='pac.view-plan/v1';
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const json=x=>JSON.stringify(x,null,2)+'\n';
+const text=(x,max=180)=>typeof x==='string'&&x.isWellFormed()&&x.trim().length>0&&x.length<=max;
+const ident=x=>typeof x==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(x)&&!['constructor','prototype'].includes(x);
+const count=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+const need=(b,path)=>{if(!b)throw Error('Invalid product view: '+path);};
+const same=(a,b)=>a?.type===b?.type&&a?.currency===b?.currency;
+const unique=xs=>new Set(xs).size===xs.length;
+const labels=['brand','eyebrow','title','intro','collection','detail','detailEmpty','search','loading','empty','error','access','accessHint','continue','disconnect','footer'];
+
+export async function compileView(leaves,designs,query,command,legacySurface) {
+  if(!leaves?.length){
+    need(!designs?.length,'unused DESIGN.md import');
+    return null;
+  }
+  need(leaves.length===1&&designs?.length===1,'exactly one view and DESIGN.md per app');
+  need(!legacySurface&&query?.plan&&command?.plan,'requires typed queries and commands, cannot override legacy product shell');
+  const [{source,path,sha256}]=leaves,[design]=designs;
+  need(shape(source,['schema','id','design','roles','layout','labels','collection','action','focus'])&&
+    source.schema===VIEW_PROFILE&&ident(source.id),path+' shape');
+  need(source.design===design.path,'unresolved DESIGN.md pin');
+  const qpos=name=>query.plan.queries.find(value=>value.name===name);
+  const allowed=q=>q&&source.roles.every(role=>q.roles.includes(role));
+  need(list(source.roles,16)&&source.roles.length&&unique(source.roles)&&source.roles.every(ident),'roles');
+  const layout=source.layout;
+  need(count(layout?.breakpoint,560,1120)&&(
+    shape(layout,['kind','columns','breakpoint'])&&layout.kind==='cards'&&count(layout.columns,2,4)||
+    shape(layout,['kind','density','breakpoint'])&&layout.kind==='split'&&['comfortable','compact'].includes(layout.density)
+  ),'layout');
+  need(shape(source.labels,labels)&&Object.entries(source.labels).every(([k,v])=>text(v,k==='intro'?360:160)),'copy');
+  need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
+    ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
+  const collection=source.collection;
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media']),'collection');
+  const q=qpos(collection.query);
+  need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
+  const asked=(query,alias)=>query.select.find(field=>field.alias===alias);
+  const primary=(sourceQuery,alias)=> {
+    const selected=asked(sourceQuery,alias);
+    return selected&&selected.relation===null&&selected.index===query.plan.entities[sourceQuery.entity].id;
+  };
+  need(primary(q,collection.id),'collection record key is not the declared primary key');
+  need(asked(q,collection.title)?.field.type==='text','collection title');
+  const search=asked(q,collection.search);
+  need(search?.ops.includes('prefix'),'search must be an allowlisted prefix filter');
+  function fields(values,name) {
+    need(list(values,8)&&values.length>0,name);
+    need(values.every(f=>shape(f,['alias','label','format'])&&text(f.label,64)),name+' fields');
+    need(unique(values.map(f=>f.alias)),name+' duplicate field');
+    return values.map(({alias,label,format})=>{
+      const field=asked(q,alias)?.field;
+      need(field&&(
+        format==='money'&&field.type==='money'||
+        format==='number'&&field.type==='int'||
+        format==='boolean'&&field.type==='bool'||
+        ['text','badge'].includes(format)&&['text','id'].includes(field.type)
+      ),name+'.'+alias+' representation');
+      return {alias,label,format,...(field.currency?{currency:field.currency}:{})};
+    });
+  }
+  const display=fields(collection.fields,'collection'), detail=fields(collection.detail,'detail');
+  let media;
+  if(own(collection,'media')){
+    const entry=collection.media;
+    need(shape(entry,['field','assets'])&&asked(q,entry.field)?.field.type==='id'&&
+      entry.assets&&Object.getPrototypeOf(entry.assets)===Object.prototype,'media binding');
+    const assets=Object.entries(entry.assets).sort(([a],[b])=>cmp(a,b));
+    need(assets.length>0&&assets.length<=24,'media asset count');
+    for(const [id,paths] of assets){
+      need(validValue({type:'id'},id)&&list(paths,12)&&paths.length>0&&paths.every(path=>
+        typeof path==='string'&&path.length<=512&&/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/.test(path)&&
+        (path.match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)/g)??[]).every(n=>Math.abs(Number(n))<=2000)),
+        'unsafe drawing asset '+id);
+    }
+    media={field:entry.field,assets:Object.fromEntries(assets)};
+  }
+
+  const action=source.action;
+  need(shape(action,['command','label','heading','copy','success','empty','records','input'],['availability','unavailable'])&&
+    ['label','heading','copy','success','empty'].every(key=>text(action[key])),'command controls');
+  const act=command.plan.commands.find(x=>x.name===action.command);
+  need(act?.atomic&&source.roles.every(role=>act.roles.includes(role)),'requires an authorized atomic command');
+  need(shape(action.records,act.records.map(x=>x.alias))&&shape(action.input,act.input.map(x=>x.name)),'command binding coverage');
+  let selectionCount=0;
+  const bindings=act.records.map(rec=>{
+    const binding=action.records[rec.alias],p='action.records.'+rec.alias;
+    if(shape(binding,['selection'])&&binding.selection===true) {
+      need(q.entity===rec.entity,p+' selected record entity mismatch');
+      selectionCount++;
+      return {alias:rec.alias,mode:'selection',query:q,id:collection.id};
+    }
+    need(shape(binding,['query','id','match','label','title'] )&&shape(binding.match,['field','selection'])&&text(binding.label,64),p);
+    const related=qpos(binding.query), left=related&&asked(related,binding.match.field), right=asked(q,binding.match.selection);
+    need(allowed(related)&&related.entity===rec.entity&&primary(related,binding.id)&&
+      left?.ops.includes('eq')&&right&&same(left.field,right.field)&&['id','text'].includes(asked(related,binding.title)?.field.type),p+' scoped query binding');
+    return {alias:rec.alias,mode:'related',query:related,id:binding.id,match:binding.match,
+      label:binding.label,title:binding.title};
+  });
+  need(selectionCount===1&&bindings.some(rec=>rec.mode==='related'),'one selected record and at least one scoped related picker');
+  const availability=own(action,'availability')?action.availability:[];
+  need(list(availability,6)&&(availability.length>0?text(action.unavailable):!own(action,'unavailable')),'availability feedback');
+  for(const capability of availability){
+    need(shape(capability,['record','field','equals']),'availability shape');
+    const selected=bindings.find(x=>x.alias===capability.record);
+    const sourceField=selected&&asked(selected.query,capability.field);
+    need(sourceField&&validValue(sourceField.field,capability.equals),'availability requires readable typed values');
+  }
+  const controls=act.input.map(field=>{
+    const spec=action.input[field.name], p='action.input.'+field.name;
+    if(shape(spec,['record','field'])){
+      const bound=bindings.find(rec=>rec.alias===spec.record);
+      const selected=bound&&asked(bound.query,spec.field);
+      need(selected&&same(field,selected.field),p+' typed source mismatch');
+      return {name:field.name,mode:'binding',record:spec.record,field:spec.field};
+    }
+    if(shape(spec,['value'])){
+      need(validValue(field,spec.value),p+' literal not in typed range');
+      return {name:field.name,mode:'literal',value:spec.value};
+    }
+    need(field.type==='text'&&shape(spec,['label','placeholder'])&&text(spec.label,64)&&text(spec.placeholder,80),p+' unsupported form control');
+    return {name:field.name,mode:'text',label:spec.label,placeholder:spec.placeholder,maxLength:field.maxLength};
+  });
+  const {compileDesign}=await import('../pac-compiler/design-contract.mjs');
+  const {dtcg,...theme}=compileDesign(design.source);
+  const plan={
+    schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
+    collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
+      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...(media?{media}:{})},
+    action:{label:action.label,heading:action.heading,copy:action.copy,success:action.success,empty:action.empty,
+      route:'/commands/'+act.name,availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
+        ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls}
+  };
+  const bytes=json(plan),style=themeCss(theme,layout);
+  return {plan,theme,files:{'pac.view.json':bytes,'pac.view-theme.css':style,'pac.view-tokens.json':json(dtcg)},
+    provenance:{id:source.id,path,sha256,design:{path:design.path,sha256:design.sha256}},manifest:{schema:VIEW_PLAN,sha256:sha(bytes),themeSha256:sha(style),
+      queryPlanSha256:query.manifest.sha256,commandPlanSha256:command.manifest.sha256}};
+}
+
+function themeCss(theme,layout) {
+  const panel=theme.roles.panel,primary=theme.roles['button-primary'];
+  const clamp=Math.max(8,theme.spacingPx);
+  return [
+    ':root{--surface:'+panel.background+';--ink:'+panel.color+';--accent:'+primary.background+';--on-accent:'+primary.color+
+      ';--space:'+clamp+'px;--radius:'+theme.radiusPx+'px;--columns:'+(layout.columns??2)+'}',
+    '@media(max-width:'+layout.breakpoint+'px){.content.layout-split,.content.layout-cards.has-selection{grid-template-columns:minmax(0,1fr)}.collection-grid,.has-selection .collection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail{position:static!important}}',
+    '@media(max-width:480px){.collection-grid,.has-selection .collection-grid{grid-template-columns:minmax(0,1fr)}}',''
+  ].join('\n');
+}
