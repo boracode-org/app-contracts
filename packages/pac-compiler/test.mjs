@@ -40,3 +40,5 @@ test('one authorized view projects to all three formats; unauthorized actions ne
  assert.equal(r.jsonRender.elements.action.on.press.action,'approve_draft')
  assert.throws(()=>projectSurface({...x,action:'not_approved'},ok))
 })
+
+import './design-contract.test.mjs'

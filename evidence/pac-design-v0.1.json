@@ -1,0 +1,18 @@
+{
+  "profile": "pac.design/v1",
+  "linter": "@google/design.md@0.4.0",
+  "node": "24.22.3",
+  "compilerTestsPassed": 9,
+  "chromium": {
+    "version": "156.0.8078.129",
+    "viewportWidth": 375,
+    "measuredBothThemes": true,
+    "tabFocus": true,
+    "spaceActivation": true,
+    "counterSurvivesTheme": true,
+    "noHorizontalOverflow": true,
+    "sandboxed": true
+  },
+  "negativeControls": ["broken token reference", "low contrast", "transparent role", "missing role", "unknown top-level field", "oversize input", "bad design creates no output directory"],
+  "notQualified": ["GEPA design or workflow accuracy", "A2UI/OpenUI/json-render theme mapping", "native or physical mobile device", "full accessibility audit"]
+}

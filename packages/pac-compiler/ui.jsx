@@ -3,8 +3,19 @@ import {createRoot} from 'react-dom/client'
 import {compile,example} from './spec.mjs'
 import {runDraft} from './agent.mjs'
 import {projectSurface,viewPrompt} from './surfaces.mjs'
+import themes from 'virtual:pac-design-themes'
 import './ui.css'
 const sample='Make a machine named review. Initial draft, event submit takes draft to review. From review, approve goes to approved and decline goes to declined. Approved and declined are terminal.'
+function DesignPreview(){
+ const [name,setName]=useState(themes[0].name),[count,setCount]=useState(0)
+ const theme=themes.find(t=>t.name===name)
+ return <section aria-labelledby="design-heading"><h2 id="design-heading">Portable design preview</h2>
+ <p>Two validated DESIGN.md files theme the same React view. Preview clicks never dispatch an app action.</p>
+ <label htmlFor="pac-theme">Design theme</label><select id="pac-theme" value={name} onChange={e=>setName(e.target.value)}>{themes.map(t=><option key={t.name}>{t.name}</option>)}</select>
+ <div className="theme-preview" data-design-preview="true" style={{...theme.roles.panel,padding:theme.spacingPx,borderRadius:theme.radiusPx}}>
+ <h3>Review queue</h3><button style={{...theme.roles['button-primary'],borderRadius:theme.radiusPx}} onClick={()=>setCount(n=>n+1)}>Preview action</button>
+ <p aria-live="polite">Preview activations: {count}</p></div></section>
+}
 function App(){
  const [brief,setBrief]=useState(sample),[code,setCode]=useState(JSON.stringify(example,null,2)),[out,setOut]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('Compiler ready. The model is not loaded.'),[selected,setSelected]=useState('pac.json')
  const [viewBrief,setViewBrief]=useState('Create a screen titled Review Queue with a button labeled Approve Draft mapped to approve_draft.'),[viewResult,setViewResult]=useState(null)
@@ -41,6 +52,7 @@ function App(){
  <section><label htmlFor="brief">Plain-language brief</label><textarea id="brief" maxLength={1000} value={brief} onChange={e=>setBrief(e.target.value)} /><div className="row"><button disabled={busy} onClick={draft}>Draft with 350M local model</button><button disabled={busy} onClick={unload}>Unload model</button></div><p>Optional 229 MB download. CPU WASM, single thread. Your brief is not sent to an inference server. You can select the exact GGUF file instead.</p><label htmlFor="model">Use locally saved GGUF</label><input ref={local} id="model" type="file" accept=".gguf" disabled={busy}/></section>
  <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" value={code} onChange={e=>setCode(e.target.value)} /><button disabled={busy} onClick={run}>Lint and compile</button></section>
  <section><h2>Agent UI projection</h2><label htmlFor="view">Title, button label and allowed action</label><textarea id="view" maxLength={500} value={viewBrief} onChange={e=>setViewBrief(e.target.value)} /><p>Allowed: approve_draft, apply_filter, reserve_seat. This demo never dispatches the action.</p><button disabled={busy} onClick={draftView}>Draft A2UI and OpenUI</button>{viewResult&&<div><h3>{viewResult.intent.title}</h3><button disabled>{viewResult.intent.label}</button><details><summary>Show A2UI, OpenUI and json-render output</summary><pre>{JSON.stringify(viewResult.projections,null,2)}</pre></details></div>}</section>
+ <DesignPreview/>
  <p role="status">{status}</p>{out?.ok&&<section><label htmlFor="artifacts">Generated artifact</label><select id="artifacts" value={selected} onChange={e=>setSelected(e.target.value)}>{Object.keys(out.artifacts).map(x=><option key={x}>{x}</option>)}</select><button onClick={()=>{const u=URL.createObjectURL(new Blob([out.artifacts[selected]],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=selected;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}}>Download</button><pre>{out.artifacts[selected]}</pre></section>}
  {out?.diagnostics&&<pre role="alert">{JSON.stringify(out.diagnostics,null,2)}</pre>}
  {out?.trace&&<section><h2>Agent tool receipts</h2><pre>{JSON.stringify(out.trace,null,2)}</pre></section>}<footer>Portable App Contracts · finite-state profile · no shell, no file-write tools</footer></main>
