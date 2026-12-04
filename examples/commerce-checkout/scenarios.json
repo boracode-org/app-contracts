@@ -1,0 +1,103 @@
+[
+  {
+    "name": "purchase, authorize and fulfill",
+    "steps": [
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "checkout"
+      ],
+      [
+        "stock_operator",
+        "reserve"
+      ],
+      [
+        "payment_operator",
+        "approve"
+      ],
+      [
+        "stock_operator",
+        "pack"
+      ],
+      [
+        "order_operator",
+        "fulfill"
+      ]
+    ],
+    "state": "completed",
+    "fields": {
+      "stock": 2,
+      "reserved": 0,
+      "paid": true
+    }
+  },
+  {
+    "name": "decline releases the reserved stock",
+    "steps": [
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "checkout"
+      ],
+      [
+        "stock_operator",
+        "reserve"
+      ],
+      [
+        "payment_operator",
+        "decline"
+      ],
+      [
+        "stock_operator",
+        "release"
+      ]
+    ],
+    "state": "cancelled",
+    "fields": {
+      "stock": 3,
+      "reserved": 0,
+      "paid": false
+    }
+  },
+  {
+    "name": "oversize basket takes the sold-out path",
+    "steps": [
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "add"
+      ],
+      [
+        "shopper",
+        "checkout"
+      ],
+      [
+        "stock_operator",
+        "stock_short"
+      ]
+    ],
+    "state": "stock_short",
+    "fields": {
+      "stock": 3,
+      "reserved": 0,
+      "paid": false
+    }
+  }
+]

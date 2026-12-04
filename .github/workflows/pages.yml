@@ -23,6 +23,8 @@ jobs:
       - run: npm run build
       - run: npm run pac:compiler:build
       - run: node packages/pac-launcher/export.mjs dist
+      - run: node packages/pac-appgen/build.mjs
+      - run: node --test dist/shop/app.test.mjs dist/shop/machine.test.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

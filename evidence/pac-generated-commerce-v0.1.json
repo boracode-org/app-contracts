@@ -1,0 +1,52 @@
+{
+  "scope": "synthetic single aggregate; browser and independent Node HTTP host; 4 logical services, 9 actions; not four independently deployed services, native builds or production",
+  "contractSha256": "ed1f2e64fa4a38eb80bf9182fa065516a0f54cd5d050688e84f5fa1f6536071f",
+  "policySha256": "8914aefdda7d037319c927f13dd218b3f51914490b2c16ac8ed350ee04100d14",
+  "browserBundleSha256": "86e40f04c4c2fe997ee5f87e777e905b46ea9cfc0ec264ba4bc895993368e40d",
+  "deterministicRebuild": true,
+  "generatedTests": {
+    "passed": 102
+  },
+  "independentAcceptance": {
+    "browser": "158.0.8127.107",
+    "viewport": 375,
+    "generatedUiCheckoutFulfilled": true,
+    "generatedHttpDeclineAndCompensation": true,
+    "duplicateCommandsStable": true,
+    "deniedUnauthenticated": true,
+    "deniedWrongRole": true,
+    "independentMutatedStockRejected": true,
+    "crossServiceWriteRejectedAtCompile": true,
+    "independentRoleEscalationRejected": true,
+    "operations": 9,
+    "services": 4,
+    "noLivePayment": true
+  },
+  "tla": {
+    "tool": "TLC 2.19 5a47802",
+    "distinctStates": 40063,
+    "bound": "8 committed revisions, 6 keys per role, one aggregate",
+    "fieldBoundsAndFreshKeyAccounting": true,
+    "negativeMutantViolatesFieldBounds": true,
+    "abstractWorkflowVerified": true
+  },
+  "lean": {
+    "version": "Lean (version 4.8.0, x86_64-unknown-linux-gnu, commit df668f00e6c0, Release)",
+    "theorems": 4,
+    "scope": "inventory arithmetic; not runtime refinement"
+  },
+  "dafny": {
+    "version": "4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2",
+    "verifiedMethods": 3,
+    "errors": 0,
+    "scope": "inventory reserve, release, consume; not runtime refinement"
+  },
+  "screenshotSha256": "5d5e62a09b6ea34affb4bb59f3a03a284ea91a3bf2ce8d7ac292dd69aa8b566c",
+  "missing": [
+    "persistent generated commerce database",
+    "native mobile and desktop platform verification",
+    "independent model behavior evaluation",
+    "end-to-end refinement of runtime to proofs",
+    "real deployment compliance"
+  ]
+}

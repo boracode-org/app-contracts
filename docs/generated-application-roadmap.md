@@ -1,0 +1,21 @@
+# Contract-generated reference applications
+
+The contract is the source of domain behavior, UI affordances, API/event shape and test inputs. The portable compiler must not depend on one renderer, one network topology, one data store, or one model. Keep trusted host primitives (crypto, storage, UI rendering, identity) replaceable; generated business behavior may not be patched outside its contract. A release gate uses a separately authored acceptance bundle and promotion decisions must not rely on the proposing agent.
+
+| Reference | First independently verifiable journey | Required promotion properties |
+| --- | --- | --- |
+| Commerce | basket → stock → simulated payment → fulfillment, or compensate | no stock creation, idempotency, role isolation |
+| Streaming | catalog → preview → playback position and resume | ready-state UX, account isolation, entitlement and expiry, conflict reconciliation |
+| Dispatch | rider request → competing driver accepts → trip | exactly one assignment, ticket ownership, reconnect, synthetic location |
+| Mobile money | wallet-to-wallet, cash-in/out, fees and reversal | conserved minor units, agent liquidity, duplicate resistance, approvals, reconciliation |
+| Core banking | balances, holds, posting and reversal | double-entry journal, authorization, recovery and reconciliation |
+| EHR and LIMS | synthetic encounter → lab order → specimen status → reviewed result | identity linkage, authorization, traceability, no real patient/specimen data |
+| HMIS | connect encounters, admissions, pharmacy stock, billing and reporting | scoped reads across modules, purpose and disclosure controls, trustworthy corrections |
+
+## What counts as verified
+- Regenerate from content-addressed inputs. Use separate surfaces for browser, native app (as supported) and headless/agent clients; measure visual usability, keyboard navigation, reader labels, localization and clean narrow layout, not just snapshot tests. Publish an explicit platform/feature matrix with untested devices kept unqualified.
+- Exercise the actual generated application and APIs, including bad outcomes; show changed behavior from a contract edit without handwritten business/UI changes. Include negative vectors not generated from the same correctness logic.
+- TLA+/TLC checks the bounded workflow, concurrency and recovery model. Lean proves selected invariant statements. Dafny verifies critical operation implementations or models against explicit pre/postconditions. Record checked versions and scope; to claim generated runtime refinement, provide a traceable relation and evidence, not matching names.
+- The security gate is independent of the proposing agent and compiler. Separate deterministic controls and held-out AI evaluation. Record deny-by-default effect permissions, proof of correct subject/tenant, exact approval binding, replay/idempotency, log redaction and auditability. Give AI only approved capabilities; a model verdict never authorizes an effect. Verify that denials produce no effects. Record deployment-specific purpose, retention/deletion and transfer policies for real data separately.
+- Reference controls: [OWASP ASVS](https://asvs.owasp.org/), [OWASP AISVS](https://owasp.github.io/www-project-artificial-intelligence-security-verification-standard-aisvs-docs/), and the deployment jurisdiction (for Uganda, [Data Protection and Privacy Act](https://publications.ulrc.go.ug/laws-of-uganda/19/acts/218)). Alignment is not legal compliance or certification.
+- [Bend 2](https://github.com/bendlang/bend) is optional research for pure compute kernels. Require correctness parity and a measured end-to-end win on target hardware before introducing it. It is not a mandatory compiler target or a replacement for host authorization or other formal verification.

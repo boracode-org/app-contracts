@@ -1,0 +1,336 @@
+{
+  "schema": "pac.app/v1",
+  "title": "PAC Shop",
+  "description": "A generated checkout with a basket, stock reservations, simulated payment and compensation.",
+  "machine": {
+    "schema": "pac.machine/v1",
+    "id": "commerce_checkout",
+    "initial": "basket",
+    "states": [
+      "basket",
+      "awaiting_stock",
+      "reserved",
+      "paid",
+      "stock_short",
+      "declined",
+      "completed",
+      "cancelled",
+      "packed"
+    ],
+    "terminal": [
+      "completed",
+      "cancelled",
+      "stock_short"
+    ],
+    "edges": [
+      [
+        "basket",
+        "add",
+        "basket"
+      ],
+      [
+        "basket",
+        "checkout",
+        "awaiting_stock"
+      ],
+      [
+        "awaiting_stock",
+        "reserve",
+        "reserved"
+      ],
+      [
+        "awaiting_stock",
+        "stock_short",
+        "stock_short"
+      ],
+      [
+        "reserved",
+        "approve",
+        "paid"
+      ],
+      [
+        "reserved",
+        "decline",
+        "declined"
+      ],
+      [
+        "packed",
+        "fulfill",
+        "completed"
+      ],
+      [
+        "declined",
+        "release",
+        "cancelled"
+      ],
+      [
+        "paid",
+        "pack",
+        "packed"
+      ]
+    ]
+  },
+  "roles": {
+    "shopper": "Shopper",
+    "stock_operator": "Stock simulator",
+    "payment_operator": "Payment simulator",
+    "order_operator": "Order operator"
+  },
+  "services": {
+    "basket": "Basket",
+    "catalog": "Catalog and stock",
+    "payment": "Simulated payment",
+    "ordering": "Ordering"
+  },
+  "fields": {
+    "quantity": {
+      "type": "integer",
+      "min": 0,
+      "max": 20,
+      "initial": 0,
+      "label": "Basket items",
+      "owner": "basket"
+    },
+    "stock": {
+      "type": "integer",
+      "min": 0,
+      "max": 3,
+      "initial": 3,
+      "label": "Units in stock",
+      "owner": "catalog"
+    },
+    "reserved": {
+      "type": "integer",
+      "min": 0,
+      "max": 3,
+      "initial": 0,
+      "label": "Units reserved",
+      "owner": "catalog"
+    },
+    "paid": {
+      "type": "boolean",
+      "initial": false,
+      "label": "Payment approved",
+      "owner": "payment"
+    }
+  },
+  "actions": {
+    "add": {
+      "label": "Add one travel bag",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            20,
+            [
+              "field",
+              "quantity"
+            ]
+          ],
+          "code": "BASKET_LIMIT"
+        }
+      ],
+      "set": {
+        "quantity": [
+          "add",
+          [
+            "field",
+            "quantity"
+          ],
+          1
+        ]
+      },
+      "emit": "basket_updated"
+    },
+    "checkout": {
+      "label": "Check out",
+      "service": "ordering",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "quantity"
+            ],
+            0
+          ],
+          "code": "EMPTY_BASKET"
+        }
+      ],
+      "set": {},
+      "emit": "checkout_requested"
+    },
+    "reserve": {
+      "label": "Reserve stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gte",
+            [
+              "field",
+              "stock"
+            ],
+            [
+              "field",
+              "quantity"
+            ]
+          ],
+          "code": "STOCK_SHORT"
+        }
+      ],
+      "set": {
+        "stock": [
+          "sub",
+          [
+            "field",
+            "stock"
+          ],
+          [
+            "field",
+            "quantity"
+          ]
+        ],
+        "reserved": [
+          "field",
+          "quantity"
+        ]
+      },
+      "emit": "stock_reserved"
+    },
+    "stock_short": {
+      "label": "Report stock unavailable",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "quantity"
+            ],
+            [
+              "field",
+              "stock"
+            ]
+          ],
+          "code": "STOCK_AVAILABLE"
+        }
+      ],
+      "set": {},
+      "emit": "stock_unavailable"
+    },
+    "approve": {
+      "label": "Simulate payment approval",
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "paid": true
+      },
+      "emit": "payment_approved"
+    },
+    "decline": {
+      "label": "Simulate payment decline",
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "paid": false
+      },
+      "emit": "payment_declined"
+    },
+    "release": {
+      "label": "Release reserved stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "stock": [
+          "add",
+          [
+            "field",
+            "stock"
+          ],
+          [
+            "field",
+            "reserved"
+          ]
+        ],
+        "reserved": 0
+      },
+      "emit": "reservation_released"
+    },
+    "fulfill": {
+      "label": "Confirm fulfillment",
+      "service": "ordering",
+      "roles": [
+        "order_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "field",
+            "paid"
+          ],
+          "code": "PAYMENT_REQUIRED"
+        }
+      ],
+      "set": {},
+      "emit": "order_fulfilled"
+    },
+    "pack": {
+      "label": "Pack reserved stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "reserved"
+            ],
+            0
+          ],
+          "code": "NO_RESERVATION"
+        }
+      ],
+      "set": {
+        "reserved": 0
+      },
+      "emit": "order_packed"
+    }
+  }
+}
