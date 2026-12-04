@@ -40,6 +40,7 @@ function ddl(plan,entity) {
     return label+' '+storageType(field)+' NOT NULL'+condition;
   });
   const tenant=quote(entity.fields[entity.tenant].name);
+  columns.push('"_pac_revision" INTEGER NOT NULL DEFAULT 0 CHECK ("_pac_revision" BETWEEN 0 AND 9007199254740991)');
   columns.push('PRIMARY KEY ('+tenant+', '+quote(entity.fields[entity.id].name)+')');
   for(const relation of entity.relations) {
     const related=plan.entities[relation.entity];
@@ -52,7 +53,9 @@ function ddl(plan,entity) {
 
 // Explicit synthetic fixture ingestion for independent verification. Refuses to overwrite,
 // validates all types and same-tenant references, and never inserts opaque SQL/schema.
-export function createSQLiteQueryFixture(plan,snapshot,path) {
+export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash}={}) {
+  if(commandHash!==undefined&&(typeof commandHash!=='string'||!/^[a-f0-9]{64}$/.test(commandHash)))
+    throw Error('Invalid command fixture plan hash');
   createQueryEngine(plan,snapshot); // Validates the complete typed data and reference keys.
   closeSync(openSync(path,'wx',0o600));
   const db=new DatabaseSync(path,options);
@@ -60,10 +63,15 @@ export function createSQLiteQueryFixture(plan,snapshot,path) {
     db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON');
     db.exec('CREATE TABLE "pac_q_manifest" (plan_hash TEXT NOT NULL CHECK (length(plan_hash)=64)) STRICT');
     db.prepare('INSERT INTO "pac_q_manifest" VALUES (?)').run(fingerprint(plan));
+    if(commandHash!==undefined) {
+      db.exec('CREATE TABLE "pac_q_command_manifest" (plan_hash TEXT NOT NULL CHECK (length(plan_hash)=64)) STRICT');
+      db.prepare('INSERT INTO "pac_q_command_manifest" VALUES (?)').run(commandHash);
+      db.exec('CREATE TABLE "pac_q_command_receipts" (tenant BLOB NOT NULL, actor BLOB NOT NULL, key TEXT NOT NULL, request_hash TEXT NOT NULL, response TEXT NOT NULL, PRIMARY KEY (tenant, actor, key)) STRICT, WITHOUT ROWID');
+    }
     for(const entity of plan.entities) db.exec(ddl(plan,entity));
     for(const entity of plan.entities) {
       const args=entity.fields.map(()=>'?').join(',');
-      const insert=db.prepare('INSERT INTO '+table(entity)+' VALUES ('+args+')');
+      const insert=db.prepare('INSERT INTO '+table(entity)+' ('+entity.fields.map(f=>quote(f.name)).join(',')+') VALUES ('+args+')');
       for(const row of snapshot[entity.name]) insert.run(...entity.fields.map(field=>toStore(field,row[field.name])));
     }
     db.exec('COMMIT');
@@ -151,3 +159,5 @@ export function createSQLiteQueryEngine(source,path) {
   }
   return Object.freeze({run,close:()=>db.close()});
 }
+
+export {quote,table,toStore,fromStore,fingerprint,options};

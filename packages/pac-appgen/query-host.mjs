@@ -1,7 +1,7 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {Readable} from 'node:stream';
-import {createQueryFetchHandler} from './query-http.mjs';
+import {createQueryFetchHandler,createCommandFetchHandler} from './query-http.mjs';
 import {createSQLiteQueryEngine} from './query-sqlite.mjs';
 
 const own=(o,k)=>Object.hasOwn(o,k);
@@ -27,41 +27,52 @@ function boundPrincipals(source,appRoles) {
   return principals;
 }
 
-export function loadQueryPlan(url,manifest) {
-  if (manifest.schema!=='pac.query-plan/v1'||typeof manifest.sha256!=='string'||
-      !/^[a-f0-9]{64}$/.test(manifest.sha256)) throw Error('Invalid query artifact binding');
+export function loadQueryPlan(url,manifest,write=false) {
+  const expected=write?'pac.command-plan/v1':'pac.query-plan/v1', kind=write?'command':'query';
+  if (manifest.schema!==expected||typeof manifest.sha256!=='string'||
+      !/^[a-f0-9]{64}$/.test(manifest.sha256)) throw Error('Invalid '+kind+' artifact binding');
   const bytes=readFileSync(url);
   if(createHash('sha256').update(bytes).digest('hex')!==manifest.sha256)
-    throw Error('Generated query-plan integrity mismatch');
+    throw Error('Generated '+kind+'-plan integrity mismatch');
   const plan=JSON.parse(bytes);
-  if(plan.schema!==manifest.schema) throw Error('Generated query-plan schema mismatch');
+  if(plan.schema!==manifest.schema) throw Error('Generated '+kind+'-plan schema mismatch');
   return plan;
 }
 
-export function bindQueryHost(plan,appRoles,path,source) {
+export async function bindQueryHost(plan,appRoles,path,source,commandPlan) {
   const principals=boundPrincipals(source,appRoles);
   const engine=createSQLiteQueryEngine(plan,path);
-  const serve=createQueryFetchHandler(engine,request=>{
+  const authenticate=request=>{
     const supplied=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('authorization')??'')?.[1];
     if(!supplied) return null;
     const proof=Buffer.from(supplied,'hex');
     return principals.find(entry=>timingSafeEqual(entry.proof,proof))?.actor??null;
-  });
+  };
+  const serve=createQueryFetchHandler(engine,authenticate);
+  let commands,write;
+  if(commandPlan) {
+    try {
+      const {createSQLiteCommandEngine}=await import('./command-sqlite.mjs');
+      commands=createSQLiteCommandEngine(plan,commandPlan,path);
+      write=createCommandFetchHandler(commands,authenticate);
+    } catch(error) { engine.close();throw error; }
+  }
   async function respond(req,res,host) {
+    const isWrite=req.url?.startsWith('/commands/');
     try {
       const init={method:req.method,headers:req.headers};
       if(!['GET','HEAD'].includes(req.method)) {
         init.body=Readable.toWeb(req);
         init.duplex='half';
       }
-      const result=await serve(new Request('http://'+host+req.url,init));
+      const result=await (isWrite ? write : serve)(new Request('http://'+host+req.url,init));
       res.writeHead(result.status,Object.fromEntries(result.headers));
       res.end(await result.text());
     } catch {
       if(res.headersSent) { res.end();return; }
       res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
-      res.end(JSON.stringify({ok:false,code:'QUERY_STORE_UNAVAILABLE'}));
+      res.end(JSON.stringify({ok:false,code:isWrite?'COMMAND_UNAVAILABLE':'QUERY_STORE_UNAVAILABLE'}));
     }
   }
-  return {respond,close:engine.close};
+  return {respond,close:()=>{commands?.close();engine.close();}};
 }

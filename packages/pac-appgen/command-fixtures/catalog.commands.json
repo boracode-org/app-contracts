@@ -1,0 +1,26 @@
+{
+  "schema": "pac.command-profile/v1",
+  "id": "catalog_commands",
+  "commands": {
+    "reserve_units": {
+      "entity": "product",
+      "roles": ["operator"],
+      "scope": {"kind":"tenant"},
+      "input": {"units":{"type":"int","min":1,"max":20}},
+      "before": [{"field":"on_hand","op":"gte","rhs":{"arg":"units"},"code":"RULE_INSUFFICIENT_STOCK"}],
+      "after": [{"field":"on_hand","op":"gte","rhs":{"value":1},"code":"RULE_SAFETY_BUFFER"}],
+      "set": {"on_hand":{"op":"sub","rhs":{"arg":"units"}}},
+      "returns": ["sku","on_hand"]
+    },
+    "restore_units": {
+      "entity": "product",
+      "roles": ["operator"],
+      "scope": {"kind":"tenant"},
+      "input": {"units":{"type":"int","min":1,"max":20}},
+      "before": [],
+      "after": [],
+      "set": {"on_hand":{"op":"add","rhs":{"arg":"units"}}},
+      "returns": ["sku","on_hand"]
+    }
+  }
+}

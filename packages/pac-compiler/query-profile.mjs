@@ -12,7 +12,7 @@ const requiredKeys = (value,keys,path,optional) => need(shape(value,keys,optiona
 const usage = (code,path) => Object.assign(new Error(code + ' at ' + path), {code,path});
 const need = (condition,code,path) => { if (!condition) throw usage(code,path); };
 
-function fieldPlan(name, value, path) {
+export function fieldPlan(name, value, path) {
   need(object(value),'FIELD',path);
   if (['id','bool'].includes(value.type)) {
     requiredKeys(value,['type'],path);

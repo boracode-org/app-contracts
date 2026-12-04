@@ -1,0 +1,153 @@
+import {createHash} from 'node:crypto';
+import {fieldPlan} from '../pac-compiler/query-profile.mjs';
+import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
+export const COMMAND_PROFILE='pac.command-profile/v1';
+export const COMMAND_PLAN='pac.command-plan/v1';
+const ident=x=>typeof x==='string'&&/^[a-z][a-z0-9_]{0,31}$/.test(x)&&!['constructor','prototype'].includes(x);
+const sorted=o=>Object.keys(o).sort(cmp);
+const unique=xs=>new Set(xs).size===xs.length;
+const registry=(o,max)=>object(o)&&Object.keys(o).length<=max&&Object.keys(o).every(ident);
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const json=x=>JSON.stringify(x,null,2)+'\n';
+const need=(x,path)=>{if(!x) throw Error('Invalid entity command: '+path);};
+const sameType=(a,b)=>a.type===b.type&&a.currency===b.currency;
+const numeric=f=>['int','money'].includes(f.type);
+const failCodes=new Set(['COMMAND_DENIED','COMMAND_INPUT','COMMAND_KEY_REUSED','COMMAND_STALE','COMMAND_CONSTRAINT','COMMAND_UNAVAILABLE']);
+
+export function composeCommandProfiles(leaves,query,app,release) {
+  if(!leaves?.length) {
+    if(release.commandEffects!==undefined) throw Error('Stale entity command release policy');
+    return null;
+  }
+  if(!query) throw Error('Entity commands require a pinned typed query profile');
+  const commands=new Map(), ids=new Set(), profiles=[];
+  for(const {source,path,sha256} of leaves) {
+    need(shape(source,['schema','id','commands'])&&source.schema===COMMAND_PROFILE&&ident(source.id)&&
+      registry(source.commands,32)&&Object.keys(source.commands).length>0,path);
+    need(!ids.has(source.id),path+' duplicate command profile '+source.id);
+    ids.add(source.id);profiles.push({id:source.id,path,sha256});
+    for(const name of sorted(source.commands)) {
+      const where=path+':'+name;
+      const cmd=source.commands[name];
+      need(!commands.has(name),where+' duplicate command');
+      need(shape(cmd,['entity','roles','scope','input','before','after','set','returns']),where+' shape');
+      const index=query.plan.entities.findIndex(e=>e.name===cmd.entity);
+      const entity=query.plan.entities[index];
+      need(!!entity,where+' unknown entity');
+      const slot=f=>entity.fields.findIndex(x=>x.name===f);
+      need(list(cmd.roles,16)&&cmd.roles.length>0&&unique(cmd.roles)&&
+        cmd.roles.every(r=>own(app.roles,r)&&own(entity.access,r)),where+' unauthorized role');
+      const roles=[...cmd.roles].sort(cmp);
+      const readable=i=>i>=0&&roles.every(role=>entity.access[role].read.includes(i));
+      need(readable(entity.id),where+' primary key not readable');
+      const kind=cmd.scope?.kind;
+      need(kind==='tenant'&&shape(cmd.scope,['kind'])||
+        kind==='owner'&&shape(cmd.scope,['kind','field']),where+' scope');
+      const owner=kind==='owner'?slot(cmd.scope.field):null;
+      if(kind==='owner') need(entity.fields[owner]?.type==='id'&&owner!==entity.tenant&&owner!==entity.id,where+' owner field');
+      const protectedFields=new Set([entity.id,entity.tenant,owner,...entity.relations.map(r=>r.using),
+        ...Object.values(entity.access).flatMap(a=>a.where.map(p=>p.index))]);
+      need(registry(cmd.input,16),where+' typed input');
+      const input=sorted(cmd.input).map(key=>fieldPlan(key,cmd.input[key],where+'.input.'+key));
+      const inputSlot=key=>input.findIndex(f=>f.name===key);
+      function operand(rhs,field,p) {
+        if(shape(rhs,['arg'])) {
+          const arg=inputSlot(rhs.arg);
+          need(arg>=0&&sameType(input[arg],field),p+' incompatible argument');
+          return {arg};
+        }
+        need(shape(rhs,['value'])&&validValue(field,rhs.value),p+' invalid literal');
+        return {value:rhs.value};
+      }
+      function guards(phase) {
+        need(list(cmd[phase],10),where+' '+phase+' guards');
+        return cmd[phase].map((guard,i)=>{
+          const p=where+'.'+phase+'.'+i;
+          need(shape(guard,['field','op','rhs','code']),p+' shape');
+          const at=slot(guard.field);
+          need(readable(at),p+' guard field not readable');
+          need(guard.op==='eq'||guard.op==='ne'||numeric(entity.fields[at])&&['lt','lte','gt','gte'].includes(guard.op),p+' unsupported operator');
+          need(typeof guard.code==='string'&&/^RULE_[A-Z0-9_]{1,30}$/.test(guard.code)&&!failCodes.has(guard.code),p+' invalid failure code');
+          return {at,op:guard.op,rhs:operand(guard.rhs,entity.fields[at],p),code:guard.code};
+        });
+      }
+      need(registry(cmd.set,12)&&Object.keys(cmd.set).length>0,where+' assignments');
+      const set=sorted(cmd.set).map(field=>{
+        const pos=slot(field), assignment=cmd.set[field], p=where+'.set.'+field;
+        need(readable(pos)&&!protectedFields.has(pos),p+' not writable');
+        need(shape(assignment,['op','rhs'])&&
+          (assignment.op==='assign'||numeric(entity.fields[pos])&&['add','sub'].includes(assignment.op)),p+' unsupported assignment');
+        return {at:pos,op:assignment.op,rhs:operand(assignment.rhs,entity.fields[pos],p)};
+      });
+      need(list(cmd.returns,16)&&unique(cmd.returns)&&cmd.returns.every(f=>readable(slot(f))),where+' unreadable output');
+      const scope={kind,...(owner===null?{}:{field:entity.fields[owner].name})};
+      commands.set(name,{name,entity:index,roles,owner,input,set,before:guards('before'),after:guards('after'),
+        project:cmd.returns.map(slot).sort((a,b)=>a-b),authority:{entity:entity.name,roles,scope,data:'synthetic'}});
+    }
+  }
+  need(commands.size<=64,'command limit');
+  const ownership=new Map();
+  for(const command of commands.values()) if(command.owner!==null) {
+    if(!ownership.has(command.entity))ownership.set(command.entity,new Set());
+    ownership.get(command.entity).add(command.owner);
+  }
+  for(const command of commands.values())
+    need(command.set.every(entry=>!ownership.get(command.entity)?.has(entry.at)),command.name+' shared owner field not writable');
+  const rules=release.commandEffects;
+  if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
+  for(const [name,cmd] of commands){
+    const r=rules[name], want=cmd.authority;
+    if(!own(rules,name)||!shape(r,['entity','roles','scope','data'])||
+      r.entity!==want.entity||r.data!=='synthetic'||!Array.isArray(r.roles)||!unique(r.roles)||
+      JSON.stringify([...r.roles].sort(cmp))!==JSON.stringify(want.roles)||
+      !shape(r.scope,Object.keys(want.scope))||Object.keys(want.scope).some(key=>r.scope[key]!==want.scope[key]))
+      throw Error('Entity command release authority mismatch: '+name);
+  }
+  const plan={schema:COMMAND_PLAN,id:app.machine.id,readPlanSha256:query.manifest.sha256,
+    commands:[...commands.values()].sort((a,b)=>cmp(a.name,b.name))};
+  const bytes=json(plan);
+  return {plan,profiles:profiles.sort((a,b)=>cmp(a.id,b.id)),manifest:{
+    schema:COMMAND_PLAN,sha256:sha(bytes),readPlanSha256:query.manifest.sha256,
+    commands:plan.commands.map(c=>c.name)
+  },artifacts:{'command-plan.json':bytes}};
+}
+
+const obj=(properties)=>({type:'object',required:Object.keys(properties),additionalProperties:false,properties});
+const idSchema={type:'string',pattern:'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$'};
+const rev={type:'integer',minimum:0,maximum:Number.MAX_SAFE_INTEGER};
+const payload=schema=>({content:{'application/json':{schema}}});
+const fieldSchema=f=>f.type==='text'?{type:'string',maxLength:f.maxLength}:f.type==='id'?idSchema:
+  f.type==='bool'?{type:'boolean'}:{type:'integer',minimum:f.min,maximum:f.max,...(f.currency?{'x-pac-currency-minor-units':f.currency}:{})};
+export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
+  const api=JSON.parse(apiJSON);
+  api.components.securitySchemes.queryToken.description='Host-bound principal; separately scoped read and command grants';
+  const seen=new Set(Object.values(api.paths).flatMap(path=>Object.values(path).map(method=>method.operationId).filter(Boolean)));
+  for(const cmd of compiled.plan.commands) {
+    const path='/commands/'+cmd.name, revisionPath=path+'/revision', revisionId=cmd.name+'_revision';
+    for(const [candidate,operation] of [[path,cmd.name],[revisionPath,revisionId]]) {
+      if(own(api.paths,candidate)||seen.has(operation))throw Error('Entity command API collision: '+operation);
+      seen.add(operation);
+    }
+    const properties=Object.fromEntries(cmd.input.map(f=>[f.name,fieldSchema(f)]));
+    const record=Object.fromEntries(cmd.project.map(i=>readPlan.entities[cmd.entity].fields[i]).map(f=>[f.name,fieldSchema(f)]));
+    const metadata={ok:{const:true},id:idSchema,revision:rev};
+    const protectedSurface={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-scope':cmd.authority.scope};
+    const failures={
+      400:{description:'Invalid command input'},401:{description:'No authenticated host principal'},
+      403:{description:'Command or record unavailable to principal'},413:{description:'Body exceeds limit'},
+      415:{description:'JSON required'},503:{description:'Host or store unavailable'}
+    };
+    api.paths[path]={post:{operationId:cmd.name,...protectedSurface,
+      requestBody:{required:true,...payload(obj({id:idSchema,revision:rev,key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},
+      responses:{
+        200:{description:'Applied or exact prior result',...payload(obj({...metadata,record:obj(record)}))},
+        409:{description:'Stale revision or reused key'},422:{description:'Typed guard or constraint failed'},...failures
+      }
+    }};
+    api.paths[revisionPath]={post:{operationId:revisionId,...protectedSurface,
+      requestBody:{required:true,...payload(obj({id:idSchema}))},
+      responses:{200:{description:'Current authorized record version, no mutation',...payload(obj(metadata))},...failures}
+    }};
+  }
+  return json(api);
+}

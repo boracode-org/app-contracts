@@ -39,7 +39,7 @@ export function composeQueryProfiles(leaves,app) {
   profiles.sort((a,b)=>lex(a.id,b.id));
   const {plan,artifacts}=compileQueryArtifacts(merged);
   return {
-    artifacts,profiles,
+    plan,artifacts,profiles,
     manifest:{
       schema:plan.schema,
       sha256:sha256(artifacts['query-plan.json']),

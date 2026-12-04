@@ -1,0 +1,25 @@
+{
+  "schema": "pac.command-profile/v1",
+  "id": "crm_commands",
+  "commands": {
+    "revise_opportunity": {
+      "entity": "opportunity",
+      "roles": ["representative"],
+      "scope": {"kind":"owner","field":"owner"},
+      "input": {
+        "new_summary":{"type":"text","maxLength":40},
+        "new_amount":{"type":"money","currency":"EUR","max":500000000}
+      },
+      "before": [{"field":"value","op":"gt","rhs":{"value":0},"code":"RULE_EXISTING_AMOUNT_REQUIRED"}],
+      "after": [
+        {"field":"summary","op":"ne","rhs":{"value":""},"code":"RULE_NONEMPTY_TITLE"},
+        {"field":"value","op":"gte","rhs":{"value":100},"code":"RULE_MINIMUM_AMOUNT"}
+      ],
+      "set": {
+        "summary":{"op":"assign","rhs":{"arg":"new_summary"}},
+        "value":{"op":"assign","rhs":{"arg":"new_amount"}}
+      },
+      "returns": ["id","summary","value"]
+    }
+  }
+}

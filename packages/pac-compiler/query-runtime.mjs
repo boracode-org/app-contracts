@@ -191,4 +191,4 @@ export function createQueryEngine(plan, snapshot) {
   return Object.freeze({run});
 }
 
-export {PLAN_VERSION, MAX_ROWS, opTypes, cmp, object, shape, own, list, validValue};
+export {PLAN_VERSION, MAX_ROWS, opTypes, cmp, object, shape, own, list, validValue, validActor};

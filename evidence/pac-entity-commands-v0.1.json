@@ -1,0 +1,39 @@
+{
+  "schema": "pac.evidence.entity-commands/v1",
+  "parent": "35a2e93205e8c80decd681883157a02331b9c74e",
+  "node": "24.22.3",
+  "scope": "generated one-existing-record scoped SQLite mutations and revision reads under synthetic-only opt-in",
+  "domains": [
+    "eShop-derived synthetic stock command",
+    "independent synthetic CRM"
+  ],
+  "rootRepeat": {
+    "entityCommandTests": 11,
+    "queryIntegrationRegressions": 11,
+    "browser": {
+      "version": "158.0.8127.107",
+      "liveLoopbackCommandFlows": 2,
+      "nonLoopbackRequests": 0
+    },
+    "cases": [
+      "authorization before replay after ownership change",
+      "atomic rollback of update and revision on receipt insert failure",
+      "competing writer coordination",
+      "byte-identical replay after abrupt post-commit pre-ack writer exit"
+    ]
+  },
+  "workerRegressions": {
+    "compiler": 48,
+    "repository": 16,
+    "eshopGenerated": 75,
+    "eshopIndependent": 13,
+    "legacyConnectedCheckout": "pass"
+  },
+  "limits": [
+    "single existing row only; no create/delete or multi-record transaction",
+    "eShop checkout not connected to stock commands",
+    "no real credentials, external effects, or deployment",
+    "no Dapr/Postgres or generated UI",
+    "no formal refinement, power-loss or multi-node durability proof"
+  ]
+}

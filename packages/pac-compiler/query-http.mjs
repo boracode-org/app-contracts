@@ -1,17 +1,18 @@
 // Fetch-standard adapter. Route claims must come from the host's authentication, never JSON.
-const path = /^\/queries\/([a-z][a-z0-9_]{0,31})$/;
+const readPath = /^\/queries\/([a-z][a-z0-9_]{0,31})$/;
+const writePath = /^\/commands\/([a-z][a-z0-9_]{0,31})(\/revision)?$/;
 const MAX_BODY = 16_384;
 const response = (status, body, more = {}) => new Response(JSON.stringify(body), {
   status,
   headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',...more}
 });
 
-async function jsonBody(request) {
+async function jsonBody(request, prefix) {
   if (!request.body || !/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get('content-type') ?? ''))
-    return {status:415,code:'QUERY_CONTENT_TYPE'};
+    return {status:415,code:prefix+'_CONTENT_TYPE'};
   const declared = request.headers.get('content-length');
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared)>MAX_BODY))
-    return {status:413,code:'QUERY_BODY_SIZE'};
+    return {status:413,code:prefix+'_BODY_SIZE'};
   const reader = request.body.getReader();
   const utf8 = new TextDecoder('utf-8',{fatal:true});
   let seen = 0, raw = '';
@@ -22,33 +23,42 @@ async function jsonBody(request) {
       seen += value.byteLength;
       if (seen > MAX_BODY) {
         void reader.cancel().catch(() => {});
-        return {status:413,code:'QUERY_BODY_SIZE'};
+        return {status:413,code:prefix+'_BODY_SIZE'};
       }
       raw += utf8.decode(value,{stream:true});
     }
     return {value:JSON.parse(raw+utf8.decode())};
   } catch {
-    return {status:400,code:'QUERY_INPUT'};
+    return {status:400,code:prefix+'_INPUT'};
   } finally {
     reader.releaseLock();
   }
 }
-export function createQueryFetchHandler(engine, authenticate) {
+function createJSONHandler(engine, authenticate, write) {
+  const prefix=write?'COMMAND':'QUERY', path=write?writePath:readPath;
   if (typeof engine?.run !== 'function' || typeof authenticate !== 'function')
     throw Error('Query engine and host authentication are required');
   return async request => {
     const url = new URL(request.url);
     const match = path.exec(url.pathname);
     if (!match) return response(404,{ok:false,code:'NOT_FOUND'});
-    if (request.method !== 'POST') return response(405,{ok:false,code:'QUERY_METHOD'},{Allow:'POST'});
+    if (request.method !== 'POST') return response(405,{ok:false,code:prefix+'_METHOD'},{Allow:'POST'});
     let actor;
     try { actor = await authenticate(request); }
     catch { return response(503,{ok:false,code:'AUTH_UNAVAILABLE'}); }
     if (!actor) return response(401,{ok:false,code:'AUTH_REQUIRED'});
-    if (url.search) return response(400,{ok:false,code:'QUERY_INPUT'});
-    const parsed = await jsonBody(request);
+    if (url.search) return response(400,{ok:false,code:prefix+'_INPUT'});
+    const parsed = await jsonBody(request,prefix);
     if (parsed.status) return response(parsed.status,{ok:false,code:parsed.code});
-    const body = engine.run(actor,match[1],parsed.value);
-    return response(body.ok ? 200 : body.code === 'QUERY_DENIED' ? 403 : 400,body);
+    const body = write&&match[2]
+      ? (typeof engine.revision==='function'?engine.revision(actor,match[1],parsed.value):{ok:false,code:'COMMAND_UNAVAILABLE'})
+      : engine.run(actor,match[1],parsed.value);
+    const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_UNAVAILABLE:503}:
+      {QUERY_DENIED:403,QUERY_INPUT:400};
+    const status=body.ok?200:Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
+    return response(status,body);
   };
 }
+
+export const createQueryFetchHandler=(engine,hostAuthentication)=>createJSONHandler(engine,hostAuthentication,false);
+export const createCommandFetchHandler=(engine,hostAuthentication)=>createJSONHandler(engine,hostAuthentication,true);

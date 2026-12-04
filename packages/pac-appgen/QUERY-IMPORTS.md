@@ -46,3 +46,5 @@ PAC_CHROME=/path/to/chrome-headless-shell PAC_PLAYWRIGHT=/path/to/playwright-cor
 ```
 
 The tests compile the exact existing pinned eShop ordering subcontract plus a synthetic catalog profile, and separately an independent CRM workflow plus a CRM relationship profile. They run both generated workflow test suites, programmatically verify joined manifest and OpenAPI artifacts, exercise authenticated live loopback reads for both apps, compare SQLite and portable results, and reject stale pins, mixed authorities, unsupported surfaces and stale outputs. This does not complete the original eShop reference app or Salesforce.
+
+For explicit, scoped SQLite mutations, see [Pinned transactional entity commands](ENTITY-COMMANDS.md).

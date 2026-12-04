@@ -7,15 +7,22 @@ import {appInterface} from './agent-interface.mjs'
 import {createApp} from './runtime.mjs'
 const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.url),'utf8'))
 const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
-const queryManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')).queryProfile:null
-const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals}=process.env
+const compiledManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')):{}
+const {queryProfile:queryManifest,commandProfile:commandManifest}=compiledManifest
+const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals,PAC_ENABLE_ENTITY_COMMANDS:enableCommands}=process.env
+if(commandManifest&&(!queryManifest||commandManifest.readPlanSha256!==queryManifest.sha256))
+ throw Error('Entity command manifest requires the exact merged read plan')
+if(enableCommands!==undefined&&(enableCommands!=='synthetic'||!commandManifest||!queryDb||!queryPrincipals))
+ throw Error('Entity commands require explicit synthetic enablement and a bound host')
 if((queryDb||queryPrincipals)&&(!queryManifest||!queryDb||!queryPrincipals))
  throw Error('Query host requires a compiled plan, database, and explicit principals')
 let queryHost
 if(queryManifest){
  const {loadQueryPlan,bindQueryHost}=await import('./query-host.mjs')
  const queryPlan=loadQueryPlan(new URL('./query-plan.json',import.meta.url),queryManifest)
- if(queryDb)queryHost=bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals)
+ const commandPlan=commandManifest?loadQueryPlan(new URL('./command-plan.json',import.meta.url),commandManifest,true):null
+ if(commandPlan&&commandPlan.readPlanSha256!==queryManifest.sha256)throw Error('Entity command/read-plan integrity mismatch')
+ if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null)
 }
 const dbPath=process.env.PAC_APP_DB
 const app=dbPath?sqliteApp(plan,dbPath,createHash('sha256').update(JSON.stringify(plan)).digest('hex')):createApp(plan)
@@ -48,6 +55,10 @@ const server=createServer(async(req,res)=>{
  const json=(code,v)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(v))
  const host='127.0.0.1:'+server.address().port
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(403,{ok:false,code:'ORIGIN_DENIED'})
+ if(commandManifest&&req.url?.startsWith('/commands/')){
+  if(!queryHost||!enableCommands)return json(503,{ok:false,code:'COMMAND_UNAVAILABLE'})
+  return queryHost.respond(req,res,host)
+ }
  if(queryManifest&&req.url?.startsWith('/queries/')){
   if(!queryHost)return json(503,{ok:false,code:'QUERY_STORE_UNAVAILABLE'})
   return queryHost.respond(req,res,host)
