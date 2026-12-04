@@ -4,13 +4,15 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {createStore,caseIDs} from './store.mjs'
 function fixtureToken(s){return typeof s==='string'&&/^[a-f0-9]{48}$/.test(s)}
-export function startConnected({path,intakeToken,schedulerToken,port=0,daprAssets}){
+export function startConnected({path,intakeToken,schedulerToken,alternateSchedulerToken,port=0,daprAssets}){
  if(!fixtureToken(intakeToken)||!fixtureToken(schedulerToken)||intakeToken===schedulerToken)throw Error('Supply two independent fixture tokens')
+ if(alternateSchedulerToken!==undefined&&(!fixtureToken(alternateSchedulerToken)||[intakeToken,schedulerToken].includes(alternateSchedulerToken)))throw Error('Alternate scheduler must have an independent token')
  const store=createStore(path)
  const actors=[
   {id:'fixture-intake',token:intakeToken,role:'intake',cases:['case_a','case_b']},
   {id:'fixture-scheduler',token:schedulerToken,role:'scheduler',cases:['case_a','case_b']},
  ]
+ if(alternateSchedulerToken)actors.push({id:'fixture-scheduler-b',token:alternateSchedulerToken,role:'scheduler',cases:['case_a','case_b']})
  const files=new Map([['/',['index.html','text/html']],['/client.mjs',['client.mjs','text/javascript']],['/outbox.mjs',['outbox.mjs','text/javascript']],['/dapr-outbox.mjs',['dapr-outbox.mjs','text/javascript']]])
  const workerFiles=new Map([
   ['worker.mjs','text/javascript'],['sqlite-host.mjs','text/javascript'],['wasm_exec.js','text/javascript'],
@@ -40,8 +42,9 @@ export function startConnected({path,intakeToken,schedulerToken,port=0,daprAsset
    if(req.method==='GET'&&u.pathname==='/api/state'){
     const id=u.searchParams.get('case')
     if(!caseIDs.includes(id)||!actor.cases.includes(id))return json(404,{ok:false,code:'CASE_NOT_FOUND'})
-    return json(200,{ok:true,role:actor.role,...store.snapshot(id)})
+    return json(200,{ok:true,role:actor.role,actorRef:actor.id,...store.snapshot(id)})
    }
+   if(req.method==='GET'&&u.pathname==='/api/availability')return json(200,{ok:true,slots:store.availability()})
    if(req.method==='POST'&&u.pathname==='/api/commands'){
     if(req.headers['content-type']?.split(';')[0]!=='application/json')return json(415,{ok:false,code:'JSON_REQUIRED'})
     let n=0;const chunks=[]

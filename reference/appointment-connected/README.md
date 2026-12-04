@@ -44,3 +44,9 @@ PAC_CONNECTED_DB=/absolute/path/to/new-fixture.sqlite \
 PAC_DAPR_BROWSER_ASSETS=/absolute/path/to/browser-assets \
 node dapr-browser-smoke.mjs
 ```
+
+### Two-client offline conflict
+
+Run the same command as the Dapr browser acceptance, substituting `dapr-two-client-smoke.mjs` and using a fresh fixture database. Two separate browser contexts run against one authoritative server. One goes offline and queues an action; the second scheduler books the slot. The first browser reloads and refuses replay by a different same-role principal before dispatch. The actual owner gets a visible slot conflict. The original intent remains unchanged. After a release, only an explicit retry succeeds and a second replay does nothing.
+
+The availability endpoint returns authenticated slot availability only, not other case or contact details. It is a current snapshot, not a streamed view or reservation guarantee. Older role-only queued actions are retained but not replayed silently. This fixture still does not prove peer discovery, multi-server replication, or collaboration across real devices.

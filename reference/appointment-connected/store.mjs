@@ -75,5 +75,9 @@ export function createStore(path){
    return result
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- return {snapshot,transact,close:()=>db.close()}
+ function availability(){
+  const taken=new Set(db.prepare('SELECT slot FROM reservations WHERE case_id IS NOT NULL').all().map(s=>s.slot))
+  return slots.map(slot=>({slot,available:!taken.has(slot)}))
+ }
+ return {snapshot,availability,transact,close:()=>db.close()}
 }

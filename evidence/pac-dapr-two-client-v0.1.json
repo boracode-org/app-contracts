@@ -1,0 +1,42 @@
+{
+  "scope": "synthetic fixture, two isolated Chromium storage contexts against one authoritative local server; not two devices, multi-server replication or P2P",
+  "runtime": {
+    "source": "host-staged Dapr Embedded DirectAPI and wa-sqlite",
+    "wasmBytes": 97941400,
+    "wasmSha256": "54e3c1cfee0a142a25f51e6c51eb9644300401cc19be854bbcaf19bf9dc17cc0"
+  },
+  "twoClient": {
+    "chromium": "158.0.8127.107",
+    "synthetic": true,
+    "contexts": 2,
+    "serverAuthorities": 1,
+    "daprWasm": true,
+    "waSqliteWasm": true,
+    "noLocalStorageFallback": true,
+    "secondClientDidNotSeeFirstOutbox": true,
+    "offlineCommandSurvivedReload": true,
+    "sameRoleWrongPrincipalDeniedBeforeDispatch": true,
+    "slotConflictRetainedOriginal": true,
+    "availabilityProjectionNoCaseDetails": true,
+    "authenticatedAvailability": true,
+    "afterReleaseNoAutoRetry": true,
+    "explicitRetryReusedExactCommand": true,
+    "secondReplayNoEffect": true,
+    "nonOriginRequests": 0
+  },
+  "standaloneRegression": {
+    "chromium": "158.0.8127.107",
+    "synthetic": true,
+    "daprWasm": true,
+    "waSqliteWasm": true,
+    "localStorageFallback": false,
+    "actualBrowserOffline": true,
+    "freshDocumentPending": true,
+    "wrongRoleRetained": true,
+    "exactlyOneServerConfirmation": true,
+    "secondReplayNoEffect": true,
+    "nonOriginRequests": 0
+  },
+  "nodeIntegrationTestsPassed": 5,
+  "conflictScreenshotSha256": "effff90b71ea7b58b7a334888f12442275f5a99cd2580e25e03a90d05fa8c594"
+}

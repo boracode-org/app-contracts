@@ -93,3 +93,15 @@ test('outbox fails closed when storage is corrupt or refuses a write',async()=>{
  const unavailable={async getItem(){return null},async setItem(){throw Error('Dapr storage offline')}}
  await assert.rejects(enqueue(unavailable,make('case_a','grant',0),'intake'),/Dapr storage offline/)
 })
+
+test('same-role principals and legacy unbound commands fail before dispatch',async()=>{
+ let state=null
+ const storage={async getItem(){return state},async setItem(_k,v){state=v}}
+ const cmd=make('case_a','schedule',2,{service:'assessment',slot:'morning'})
+ const never=()=>{throw Error('dispatch must not run')}
+ await enqueue(storage,cmd,'scheduler','scheduler-a')
+ assert.equal((await flush(storage,never,'scheduler','scheduler-b')).code,'OUTBOX_PRINCIPAL_MISMATCH')
+ assert.deepEqual((await readOutbox(storage))[0].command,cmd)
+ const legacy={async getItem(){return JSON.stringify([{actorKind:'scheduler',command:cmd}])}}
+ assert.equal((await flush(legacy,never,'scheduler','scheduler-a')).code,'OUTBOX_UNBOUND')
+})
