@@ -1,0 +1,566 @@
+{
+  "renderers": {
+    "a2uiRendered": true,
+    "a2uiAction": true,
+    "openuiRendered": true,
+    "openuiAction": true,
+    "jsonRenderSchema": true,
+    "jsonRenderRendered": true,
+    "jsonRenderAction": true,
+    "unknownActionDenied": true
+  },
+  "qwen": {
+    "browser": "156.0.8078.129",
+    "complete": true,
+    "profile": "Chromium CPU WASM single-thread",
+    "checkpoint": {
+      "id": "unsloth/Qwen3.5-0.8B-GGUF",
+      "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+      "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+      "bytes": 532517120,
+      "name": "Qwen3.5-0.8B-Q4_K_M.gguf"
+    },
+    "loadMs": 4795,
+    "results": [
+      {
+        "name": "review",
+        "lintAndCompile": true,
+        "intentOracle": true,
+        "ms": 15599,
+        "trace": [
+          {
+            "tool": "proposeSpec",
+            "received": true,
+            "attempt": 1
+          },
+          {
+            "tool": "lintSpec",
+            "ok": true,
+            "diagnostics": []
+          },
+          {
+            "tool": "compileSpec",
+            "ok": true
+          }
+        ],
+        "spec": {
+          "schema": "pac.machine/v1",
+          "id": "review",
+          "initial": "draft",
+          "states": [
+            "approved",
+            "declined",
+            "draft",
+            "review"
+          ],
+          "terminal": [
+            "approved",
+            "declined"
+          ],
+          "edges": [
+            [
+              "draft",
+              "submit",
+              "review"
+            ],
+            [
+              "review",
+              "approve",
+              "approved"
+            ],
+            [
+              "review",
+              "decline",
+              "declined"
+            ]
+          ]
+        }
+      },
+      {
+        "name": "loaner",
+        "lintAndCompile": false,
+        "intentOracle": false,
+        "ms": 30790,
+        "trace": [
+          {
+            "tool": "proposeSpec",
+            "received": true,
+            "attempt": 1
+          },
+          {
+            "tool": "lintSpec",
+            "ok": false,
+            "diagnostics": [
+              {
+                "code": "BAD_EDGES",
+                "path": "edges"
+              }
+            ]
+          },
+          {
+            "tool": "proposeSpec",
+            "received": true,
+            "attempt": 2
+          },
+          {
+            "tool": "lintSpec",
+            "ok": false,
+            "diagnostics": [
+              {
+                "code": "UNKNOWN_STATE",
+                "path": "edges.2"
+              },
+              {
+                "code": "TERMINAL_WRITE",
+                "path": "edges.2"
+              }
+            ]
+          }
+        ],
+        "spec": null
+      },
+      {
+        "name": "shipment",
+        "lintAndCompile": false,
+        "intentOracle": false,
+        "ms": 37675,
+        "trace": [
+          {
+            "tool": "proposeSpec",
+            "received": true,
+            "attempt": 1
+          },
+          {
+            "tool": "lintSpec",
+            "ok": false,
+            "diagnostics": [
+              {
+                "code": "UNKNOWN_STATE",
+                "path": "edges.3"
+              },
+              {
+                "code": "TERMINAL_WRITE",
+                "path": "edges.3"
+              },
+              {
+                "code": "UNKNOWN_STATE",
+                "path": "edges.4"
+              },
+              {
+                "code": "TERMINAL_WRITE",
+                "path": "edges.4"
+              }
+            ]
+          },
+          {
+            "tool": "proposeSpec",
+            "received": true,
+            "attempt": 2
+          },
+          {
+            "tool": "lintSpec",
+            "ok": false,
+            "diagnostics": [
+              {
+                "code": "UNKNOWN_STATE",
+                "path": "edges.1"
+              },
+              {
+                "code": "UNKNOWN_STATE",
+                "path": "edges.2"
+              },
+              {
+                "code": "TERMINAL_WRITE",
+                "path": "edges.3"
+              },
+              {
+                "code": "TERMINAL_WRITE",
+                "path": "edges.4"
+              },
+              {
+                "code": "UNREACHABLE",
+                "path": "states.delivered"
+              },
+              {
+                "code": "UNREACHABLE",
+                "path": "states.canceled"
+              },
+              {
+                "code": "NO_TERMINAL_PATH",
+                "path": "states.packed"
+              },
+              {
+                "code": "NO_TERMINAL_PATH",
+                "path": "states.moving"
+              }
+            ]
+          }
+        ],
+        "spec": null
+      }
+    ]
+  },
+  "gepa": {
+    "optimizer": "GEPA 0.1.4",
+    "seed": "Turn the requirements into a JSON object. Use concise names and follow the given format.",
+    "best": "Turn the requirements into a JSON object. Use concise names and follow the given format.",
+    "train": [
+      "invite",
+      "save"
+    ],
+    "validation": [
+      "upload",
+      "renew"
+    ],
+    "held_out_source": "not available to optimizer",
+    "metricBudget": 10,
+    "totalMetricCalls": 6,
+    "samePrompt": true,
+    "baseline": [
+      {
+        "case": "badge",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "issuance",
+          "initial": "locked",
+          "states": [
+            "locked",
+            "issued",
+            "issued"
+          ],
+          "terminal": [
+            "flow",
+            "endpoint"
+          ],
+          "edges": [
+            [
+              "from",
+              "event",
+              "to"
+            ]
+          ]
+        },
+        "expected": {
+          "schema": "pac.machine/v1",
+          "id": "badge",
+          "initial": "locked",
+          "states": [
+            "issued",
+            "locked"
+          ],
+          "edges": [
+            [
+              "locked",
+              "grant",
+              "issued"
+            ]
+          ],
+          "terminal": [
+            "issued"
+          ]
+        }
+      },
+      {
+        "case": "meeting",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "1",
+          "initial": "scheduled",
+          "states": [
+            "scheduled",
+            "begin",
+            "run",
+            "closed"
+          ],
+          "terminal": [
+            "closed"
+          ],
+          "edges": [
+            [
+              "from",
+              "begin",
+              "live"
+            ],
+            [
+              "from",
+              "begin",
+              "closed"
+            ],
+            [
+              "from",
+              "run",
+              "closed"
+            ]
+          ]
+        },
+        "expected": {
+          "schema": "pac.machine/v1",
+          "id": "meeting",
+          "initial": "scheduled",
+          "states": [
+            "closed",
+            "live",
+            "scheduled"
+          ],
+          "edges": [
+            [
+              "scheduled",
+              "begin",
+              "live"
+            ],
+            [
+              "live",
+              "end",
+              "closed"
+            ]
+          ],
+          "terminal": [
+            "closed"
+          ]
+        }
+      },
+      {
+        "case": "filter",
+        "exact": true,
+        "actual": {
+          "title": "Activity log",
+          "label": "Apply Filter",
+          "action": "apply_filter"
+        },
+        "expected": {
+          "title": "Activity log",
+          "label": "Apply Filter",
+          "action": "apply_filter"
+        }
+      },
+      {
+        "case": "registration",
+        "exact": true,
+        "actual": {
+          "title": "Workshop",
+          "label": "Reserve Seat",
+          "action": "reserve_seat"
+        },
+        "expected": {
+          "title": "Workshop",
+          "label": "Reserve Seat",
+          "action": "reserve_seat"
+        }
+      }
+    ],
+    "optimized": [
+      {
+        "case": "badge",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "issuance",
+          "initial": "locked",
+          "states": [
+            "locked",
+            "issued",
+            "issued"
+          ],
+          "terminal": [
+            "flow",
+            "endpoint"
+          ],
+          "edges": [
+            [
+              "from",
+              "event",
+              "to"
+            ]
+          ]
+        },
+        "expected": {
+          "schema": "pac.machine/v1",
+          "id": "badge",
+          "initial": "locked",
+          "states": [
+            "issued",
+            "locked"
+          ],
+          "edges": [
+            [
+              "locked",
+              "grant",
+              "issued"
+            ]
+          ],
+          "terminal": [
+            "issued"
+          ]
+        }
+      },
+      {
+        "case": "meeting",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "1",
+          "initial": "scheduled",
+          "states": [
+            "scheduled",
+            "begin",
+            "run",
+            "closed"
+          ],
+          "terminal": [
+            "closed"
+          ],
+          "edges": [
+            [
+              "from",
+              "begin",
+              "live"
+            ],
+            [
+              "from",
+              "begin",
+              "closed"
+            ],
+            [
+              "from",
+              "run",
+              "closed"
+            ]
+          ]
+        },
+        "expected": {
+          "schema": "pac.machine/v1",
+          "id": "meeting",
+          "initial": "scheduled",
+          "states": [
+            "closed",
+            "live",
+            "scheduled"
+          ],
+          "edges": [
+            [
+              "scheduled",
+              "begin",
+              "live"
+            ],
+            [
+              "live",
+              "end",
+              "closed"
+            ]
+          ],
+          "terminal": [
+            "closed"
+          ]
+        }
+      },
+      {
+        "case": "filter",
+        "exact": true,
+        "actual": {
+          "title": "Activity log",
+          "label": "Apply Filter",
+          "action": "apply_filter"
+        },
+        "expected": {
+          "title": "Activity log",
+          "label": "Apply Filter",
+          "action": "apply_filter"
+        }
+      },
+      {
+        "case": "registration",
+        "exact": true,
+        "actual": {
+          "title": "Workshop",
+          "label": "Reserve Seat",
+          "action": "reserve_seat"
+        },
+        "expected": {
+          "title": "Workshop",
+          "label": "Reserve Seat",
+          "action": "reserve_seat"
+        }
+      }
+    ]
+  },
+  "manualPromptFollowup": {
+    "prompt": "Copy the exact IDs and event names from the request. Edge order is source state, event name, target state. Do not output placeholders like from, event or to. Do not add extra IDs. Output keys schema, id, initial, states, terminal, edges. Every edge target and source goes in states and each state appears only once. Schema value is pac.machine/v1.",
+    "results": [
+      {
+        "id": "ticket",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "1",
+          "initial": "new",
+          "states": [
+            "new",
+            "active",
+            "closed"
+          ],
+          "terminal": [
+            "closed"
+          ],
+          "edges": [
+            [
+              "source",
+              "new",
+              "active"
+            ],
+            [
+              "target",
+              "new",
+              "active"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "package",
+        "exact": false,
+        "actual": {
+          "schema": "pac.machine/v1",
+          "id": "1",
+          "initial": "sealed",
+          "states": [
+            "sealed",
+            "open",
+            "closed"
+          ],
+          "terminal": [
+            "opened"
+          ],
+          "edges": [
+            [
+              "sealed",
+              "open",
+              "opened"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "daprWasm": {
+    "worker": true,
+    "bridge": true,
+    "ready": false,
+    "upstreamPrivateSourceExcluded": true,
+    "sizeBytes": 125205892,
+    "failure": "Runtime failed startup while allocating internal gRPC port; localhost resolution attempted UDP/DNS in browser worker.",
+    "didNotVerify": [
+      "offline KV",
+      "persistent reload",
+      "capability broker"
+    ]
+  },
+  "notRun": {
+    "NitroUI": "No iOS/Android host or toolchain",
+    "Legend Spark": "Requires native macOS verification",
+    "Expo Exact": "No Rust toolchain for native or WASM clean build in this executor",
+    "Tamagui": "No web/native compile or device comparison in this run",
+    "Tauri": "No Rust/desktop build verified"
+  }
+}

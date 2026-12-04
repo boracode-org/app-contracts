@@ -31,3 +31,12 @@ test('agent proposals have a bounded repair loop, no fallback hiding failure',as
  const failed=await runDraft('review one request',async()=> 'not a spec')
  assert.equal(failed.ok,false);assert.ok(!Object.hasOwn(failed,'artifacts'))
 })
+test('one authorized view projects to all three formats; unauthorized actions never render',async()=>{
+ const {projectSurface}=await import('./surfaces.mjs')
+ const x={title:'Review Queue',label:'Approve Draft',action:'approve_draft'}, ok=new Set(['approve_draft'])
+ const r=projectSurface(x,ok)
+ assert.equal(r.a2ui[1].updateComponents.components[2].action.event.name,'approve_draft')
+ assert.match(r.openui,/^root = PACScreen\("Review Queue", "Approve Draft", "approve_draft"\)/)
+ assert.equal(r.jsonRender.elements.action.on.press.action,'approve_draft')
+ assert.throws(()=>projectSurface({...x,action:'not_approved'},ok))
+})

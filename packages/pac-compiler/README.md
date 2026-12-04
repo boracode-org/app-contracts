@@ -11,3 +11,11 @@ This is the open **finite-state workflow profile**, not a compiler for arbitrary
 - **CLI:** `node packages/pac-compiler/cli.mjs --example NEW_OUTPUT_DIR`; substitute a JSON file for --example to compile your own. Run `node --test NEW_OUTPUT_DIR/machine.test.mjs`. To model-check, change into that output directory and run `java -cp /path/to/tla2tools.jar tlc2.TLC -workers 1 -config PacModel.cfg PacModel.tla`.
 
 Upstream: [Official Liquid AI checkpoint](https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF), [wllama](https://github.com/ngxson/wllama), [TLA+ tools](https://github.com/tlaplus/tlaplus).
+
+## Renderer and prompt qualification
+
+The Agent UI projection accepts a typed title, label and named operation. The compiler produces A2UI, OpenUI Lang and json-render outputs only if the action is in the host's approved catalog. The browser lab shows a non-interactive preview. The independent browser fixture under renderer-eval runs the actual upstream renderers and clicks each button in Chromium; these fixture actions produce synthetic receipts, not production effects.
+
+A reproducible browser evaluation uses bench.html (only built with PAC_BENCH=1), browser-smoke.mjs and an explicit local copy of the pinned checkpoint. VITE_PAC_MODEL=qwen selects the benchmark-only comparison checkpoint at build time. An isolated loopback browser harness (optimize.html, optimize-host.mjs) exposes bounded model calls for gepa-eval.py using GEPA 0.1.4, no remote reflection service. Training, validation and held-out cases are separate. The public receipt and published benchmark fixtures are regression cases and must not be treated as held-out for future tuning.
+
+See `evidence/pac-agent-renderers-v0.1.json` for actual results and unqualified targets. Lint, generated tests and TLC cannot certify what the user meant. The tested 350M model is suitable as an interactive draft authoring aid, not an unsupervised spec compiler or releaser. No additional training adapters were used.
