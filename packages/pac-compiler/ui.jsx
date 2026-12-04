@@ -49,7 +49,7 @@ function App(){
    await ready()
    setStatus('Model drafting locally. At most two attempts.')
    const r=await runDraft(brief,p=>engine.current.generate(p))
-   const guarded=guardCompilation(r,intentText)
+   const guarded=await guardCompilation(r,intentText)
    if(guarded.ok)setCode(JSON.stringify(r.spec,null,2))
    show(guarded)
    if(guarded.ok&&!guarded.intent)setStatus('Draft compiled without independent intent checks. Review before relying on it.')
@@ -84,7 +84,12 @@ function App(){
     setStatus('Transition added to draft JSON. Lint and compile when the workflow is ready.')
    }catch(e){setStatus('Transition not added: '+e.message)}
  }
- function run(){try{show(guardCompilation(compile(JSON.parse(code)),intentText))}catch{show({ok:false,diagnostics:[{code:'INVALID_JSON',path:'$'}]})}}
+ async function run(){
+  setBusy(true)
+  try{show(await guardCompilation(compile(JSON.parse(code)),intentText))}
+  catch(e){show({ok:false,diagnostics:[{code:e instanceof SyntaxError?'INVALID_JSON':'INTENT_VERIFICATION_UNAVAILABLE',path:'$'}]})}
+  finally{setBusy(false)}
+ }
  async function measureSpeed(){
    setBusy(true);setSpeed(null)
    try{
@@ -100,7 +105,7 @@ function App(){
  <label htmlFor="pac-model-choice">Local model</label><select id="pac-model-choice" disabled={busy||!!runtime} value={modelKey} onChange={e=>setModelKey(e.target.value)}><option value="lfm">LFM 350M · 229 MB</option><option value="qwen">Qwen 0.8B · 533 MB · transition candidate</option></select>
  <label htmlFor="browser-backend">Inference backend</label><select id="browser-backend" value={backend} disabled={busy||!!runtime} onChange={e=>setBackend(e.target.value)}><option value="auto">Auto (WebGPU preferred)</option><option value="webgpu">Require WebGPU</option><option value="cpu">CPU WASM</option></select>
  {runtime&&<p id="active-inference-backend" aria-live="polite">{runtime.backend==='webgpu'?'WebGPU: '+runtime.layers.offloaded+'/'+runtime.layers.total+' layers offloaded':'CPU WASM'+(runtime.reason?' ('+runtime.reason+')':'')}</p>}{speed&&<p>Ready in {speed.readyMs} ms. First text in {speed.ttftMs} ms. {speed.tokens||'Unreported'} tokens in {speed.totalMs} ms.</p>}<label htmlFor="model">Use locally saved GGUF</label><input key={modelKey} ref={local} id="model" type="file" accept=".gguf" disabled={busy||!!runtime}/></section>
- <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" value={code} onChange={e=>{setCode(e.target.value);setOut(null);setPending(null)}} /><button disabled={busy} onClick={run}>Lint and compile</button>
+ <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" disabled={busy} value={code} onChange={e=>{setCode(e.target.value);setOut(null);setPending(null)}} /><button disabled={busy} onClick={run}>Lint and compile</button>
  <details><summary>Independent intent checks</summary><p>Tell PAC what should happen over an event sequence. A mismatched step blocks artifact output. A null expectation means reject the event and stay in the same state.</p>
  <button disabled={busy} onClick={()=>{setIntentText(JSON.stringify(intentExample,null,2));setOut(null)}}>Load review example checks</button>
  <label htmlFor="intent-json">Expected workflow traces (optional)</label><textarea id="intent-json" spellCheck={false} className="code" value={intentText} maxLength={16384} disabled={busy} onChange={e=>{setIntentText(e.target.value);setOut(null)}}/></details></section>

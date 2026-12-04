@@ -22,3 +22,9 @@ node packages/pac-compiler/cli.mjs workflow.json new-output --check intent.json
 `--design DESIGN.md` can be combined with `--check` in either order. On a failing intent check no output directory is created. No model, runtime service or network call is needed. The browser test swaps approve and decline destinations in a still-valid graph and checks that a visible mismatch replaces the artifact download controls.
 
 The first harder qualification covered three new workflows with loops, inverted wording and plausible wrong choices. Qwen got **8/12** edges correct. Two model graphs failed structural validation. The reading-session graph compiled but substituted a permitted yet incorrect event; an independent check blocked it. All three known-good graphs passed. [Hard workflow receipt](../evidence/pac-hard-workflows-v0.1.json). Published cases are now regressions, not fresh holdouts.
+
+## Receipt identity and independent event vocabulary
+
+A v2 intent receipt includes `pacSha256` over the exact emitted UTF-8 `pac.json` and `intentSha256` over the authored intent JSON text supplied to the compiler. These bind the receipt to a particular contract and assertion source even when a different graph happens to pass the same traces. A digest is not a signature or additional proof of omitted behavior. Recompute from the original files and rerun the checks when verifying a shared receipt.
+
+Optionally add top-level `events`, a list of independently approved event IDs. Candidate graph edges outside it and misspelled events in assertions are rejected. For deliberate unknown-event tests, list their names in `unknownEvents`; those steps may only assert `null`, and the candidate graph cannot implement those events. Legacy intent files without a vocabulary still run and do not distinguish a typo from a deliberate unrecognized event. The intent profile remains `pac.intent/v1`; only the output receipt changes to `pac.intent.receipt/v2`.

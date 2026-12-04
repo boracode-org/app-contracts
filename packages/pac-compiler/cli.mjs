@@ -18,7 +18,7 @@ try {
  const compiled=compile(raw?JSON.parse(raw.toString('utf8')):example)
  const check=checkPath?readFileSync(checkPath):null
  if(check&&(check.length>16384||!check.toString('utf8').trim()))throw Error('Intent file must be nonempty JSON and at most 16 KiB')
- const result=guardCompilation(compiled,check?new TextDecoder('utf-8',{fatal:true}).decode(check):'')
+ const result=await guardCompilation(compiled,check?new TextDecoder('utf-8',{fatal:true}).decode(check):'')
  if(!result.ok)throw Error(JSON.stringify(result.diagnostics))
  if(designPath){
   const {compileDesign}=await import('./design-contract.mjs')

@@ -1,7 +1,7 @@
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
 import {createReadStream,statSync} from 'node:fs'
-import {writeFile} from 'node:fs/promises'
+import {readFile,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {resolve,extname,sep} from 'node:path'
 const {PAC_GPU_DIST,PAC_GPU_MODEL,PAC_GPU_RECEIPT,PAC_GPU_MODE}=process.env
@@ -39,6 +39,15 @@ async function run(){
   await click('Lint and compile')
   await until('document.querySelector("[role=status]")?.textContent.includes("Supplied intent checks passed")')
   assert.equal(await js('[...document.querySelector("#artifacts").options].some(x=>x.value==="intent-receipt.json")'),true)
+  let identicalCliReceipt=false
+  if(process.env.PAC_INTENT_CLI_RECEIPT){
+   await js('const s=document.getElementById("artifacts");s.value="intent-receipt.json";s.dispatchEvent(new Event("change",{bubbles:true}))')
+   await until('document.querySelector("section:has(#artifacts) pre").textContent.includes("pac.intent.receipt/v2")')
+   const actual=await js('document.querySelector("section:has(#artifacts) pre").textContent')
+   const expected=await readFile(process.env.PAC_INTENT_CLI_RECEIPT,'utf8')
+   assert.equal(actual,expected)
+   identicalCliReceipt=true
+  }
   await js(`const node=document.getElementById('spec'),x=JSON.parse(node.value)
    const a=x.edges.find(y=>y[1]==='approve'), b=x.edges.find(y=>y[1]==='decline')
    ;[a[2],b[2]]=[b[2],a[2]]
@@ -47,7 +56,7 @@ async function run(){
   await click('Lint and compile')
   await until('document.querySelector("[role=alert]")?.textContent.includes("INTENT_MISMATCH")')
   assert.equal(await js('!!document.querySelector("#artifacts")'),false)
-  const receipt={chromium:process.versions.chrome,independentReceiptVisible:true,validMutantBlocked:true,artifactSelectorWithheld:true}
+  const receipt={chromium:process.versions.chrome,independentReceiptVisible:true,validMutantBlocked:true,artifactSelectorWithheld:true,identicalCliReceipt}
   await writeFile(PAC_GPU_RECEIPT,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'})
   console.log(JSON.stringify(receipt))
   return

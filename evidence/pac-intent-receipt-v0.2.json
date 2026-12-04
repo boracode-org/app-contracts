@@ -1,0 +1,21 @@
+{
+  "profile": "pac.intent.receipt/v2",
+  "compilerTests": 26,
+  "receiptInputBindings": [
+    "exact emitted pac.json UTF-8",
+    "authored intent text UTF-8"
+  ],
+  "mutationChecks": [
+    "same visible trace and changed pac.json yield different receipt hash",
+    "intent whitespace changes its source hash",
+    "undeclared typo blocked with independent event inventory",
+    "explicit unknown event may only assert rejection"
+  ],
+  "browser": {
+    "chromium": "156.0.8078.129",
+    "independentReceiptVisible": true,
+    "validMutantBlocked": true,
+    "artifactSelectorWithheld": true,
+    "identicalCliReceipt": true
+  }
+}
