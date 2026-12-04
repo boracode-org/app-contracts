@@ -56,47 +56,12 @@ function allowed(entity, row, actor) {
 }
 const indexed = (table, entity, value) => table[entity].get(value);
 
-// Execute a trusted compiler-produced plan. Snapshots are complete per tenant, typed and
-// privately copied; callers never receive the raw rows. Resolve authentication in the host.
-export function createQueryEngine(plan, snapshot) {
-  if (!object(plan) || plan.schema !== PLAN_VERSION) throw Error('Unsupported query execution plan');
-  plan = JSON.parse(JSON.stringify(plan));
-  if (!shape(snapshot, plan.entities.map(entity => entity.name))) snapshotError();
-  const data = [];
-  let rowsSeen = 0, cellsSeen = 0, textSeen = 0;
-  for (const entity of plan.entities) {
-    const source = snapshot[entity.name];
-    if (!list(source, MAX_ROWS)) snapshotError();
-    const fields = entity.fields.map(field => field.name);
-    const rows = new Map();
-    rowsSeen += source.length;
-    cellsSeen += source.length * fields.length;
-    if (rowsSeen > MAX_ROWS || cellsSeen > MAX_CELLS) snapshotError();
-    for (const raw of source) {
-      if (!shape(raw, fields)) snapshotError();
-      const row = entity.fields.map(field => raw[field.name] === 0 ? 0 : raw[field.name]);
-      for (const [i,value] of row.entries()) {
-        if (!validValue(entity.fields[i], value)) snapshotError();
-        if (typeof value === 'string') textSeen += value.length;
-      }
-      if (textSeen > MAX_TEXT) snapshotError();
-      const key = row[entity.id], tenant = row[entity.tenant];
-      if (!rows.has(tenant)) rows.set(tenant, new Map());
-      if (rows.get(tenant).has(key)) snapshotError();
-      rows.get(tenant).set(key, row);
-    }
-    data.push(rows);
-  }
-  for (const [i, entity] of plan.entities.entries()) {
-    for (const [tenant, rows] of data[i]) {
-      for (const row of rows.values()) for (const relation of entity.relations) {
-        if (!indexed(data, relation.entity, tenant)?.has(row[relation.using])) snapshotError();
-      }
-    }
-  }
-
+// Shared validated request lowering for independently implemented portable/SQL readers.
+export function bindQueryRead(source) {
+  if (!object(source) || source.schema !== PLAN_VERSION) throw Error('Unsupported query execution plan');
+  const plan=JSON.parse(JSON.stringify(source));
   const byQuery = new Map(plan.queries.map(query => [query.name, query]));
-  function run(actor, name, input = {}) {
+  function prepare(actor, name, input = {}) {
     if (!validActor(actor)) return deny();
     const query = byQuery.get(name);
     if (!query || !query.roles.includes(actor.role)) return deny();
@@ -134,6 +99,64 @@ export function createQueryEngine(plan, snapshot) {
       }
     }
     const entity = plan.entities[query.entity];
+    // Defense-in-depth for persisted artifacts: even a malformed reference must not turn
+    // an absent field grant into a projection/sort/filter or an unreadable ID into a key.
+    const allows=(target,index) => !!target && object(target.access) &&
+      own(target.access,actor.role) && target.access[actor.role].read.includes(index);
+    if (!allows(entity,entity.id) || query.select.some(ref=>{
+      const target = ref.relation === null ? entity : plan.entities[entity.relations[ref.relation]?.entity];
+      return !allows(target,ref.index);
+    })) return deny();
+    return {ok:true,actor:{id:actor.id,tenant:actor.tenant,role:actor.role},query,entity,filterPlan,sortPlan,offset,limit};
+  }
+  return {plan,prepare};
+}
+
+// Execute a trusted compiler-produced plan. Snapshots are complete per tenant, typed and
+// privately copied; callers never receive the raw rows. Resolve authentication in the host.
+export function createQueryEngine(plan, snapshot) {
+  const bound=bindQueryRead(plan);
+  ({plan}=bound);
+  const {prepare}=bound;
+  if (!shape(snapshot, plan.entities.map(entity => entity.name))) snapshotError();
+  const data = [];
+  let rowsSeen = 0, cellsSeen = 0, textSeen = 0;
+  for (const entity of plan.entities) {
+    const source = snapshot[entity.name];
+    if (!list(source, MAX_ROWS)) snapshotError();
+    const fields = entity.fields.map(field => field.name);
+    const rows = new Map();
+    rowsSeen += source.length;
+    cellsSeen += source.length * fields.length;
+    if (rowsSeen > MAX_ROWS || cellsSeen > MAX_CELLS) snapshotError();
+    for (const raw of source) {
+      if (!shape(raw, fields)) snapshotError();
+      const row = entity.fields.map(field => raw[field.name] === 0 ? 0 : raw[field.name]);
+      for (const [i,value] of row.entries()) {
+        if (!validValue(entity.fields[i], value)) snapshotError();
+        if (typeof value === 'string') textSeen += value.length;
+      }
+      if (textSeen > MAX_TEXT) snapshotError();
+      const key = row[entity.id], tenant = row[entity.tenant];
+      if (!rows.has(tenant)) rows.set(tenant, new Map());
+      if (rows.get(tenant).has(key)) snapshotError();
+      rows.get(tenant).set(key, row);
+    }
+    data.push(rows);
+  }
+  for (const [i, entity] of plan.entities.entries()) {
+    for (const [tenant, rows] of data[i]) {
+      for (const row of rows.values()) for (const relation of entity.relations) {
+        if (!indexed(data, relation.entity, tenant)?.has(row[relation.using])) snapshotError();
+      }
+    }
+  }
+
+  function run(actor, name, input) {
+    const request=prepare(actor,name,input);
+    if (!request.ok) return request;
+    const {query,entity,filterPlan,sortPlan,offset,limit}=request;
+    actor=request.actor;
     const source = indexed(data, query.entity, actor.tenant);
     const results = [];
     for (const row of source?.values() ?? []) {

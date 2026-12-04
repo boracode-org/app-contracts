@@ -1,0 +1,67 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {Readable} from 'node:stream';
+import {createQueryFetchHandler} from './query-http.mjs';
+import {createSQLiteQueryEngine} from './query-sqlite.mjs';
+
+const own=(o,k)=>Object.hasOwn(o,k);
+const validId=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/.test(value);
+const validToken=value=>typeof value==='string'&&/^[a-f0-9]{48}$/.test(value);
+function boundPrincipals(source,appRoles) {
+  if (typeof source!=='string'||source.length>32768) throw Error('Invalid query principals');
+  let values;
+  try { values=JSON.parse(source); } catch { throw Error('Invalid query principals'); }
+  if (!Array.isArray(values)||values.length<1||values.length>64) throw Error('Invalid query principals');
+  const principals=[];
+  const ids=new Set(), tokens=new Set();
+  for (const entry of values) {
+    if (!entry||typeof entry!=='object'||Array.isArray(entry)||
+        Object.keys(entry).sort().join(',')!=='id,role,tenant,token'||
+        !validId(entry.id)||!validId(entry.tenant)||!validId(entry.role)||
+        !own(appRoles,entry.role)||!validToken(entry.token)) throw Error('Invalid query principals');
+    const key=[entry.tenant,entry.id,entry.role].join('\0');
+    if (ids.has(key)||tokens.has(entry.token)) throw Error('Invalid query principals');
+    ids.add(key);tokens.add(entry.token);
+    principals.push({actor:{id:entry.id,tenant:entry.tenant,role:entry.role},proof:Buffer.from(entry.token,'hex')});
+  }
+  return principals;
+}
+
+export function loadQueryPlan(url,manifest) {
+  if (manifest.schema!=='pac.query-plan/v1'||typeof manifest.sha256!=='string'||
+      !/^[a-f0-9]{64}$/.test(manifest.sha256)) throw Error('Invalid query artifact binding');
+  const bytes=readFileSync(url);
+  if(createHash('sha256').update(bytes).digest('hex')!==manifest.sha256)
+    throw Error('Generated query-plan integrity mismatch');
+  const plan=JSON.parse(bytes);
+  if(plan.schema!==manifest.schema) throw Error('Generated query-plan schema mismatch');
+  return plan;
+}
+
+export function bindQueryHost(plan,appRoles,path,source) {
+  const principals=boundPrincipals(source,appRoles);
+  const engine=createSQLiteQueryEngine(plan,path);
+  const serve=createQueryFetchHandler(engine,request=>{
+    const supplied=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('authorization')??'')?.[1];
+    if(!supplied) return null;
+    const proof=Buffer.from(supplied,'hex');
+    return principals.find(entry=>timingSafeEqual(entry.proof,proof))?.actor??null;
+  });
+  async function respond(req,res,host) {
+    try {
+      const init={method:req.method,headers:req.headers};
+      if(!['GET','HEAD'].includes(req.method)) {
+        init.body=Readable.toWeb(req);
+        init.duplex='half';
+      }
+      const result=await serve(new Request('http://'+host+req.url,init));
+      res.writeHead(result.status,Object.fromEntries(result.headers));
+      res.end(await result.text());
+    } catch {
+      if(res.headersSent) { res.end();return; }
+      res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
+      res.end(JSON.stringify({ok:false,code:'QUERY_STORE_UNAVAILABLE'}));
+    }
+  }
+  return {respond,close:engine.close};
+}

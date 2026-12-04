@@ -8,12 +8,14 @@ import {verifyProfile,verifyOrderEffects} from './policy.mjs'
 import {compose} from './compose.mjs'
 import {validateProduct,validateOperations,validateFixtures} from './product-contract.mjs'
 import {compileApp} from './compile.mjs'
+import {composeQueryProfiles, mergeQueryOpenAPI} from './query-composition.mjs'
 const here=fileURLToPath(new URL('./',import.meta.url))
 const [source='examples/commerce-checkout/product.pac.json',scenario='examples/commerce-checkout/scenarios.json',output='dist/shop']=process.argv.slice(2)
 const composition=await compose(source)
 const input=composition.app
 const vectors=JSON.parse(await readFile(scenario,'utf8'))
 const {plan,artifacts}=compileApp(input)
+const query=composeQueryProfiles(composition.queryProfiles,plan)
 const surface=composition.product?validateProduct(plan,composition.product,composition.agent):null
 const ops=surface&&composition.operations?validateOperations(plan,surface.product,composition.operations):null
 if(ops)surface.operations=ops.plan
@@ -23,7 +25,6 @@ const security=verifyProfile(plan,policy)
 const orderEffects=verifyOrderEffects(ops?.plan,policy.orderEffects)
 if(!security.ok||orderEffects.length)throw Error(JSON.stringify({security,orderEffects}))
 const out=resolve(output)
-await mkdir(out,{recursive:true})
 if(surface){
  const api=JSON.parse(artifacts['openapi.json'])
  api.paths['/api/capabilities']={get:{description:'Return the app capability graph, filtered to the current authority.',security:[{fixtureToken:[]}],responses:{200:{description:'Capability graph'}}}}
@@ -36,6 +37,16 @@ if(surface){
  artifacts['openapi.json']=JSON.stringify(api,null,2)+'\n'
 }
 
+if(query){
+ artifacts['openapi.json']=mergeQueryOpenAPI(artifacts['openapi.json'],query.artifacts['query-openapi.json'])
+ Object.assign(artifacts,query.artifacts)
+ composition.provenance.queryProfiles=query.profiles
+}
+await mkdir(out,{recursive:true})
+if(query){
+ for(const name of ['query-runtime.mjs','query-http.mjs'])await copyFile(join(here,'../pac-compiler',name),join(out,name))
+ for(const name of ['query-sqlite.mjs','query-host.mjs'])await copyFile(join(here,name),join(out,name))
+}
 await writeFile(join(out,'policy-receipt.json'),JSON.stringify({...security,orderEffects},null,2)+'\n')
 for(const [name,value] of Object.entries({...artifacts,...formalArtifacts(plan)}))await writeFile(join(out,name),value)
 await writeFile(join(out,'app.generated.json'),JSON.stringify(plan,null,2)+'\n')
@@ -88,4 +99,4 @@ for(const [id,role] of ${JSON.stringify(roleChecks)})test('role denied: '+role+'
  assert.equal(app.dispatch({id:role,role},id,{key:'fixture_000',revision:0,input:{}}).code,'ROLE_DENIED');
  assert.deepEqual(app.read(),before);
 });\n`)
-await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json']},null,2)+'\n')
+await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[])]},null,2)+'\n')

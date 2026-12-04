@@ -1,0 +1,36 @@
+{
+  "schema": "pac.evidence.composed-query/v1",
+  "parent": "e4dda0578ed3c71e97ab0a6be91a5c4cc0de841b",
+  "node": "24.22.3",
+  "scope": "generic appgen pinned imports, merged OpenAPI and portable browser artifacts plus generated loopback SQLite read adapter",
+  "domains": [
+    "eShop ordering with synthetic catalog",
+    "independent synthetic CRM"
+  ],
+  "rootRepeat": {
+    "newIntegrationTests": 11,
+    "differentialSQLiteVsPortableCases": 1035,
+    "browser": {
+      "version": "158.0.8127.107",
+      "offline": true,
+      "passed": 8
+    },
+    "generatedLoopbackHosts": 2
+  },
+  "workerRechecks": {
+    "compilerTests": 48,
+    "repoTests": 16,
+    "eshopGenerated": 75,
+    "crmGenerated": 13,
+    "originalEshopIndependent": 13,
+    "legacyConnectedCheckout": "pass; same receipt after restart",
+    "legacyDebugUI": "identical pointer interception on pinned base and change; not fixed"
+  },
+  "limits": [
+    "no mutations or transactional inventory writes",
+    "no Dapr/Postgres adapter or production auth",
+    "no generated app UI or whole-reference acceptance",
+    "no application deployment or real data",
+    "no formal refinement proof"
+  ]
+}

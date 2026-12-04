@@ -1,0 +1,153 @@
+import {DatabaseSync} from 'node:sqlite';
+import {openSync,closeSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {bindQueryRead,createQueryEngine,validValue} from './query-runtime.mjs';
+
+const quote = name => {
+  if (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,48}$/.test(name)) throw Error('Invalid compiled storage identifier');
+  return '"'+name+'"';
+};
+const table = entity => quote('pac_q_data_'+entity.name);
+const fingerprint = plan => createHash('sha256').update(JSON.stringify(plan)).digest('hex');
+const storageType=field => ['id','text'].includes(field.type) ? 'BLOB' : 'INTEGER';
+
+// UTF-16 big endian preserves the portable JS ordering and exact string/prefix behavior
+// (including supplementary characters, NUL and lone surrogates) with SQLite BLOB collation.
+function toStore(field,value) {
+  if (field.type==='id'||field.type==='text') return Buffer.from(value,'utf16le').swap16();
+  return field.type==='bool' ? (value?1:0) : value;
+}
+function fromStore(field,value) {
+  if(value===null) return null;
+  const scalar=field.type==='id'||field.type==='text'
+    ? (value instanceof Uint8Array && value.length%2===0 ? Buffer.from(value).swap16().toString('utf16le') : undefined)
+    : field.type==='bool' ? (value===0||value===1?value===1:undefined) : value;
+  if(!validValue(field,scalar)) throw Error('Stored value does not match compiled field');
+  return scalar;
+}
+const options={allowExtension:false,enableDoubleQuotedStringLiterals:false};
+function addr(alias,entity,index) { return alias+'.'+quote(entity.fields[index]?.name); }
+
+function ddl(plan,entity) {
+  const columns=entity.fields.map(field=>{
+    const label=quote(field.name);
+    let condition='';
+    if(field.type==='bool') condition=' CHECK ('+label+' IN (0,1))';
+    if(field.type==='int'||field.type==='money')
+      condition=' CHECK ('+label+' BETWEEN '+field.min+' AND '+field.max+')';
+    if(field.type==='id'||field.type==='text')
+      condition=' CHECK (length('+label+') % 2 = 0 AND length('+label+') <= '+(field.type==='id'?192:field.maxLength*4)+')';
+    return label+' '+storageType(field)+' NOT NULL'+condition;
+  });
+  const tenant=quote(entity.fields[entity.tenant].name);
+  columns.push('PRIMARY KEY ('+tenant+', '+quote(entity.fields[entity.id].name)+')');
+  for(const relation of entity.relations) {
+    const related=plan.entities[relation.entity];
+    const using=quote(entity.fields[relation.using].name);
+    columns.push('FOREIGN KEY ('+tenant+', '+using+') REFERENCES '+table(related)+
+      ' ('+quote(related.fields[related.tenant].name)+', '+quote(related.fields[related.id].name)+')');
+  }
+  return 'CREATE TABLE '+table(entity)+' ('+columns.join(', ')+') STRICT, WITHOUT ROWID';
+}
+
+// Explicit synthetic fixture ingestion for independent verification. Refuses to overwrite,
+// validates all types and same-tenant references, and never inserts opaque SQL/schema.
+export function createSQLiteQueryFixture(plan,snapshot,path) {
+  createQueryEngine(plan,snapshot); // Validates the complete typed data and reference keys.
+  closeSync(openSync(path,'wx',0o600));
+  const db=new DatabaseSync(path,options);
+  try {
+    db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON');
+    db.exec('CREATE TABLE "pac_q_manifest" (plan_hash TEXT NOT NULL CHECK (length(plan_hash)=64)) STRICT');
+    db.prepare('INSERT INTO "pac_q_manifest" VALUES (?)').run(fingerprint(plan));
+    for(const entity of plan.entities) db.exec(ddl(plan,entity));
+    for(const entity of plan.entities) {
+      const args=entity.fields.map(()=>'?').join(',');
+      const insert=db.prepare('INSERT INTO '+table(entity)+' VALUES ('+args+')');
+      for(const row of snapshot[entity.name]) insert.run(...entity.fields.map(field=>toStore(field,row[field.name])));
+    }
+    db.exec('COMMIT');
+  } catch(error) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw error;
+  } finally { db.close(); }
+}
+
+function guards(entity,actor,alias,params) {
+  const policy=entity.access[actor.role];
+  return policy.where.map(test=>{
+    params.push(toStore(entity.fields[test.index],test.actor?actor.id:test.value));
+    return addr(alias,entity,test.index)+' = ?';
+  });
+}
+const SQL_OP={eq:'=',lt:'<',lte:'<=',gt:'>',gte:'>='};
+function selectSQL(plan,request) {
+  const {actor,entity,query,filterPlan,sortPlan}=request;
+  const params=[];
+  let from=' FROM '+table(entity)+' AS src';
+  const needed=[...new Set(query.select.filter(ref=>ref.relation!==null).map(ref=>ref.relation))].sort((a,b)=>a-b);
+  for(const index of needed) {
+    const rel=entity.relations[index], target=plan.entities[rel.entity], alias='rel'+index;
+    const match=[
+      addr(alias,target,target.tenant)+' = '+addr('src',entity,entity.tenant),
+      addr(alias,target,target.id)+' = '+addr('src',entity,rel.using),
+      ...guards(target,actor,alias,params)
+    ];
+    from+=' LEFT JOIN '+table(target)+' AS '+alias+' ON '+match.join(' AND ');
+  }
+  const column=ref=>ref.relation===null ? addr('src',entity,ref.index) :
+    addr('rel'+ref.relation,plan.entities[entity.relations[ref.relation].entity],ref.index);
+  const policy=[addr('src',entity,entity.tenant)+' = ?'];
+  params.push(toStore(entity.fields[entity.tenant],actor.tenant));
+  policy.push(...guards(entity,actor,'src',params));
+  for(const filter of filterPlan) {
+    const ref=query.select[filter.index], arg=toStore(ref.field,filter.value), col=column(ref);
+    if(filter.op==='prefix') {
+      policy.push('substr('+col+', 1, length(?)) = ?');
+      params.push(arg,arg);
+    } else {
+      if(!Object.hasOwn(SQL_OP,filter.op)) throw Error('Unsupported compiled query operator');
+      policy.push(col+' '+SQL_OP[filter.op]+' ?');
+      params.push(arg);
+    }
+  }
+  from+=' WHERE '+policy.join(' AND ');
+  const selected=query.select.map((ref,i)=>column(ref)+' AS col'+i).join(', ');
+  const order=sortPlan.map(sort=>column(query.select[sort.index])+ (sort.direction==='asc'?' ASC':' DESC') +' NULLS LAST');
+  order.push(addr('src',entity,entity.id)+' ASC');
+  return {
+    count:'SELECT count(*) AS total'+from,
+    page:'SELECT '+selected+from+' ORDER BY '+order.join(', ')+' LIMIT ? OFFSET ?',
+    params
+  };
+}
+
+// Never materializes tenant snapshots in JS. Only the authorized aggregate count and
+// selected page cross the SQL boundary, in one read-transaction view of the file.
+export function createSQLiteQueryEngine(source,path) {
+  const {plan,prepare}=bindQueryRead(source);
+  const db=new DatabaseSync(path,{...options,readOnly:true});
+  try {
+    db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000');
+    const manifest=db.prepare('SELECT plan_hash FROM "pac_q_manifest" LIMIT 2').all();
+    if(manifest.length!==1||manifest[0].plan_hash!==fingerprint(plan)) throw Error('Database/query-plan binding mismatch');
+  } catch(error) { db.close(); throw error; }
+  function run(actor,name,input) {
+    const request=prepare(actor,name,input);
+    if(!request.ok) return request;
+    const {query,limit,offset}=request;
+    const sql=selectSQL(plan,request);
+    db.exec('BEGIN');
+    try {
+      const count=db.prepare(sql.count).get(...sql.params).total;
+      const items=db.prepare(sql.page).all(...sql.params,limit,offset).map(row=>
+        Object.fromEntries(query.select.map((ref,i)=>[ref.alias,fromStore(ref.field,row['col'+i])])));
+      db.exec('COMMIT');
+      return {ok:true,items,count,offset,limit,nextOffset:offset+items.length<count?offset+items.length:null};
+    } catch(error) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw error;
+    }
+  }
+  return Object.freeze({run,close:()=>db.close()});
+}

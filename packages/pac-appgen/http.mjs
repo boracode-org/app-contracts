@@ -6,6 +6,17 @@ import {operationsHost} from './operations-host.mjs'
 import {appInterface} from './agent-interface.mjs'
 import {createApp} from './runtime.mjs'
 const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.url),'utf8'))
+const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
+const queryManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')).queryProfile:null
+const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals}=process.env
+if((queryDb||queryPrincipals)&&(!queryManifest||!queryDb||!queryPrincipals))
+ throw Error('Query host requires a compiled plan, database, and explicit principals')
+let queryHost
+if(queryManifest){
+ const {loadQueryPlan,bindQueryHost}=await import('./query-host.mjs')
+ const queryPlan=loadQueryPlan(new URL('./query-plan.json',import.meta.url),queryManifest)
+ if(queryDb)queryHost=bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals)
+}
 const dbPath=process.env.PAC_APP_DB
 const app=dbPath?sqliteApp(plan,dbPath,createHash('sha256').update(JSON.stringify(plan)).digest('hex')):createApp(plan)
 const productFile=new URL('./product.generated.json',import.meta.url)
@@ -37,6 +48,10 @@ const server=createServer(async(req,res)=>{
  const json=(code,v)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(v))
  const host='127.0.0.1:'+server.address().port
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(403,{ok:false,code:'ORIGIN_DENIED'})
+ if(queryManifest&&req.url?.startsWith('/queries/')){
+  if(!queryHost)return json(503,{ok:false,code:'QUERY_STORE_UNAVAILABLE'})
+  return queryHost.respond(req,res,host)
+ }
  if(surface&&req.method==='GET'&&(['/','/storefront.js','/storefront.css'].includes(req.url)||retail&&['/operations','/operations.js'].includes(req.url))){
   const paths={'/':['index.html','text/html'],'/storefront.js':['storefront.js','text/javascript'],'/storefront.css':['storefront.css','text/css'],'/operations':['operations.html','text/html'],'/operations.js':['operations.js','text/javascript']}
   const [name,type]=paths[req.url],html=readFileSync(new URL('./'+name,import.meta.url),'utf8')
@@ -81,6 +96,6 @@ const server=createServer(async(req,res)=>{
   return json(r.ok?200:r.status,r)
  }catch{return json(400,{ok:false,code:'INVALID_REQUEST'})}
 })
-server.once('close',()=>{app.close?.();retail?.close()})
+server.once('close',()=>{app.close?.();retail?.close();queryHost?.close()})
 server.listen(0,'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail?{tokens}:{}),synthetic:true})))
 for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>server.close())
