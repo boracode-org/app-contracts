@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {StatusHistory, TrackedState} from './status-view.jsx';
 
 const human=value=>typeof value==='string'&&/^[a-z]+(_[a-z]+)*$/.test(value)?value.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase()):value;
 const number=new Intl.NumberFormat('en');
@@ -80,20 +81,23 @@ function Table({rows,collection,selectedId,choose,disabled}) {
       </tr>;
     })}</tbody></table></div>;
 }
-function Receipt({value,focus,label,readback,followup,readError}) {
-  return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={label}>
-    <strong>✓ {label}</strong>
+function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
+  const tracking=followup?.tracking, headline=tracking?followup.label:label;
+  return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={headline}>
+    <strong>{tracking?headline:'✓ '+headline}</strong>
     {!followup&&<><p>Committed together</p>
       <ul>{Object.entries(value.records).map(([alias,row])=><li key={alias}>{row.id} · revision {row.revision}</li>)}</ul>
     </>}
     {followup&&<section aria-label={followup.label} className="receipt-readback">
-      <h4>{followup.label}</h4>
+      {!tracking&&<h4>{followup.label}</h4>}
       {readError?<p role="alert">{readError}</p>:!readback?<p>Checking the new record…</p>:<>
-        <p>{human(readback[followup.title])}</p>
-        <dl className="facts">{followup.fields.map(field=><div key={field.alias}>
+        {followup.title!==tracking?.state&&<p>{human(readback[followup.title])}</p>}
+        {tracking&&<TrackedState tracking={tracking} row={readback} detail/>}
+        <dl className="facts">{followup.fields.filter(field=>field.alias!==tracking?.state).map(field=><div key={field.alias}>
           <dt>{field.label}</dt><dd><Field field={field} row={readback}/></dd>
         </div>)}</dl>
       </>}
+      {tracking&&<button type="button" className="secondary tracked-refresh" disabled={lock} onClick={reload}>{tracking.history.refresh}</button>}
     </section>}
   </div>;
 }
@@ -107,7 +111,10 @@ function App({plan}) {
   const [relatedLoading,setRelatedLoading]=useState(false),[relatedError,setRelatedError]=useState('');
   const [form,setForm]=useState({}),[receipt,setReceipt]=useState(null),[actionError,setActionError]=useState('');
   const [saving,setSaving]=useState(false),[retry,setRetry]=useState(false);
-  const [readback,setReadback]=useState(null),[readError,setReadError]=useState('');
+  const [lastRead,setLastRead]=useState(null);
+  const readVersion=action.followup?.tracking?version:0;
+  const currentRead=lastRead?.receipt===receipt&&lastRead.version===readVersion?lastRead:null;
+  const readback=currentRead?.row??null,readError=currentRead?.error??'';
   const request=useRef(null);
   const search=useRef(null), heading=useRef(null), detail=useRef(null), receiptFocus=useRef(null);
   const selected=items.find(row=>row[collection.id]===selectedId);
@@ -119,10 +126,11 @@ function App({plan}) {
   }
   function exit(){
     setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
-    setReceipt(null);setActionError('');setRetry(false);request.current=null;
+    setReceipt(null);setLastRead(null);setActionError('');setRetry(false);request.current=null;
   }
   function choose(id){
     if(request.current||saving)return;
+    if(id===selectedId&&focus.afterSelect==='detail')detail.current?.focus();
     setSelectedId(id);setPicks({});setRelated({});setForm({});setReceipt(null);setActionError('');setRetry(false);
   }
   useEffect(()=>{
@@ -168,16 +176,15 @@ function App({plan}) {
   },[receipt,selectedId]);
   useEffect(()=>{
     const follow=action.followup,id=receipt?.records?.created?.id;
-    setReadback(null);setReadError('');
     if(!follow||!token||!id)return;
     const ctrl=new AbortController();
     post(follow.route,{limit:1,filters:[{field:follow.id,op:'eq',value:id}]},token,ctrl.signal).then(page=>{
       const row=page.items.find(value=>value[follow.id]===id);
       if(!row)throw Error('The committed record is not visible in this view.');
-      if(!ctrl.signal.aborted)setReadback(row);
-    }).catch(err=>{if(!ctrl.signal.aborted)setReadError(err.message);});
+      if(!ctrl.signal.aborted)setLastRead({receipt,version:readVersion,row});
+    }).catch(err=>{if(!ctrl.signal.aborted)setLastRead({receipt,version:readVersion,error:err.message});});
     return ()=>ctrl.abort();
-  },[receipt,token]);
+  },[receipt,token,readVersion]);
   const chosen=Object.fromEntries(action.records.map(r=>[r.alias,r.mode==='selection'?selected:
     related[r.alias]?.find(row=>row[r.id]===picks[r.alias])]));
   const missing=action.records.some(r=>!chosen[r.alias]);
@@ -272,13 +279,15 @@ function App({plan}) {
                 {saving?'Applying…':retry?'Retry same request':action.label}</button>
             </form>
             {actionError&&<p className="banner error" role="alert">{actionError}</p>}
-            {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
+            {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
           </section>
         </>}
-        {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
+        {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
       </aside>}
-      {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
+      {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
     </div>}
+    {token&&action.followup?.tracking&&<StatusHistory followup={action.followup} token={token} version={version}
+      reload={reload} lock={lock} post={post} Field={Field}/>}
     <footer>{labels.footer} <span>{labels.brand}</span></footer>
     </main></>;
 }

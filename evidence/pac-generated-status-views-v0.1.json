@@ -1,0 +1,58 @@
+{
+  "baseCommit": "49c70e94d9c1dd92ec54ba2c559db07a12387d93",
+  "scope": "Contract-generated current status and strictly owner-scoped paginated history for deferred products",
+  "workerRegression": {
+    "passed": 214,
+    "failed": 0,
+    "skipped": 0,
+    "legacyChromiumPassed": true
+  },
+  "independentReplay": {
+    "node": "24.22.3",
+    "chromium": "158.0.8127.107",
+    "passed": 5,
+    "failed": 0,
+    "skipped": 0,
+    "browserCases": [
+      [
+        "order",
+        1365,
+        "confirmed",
+        1
+      ],
+      [
+        "order",
+        390,
+        "declined",
+        3
+      ],
+      [
+        "contact review",
+        1365,
+        "qualified",
+        null
+      ],
+      [
+        "contact review",
+        390,
+        "archived",
+        null
+      ]
+    ],
+    "checks": [
+      "Keyboard flow and retained owned history after reload",
+      "Second principal cannot see prior history",
+      "Rejected invented or wrong projection",
+      "Late pending cannot overwrite newer status",
+      "Retryable failure distinct from empty",
+      "Keyboard pagination with stable focus",
+      "Contract-only view changes leave renderer and backend artifacts unchanged"
+    ]
+  },
+  "limitations": [
+    "Explicit status check only",
+    "Synthetic worker and test principals",
+    "No payment, fulfillment, production auth, or reviewer UI",
+    "Not full eShop/CRM parity; no new formal proof"
+  ]
+}

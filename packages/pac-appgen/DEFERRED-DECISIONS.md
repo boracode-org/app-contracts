@@ -24,7 +24,7 @@ This is presently a loopback synthetic command host with the existing explicit c
 - **POST /commands/COMMAND/pending** accepts only `{limit}` (1–25). The decision principal sees `{ok,items:[{id,target}]}` for pending work in its tenant and current authorized record scope, filtered before limiting. It is a read, not a lease. Unknown jobs and cross-tenant or forbidden jobs cannot be distinguished by resolution.
 - **POST /commands/COMMAND/resolve** accepts only `{id,decision}`. If still pending, the fixed typed transition, optional inverse and retained decision receipt commit together. Same job and same decision, even after acknowledgement loss or process restart, replay the exact prior response under current authorization. An incompatible second decision is 409; an impossible current stage is also 409. There are no automatic provider calls, retries, or extra triggers. Competing workers can read the same pending item; they cannot apply it twice.
 
-The existing React bundle accepts a 202 and uses the same scoped readback. Product copy can say queued, and the typed query exposes the subsequently committed state. This increment does **not** add a live-updating status screen, notifications or background worker execution; users do not need a model to run the tested paths.
+The existing React bundle accepts a 202 and uses the same scoped readback. Product copy can say queued, and the typed query exposes the subsequently committed state. The optional [generated status view and history](STATUS-VIEWS.md) visibly displays updated decisions after a manual check. The browser does not auto-poll; there are no notifications or background worker execution, and users do not need a model to run the tested paths.
 
 ## Verification and boundary
 

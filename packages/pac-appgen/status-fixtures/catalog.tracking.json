@@ -1,0 +1,11 @@
+{
+  "state":"status",
+  "states":{
+    "awaiting_decision":{"label":"Pending confirmation","copy":"These units are reserved while your request is reviewed.","tone":"pending"},
+    "confirmed":{"label":"Order confirmed","copy":"Your request is confirmed and the reserved units are held for it.","tone":"positive"},
+    "declined":{"label":"Order declined","copy":"This request was not confirmed. We released the units held for it.","tone":"negative"}
+  },
+  "history":{"title":"My order requests","item":"product","intro":"Track your submitted requests and their latest decisions.",
+    "refresh":"Check order status","empty":"You have not made any order requests.","loading":"Checking your order requests…",
+    "error":"Your order requests could not be checked. Try again.","fallback":"Order request","pageSize":6}
+}

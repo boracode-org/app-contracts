@@ -126,7 +126,7 @@ export async function launch(kind,setup=built(kind),options={}){
   const token=options.token??randomBytes(24).toString('hex');
   const child=spawn(process.execPath,[join(setup.output,'server.mjs')],{env:{
     PATH:process.env.PATH,PAC_ENABLE_ENTITY_COMMANDS:'synthetic',PAC_QUERY_DB:store,
-    PAC_QUERY_PRINCIPALS:JSON.stringify([{...(options.actor??actors[kind]),token}]),
+    PAC_QUERY_PRINCIPALS:JSON.stringify([{...(options.actor??actors[kind]),token},...(options.extraPrincipals??[])]),
     PAC_APP_TOKENS:JSON.stringify(Object.fromEntries(roles.map(role=>[role,randomBytes(24).toString('hex')])))
   },stdio:['ignore','pipe','pipe']});
   const port=await new Promise((resolve,reject)=>{

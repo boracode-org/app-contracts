@@ -1,0 +1,11 @@
+{
+  "state":"status",
+  "states":{
+    "awaiting_review":{"label":"Awaiting review","copy":"A workspace manager will decide how to route this contact.","tone":"pending"},
+    "qualified":{"label":"Qualified contact","copy":"A manager marked this contact ready for follow-up. No message was sent.","tone":"positive"},
+    "archived":{"label":"Contact archived","copy":"This contact will stay in your account history for reference.","tone":"neutral"}
+  },
+  "history":{"title":"My contact reviews","item":"name","intro":"Track the contacts you submitted and each manager decision.",
+    "refresh":"Check review status","empty":"You have not submitted any contacts.","loading":"Checking your contact reviews…",
+    "error":"Contact reviews are unavailable. Try again.","fallback":"Submitted contact","pageSize":5}
+}

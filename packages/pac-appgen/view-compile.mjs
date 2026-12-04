@@ -1,3 +1,4 @@
+import {compileTracking} from './tracking-compile.mjs';
 import {createHash} from 'node:crypto';
 import {cmp,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
 
@@ -105,13 +106,14 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   let followup;
   if(act.creation){
     const spec=action.followup;
-    need(shape(spec,['query','id','title','label','fields'])&&text(spec.label,72),'create result readback is required');
+    need(shape(spec,['query','id','title','label','fields'],['tracking'])&&text(spec.label,72),'create result readback is required');
     const follow=qpos(spec.query);
     need(allowed(follow)&&follow.entity===act.create.entity&&primary(follow,spec.id)&&
       asked(follow,spec.id).ops.includes('eq')&&['id','text'].includes(asked(follow,spec.title)?.field.type),
       'create result readback requires scoped primary ID equality');
+    const tracking=own(spec,'tracking')?compileTracking(spec.tracking,act,follow,asked,query.plan.entities[follow.entity],text,need):null;
     followup={route:'/queries/'+follow.name,id:spec.id,title:spec.title,label:spec.label,
-      fields:fields(spec.fields,'create result fields',follow)};
+      fields:fields(spec.fields,'create result fields',follow),...(tracking?{tracking}:{})};
   }else need(!own(action,'followup'),'create result readback is only available for creation');
   const availability=own(action,'availability')?action.availability:[];
   need(list(availability,6)&&(availability.length>0?text(action.unavailable):!own(action,'unavailable')),'availability feedback');
