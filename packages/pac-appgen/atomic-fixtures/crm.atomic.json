@@ -1,0 +1,30 @@
+{
+  "schema":"pac.command-profile/v1",
+  "id":"account_engagement_commands",
+  "commands":{
+    "promote_engagement":{
+      "roles":["representative"],
+      "records":{
+        "account":{"entity":"account","scope":{"kind":"owner","field":"owner"}},
+        "opportunity":{"entity":"opportunity","scope":{"kind":"owner","field":"owner"}}
+      },
+      "bindings":[{"from":"opportunity","relation":"account","to":"account"}],
+      "input":{"memo":{"type":"text","maxLength":40}},
+      "before":[
+        {"ref":{"record":"opportunity","field":"stage"},"op":"eq","rhs":{"value":"qualified"},"code":"RULE_UNQUALIFIED"},
+        {"ref":{"record":"account","field":"engaged"},"op":"eq","rhs":{"value":false},"code":"RULE_ALREADY_ENGAGED"}
+      ],
+      "after":[
+        {"ref":{"record":"opportunity","field":"summary"},"op":"ne","rhs":{"value":""},"code":"RULE_NONEMPTY_MEMO"}
+      ],
+      "set":{
+        "account":{"engaged":{"op":"assign","rhs":{"value":true}}},
+        "opportunity":{
+          "stage":{"op":"assign","rhs":{"value":"active"}},
+          "summary":{"op":"assign","rhs":{"arg":"memo"}}
+        }
+      },
+      "returns":{"account":["id","engaged"],"opportunity":["id","summary","stage"]}
+    }
+  }
+}

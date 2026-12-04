@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {createSQLiteQueryFixture,fingerprint,options,quote,table,toStore,fromStore} from './query-sqlite.mjs';
-import {shape,own,validActor,validValue} from './query-runtime.mjs';
+import {cmp,shape,own,validActor,validValue} from './query-runtime.mjs';
 
 const MAX_REVISION=Number.MAX_SAFE_INTEGER;
 const MAX_RECEIPTS=10_000;
@@ -71,6 +71,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     if(!validActor(actor))return null;
     const cmd=queries.get(name);
     if(!cmd||!cmd.roles.includes(actor.role))return null;
+    if(cmd.atomic)return cmd.records.every(record=>own(readPlan.entities[record.entity]?.access??{},actor.role))?{cmd}:null;
     const entity=readPlan.entities[cmd.entity];
     return entity&&own(entity.access,actor.role)?{entity,cmd}:null;
   }
@@ -95,9 +96,127 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     if(!Number.isSafeInteger(revision)||revision<0)throw Error('Invalid command store revision');
     return {tenant,key,columns,keySQL,before,revision};
   }
+  function transact(write,fn) {
+    db.exec(write?'BEGIN IMMEDIATE':'BEGIN');
+    try{
+      const value=fn();
+      db.exec('COMMIT');
+      return value;
+    }catch(error){
+      try{db.exec('ROLLBACK');}catch{}
+      throw error;
+    }
+  }
+  function prior(keyArgs,requestHash) {
+    const hit=db.prepare('SELECT request_hash,response FROM "pac_q_command_receipts" WHERE tenant=? AND actor=? AND key=?').get(...keyArgs);
+    return hit?(hit.request_hash===requestHash?JSON.parse(hit.response):err('COMMAND_KEY_REUSED')):null;
+  }
+  function prepareReceipt(response) {
+    const bytes=JSON.stringify(response);
+    if(Buffer.byteLength(bytes)>MAX_RESPONSE_BYTES)return err('COMMAND_CONSTRAINT');
+    if(db.prepare('SELECT count(*) AS n FROM "pac_q_command_receipts"').get().n>=MAX_RECEIPTS)
+      return err('COMMAND_UNAVAILABLE');
+    return bytes;
+  }
+  function update(record,row,assigned) {
+    const entity=readPlan.entities[record.entity];
+    const assignments=record.set.map(entry=>row.columns[entry.at]+' = ?');
+    const changed=db.prepare('UPDATE '+table(entity)+' SET '+assignments.join(', ')+', "_pac_revision" = ? WHERE '+row.keySQL+' AND "_pac_revision" = ?')
+      .run(...assigned,row.revision+1,row.tenant,row.key,row.revision);
+    if(changed.changes!==1)throw Error('Unexpected command revision mismatch');
+  }
+  function retain(keyArgs,hash,bytes) {
+    db.prepare('INSERT INTO "pac_q_command_receipts" (tenant,actor,key,request_hash,response) VALUES (?,?,?,?,?)')
+      .run(...keyArgs,hash,bytes);
+  }
+  function targetInputs(cmd,raw,write) {
+    if(!shape(raw,cmd.records.map(r=>r.alias)))return null;
+    const targets=cmd.records.map(record=>raw[record.alias]);
+    if(!targets.every(t=>shape(t,write?['id','revision']:['id'])&&validValue(genericId,t.id)&&
+      (!write||Number.isSafeInteger(t.revision)&&t.revision>=0&&t.revision<=MAX_REVISION)))return null;
+    const physical=targets.map((target,i)=>JSON.stringify([cmd.records[i].entity,target.id]));
+    return new Set(physical).size===physical.length?targets:null;
+  }
+  function affected(cmd,actor,target) {
+    // Stable physical SQL order independent of role-alias declaration and client key order.
+    const order=cmd.records.map((_,i)=>i).sort((a,b)=>cmp(
+      readPlan.entities[cmd.records[a].entity].name,readPlan.entities[cmd.records[b].entity].name)||
+      cmp(target[a].id,target[b].id));
+    const rows=new Array(target.length);
+    for(const i of order) {
+      const record=cmd.records[i];
+      rows[i]=scopedRow(actor,readPlan.entities[record.entity],record,target[i].id);
+      if(!rows[i])return denied();
+    }
+    if(cmd.bindings.some(link=>rows[link.from].before[link.using]!==rows[link.to].before[link.id]))
+      return err('COMMAND_TARGET_MISMATCH');
+    return {ok:true,rows,order};
+  }
+  function atomicRevision(actor,cmd,input) {
+    if(!shape(input,['records']))return err('COMMAND_INPUT');
+    const targets=targetInputs(cmd,input.records,false);
+    if(!targets)return err('COMMAND_INPUT');
+    return transact(false,()=>{
+      const bound=affected(cmd,actor,targets);
+      if(!bound.ok)return bound;
+      return {ok:true,records:Object.fromEntries(cmd.records.map((r,i)=>[
+        r.alias,{id:targets[i].id,revision:bound.rows[i].revision}
+      ]))};
+    });
+  }
+  function atomicRun(actor,cmd,input) {
+    if(!shape(input,['records','key','input'])||typeof input.key!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(input.key)||
+       !shape(input.input,cmd.input.map(f=>f.name)))return err('COMMAND_INPUT');
+    const targets=targetInputs(cmd,input.records,true);
+    const args=cmd.input.map(f=>input.input[f.name]);
+    if(!targets||!args.every((v,i)=>validValue(cmd.input[i],v)))return err('COMMAND_INPUT');
+    const keys=[toStore(genericId,actor.tenant),toStore(genericId,actor.id),input.key];
+    const hash=sha(JSON.stringify([cmd.name,actor.role,targets.map(target=>[target.id,target.revision]),args]));
+    const operand=(expr,stage)=>own(expr,'record')?stage[expr.record][expr.at]:rhs(expr,args);
+    const failure=(checks,stage)=>checks.find(test=>!pass(test.op,stage[test.record][test.at],operand(test.rhs,stage)))?.code;
+    return transact(true,()=>{
+      const bound=affected(cmd,actor,targets);
+      if(!bound.ok)return bound;
+      const {rows,order}=bound;
+      const retained=prior(keys,hash);
+      if(retained)return retained;
+      if(rows.some((r,i)=>r.revision!==targets[i].revision||r.revision===MAX_REVISION))return err('COMMAND_STALE');
+      const before=rows.map(row=>row.before);
+      const failureBefore=failure(cmd.before,before);
+      if(failureBefore)return err(failureBefore);
+      const after=before.map(row=>[...row]),writes=[];
+      for(const i of order) {
+        const record=cmd.records[i], entity=readPlan.entities[record.entity];
+        const assigned=[];
+        for(const entry of record.set) {
+          const field=entity.fields[entry.at], right=operand(entry.rhs,before);
+          const next=entry.op==='assign'?right:entry.op==='add'?before[i][entry.at]+right:
+            entry.op==='sub'?before[i][entry.at]-right:undefined;
+          if(!validValue(field,next))return err('COMMAND_CONSTRAINT');
+          after[i][entry.at]=next===0?0:next;
+          assigned.push(toStore(field,after[i][entry.at]));
+        }
+        if(!canAct(entity,record,after[i],actor))return denied();
+        writes[i]=assigned;
+      }
+      const failureAfter=failure(cmd.after,after);
+      if(failureAfter)return err(failureAfter);
+      const response={ok:true,records:Object.fromEntries(cmd.records.map((record,i)=>{
+        const fields=readPlan.entities[record.entity].fields;
+        return [record.alias,{id:targets[i].id,revision:rows[i].revision+1,
+          record:Object.fromEntries(record.project.map(j=>[fields[j].name,after[i][j]]))}];
+      }))};
+      const bytes=prepareReceipt(response);
+      if(typeof bytes!=='string')return bytes;
+      for(const i of order)update(cmd.records[i],rows[i],writes[i]);
+      retain(keys,hash,bytes);
+      return response;
+    });
+  }
   function revision(actor,name,input) {
     const auth=authority(actor,name);
     if(!auth)return denied();
+    if(auth.cmd.atomic)return atomicRevision(actor,auth.cmd,input);
     if(!shape(input,['id'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');
     const row=scopedRow(actor,auth.entity,auth.cmd,input.id);
     return row?{ok:true,id:row.before[auth.entity.id],revision:row.revision}:denied();
@@ -106,52 +225,40 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const auth=authority(actor,name);
     if(!auth)return denied();
     const {entity,cmd}=auth;
+    if(cmd.atomic)return atomicRun(actor,cmd,input);
     const args=request(cmd,input);
     if(!args)return err('COMMAND_INPUT');
     const principal=toStore(genericId,actor.id);
     const requestHash=sha(JSON.stringify([cmd.name,actor.role,input.id,input.revision,args]));
-    const result=(value)=>{db.exec('COMMIT');return value;};
-    db.exec('BEGIN IMMEDIATE');
-    try{
-      // SQL applies scoped authorization before materializing a row. No receipt is
-      // fetched or modified until authorization succeeds on the current record.
+    return transact(true,()=>{
       const row=scopedRow(actor,entity,cmd,input.id);
-      if(!row)return result(denied());
-      const {tenant,key,columns,keySQL,before,revision}=row;
+      if(!row)return denied();
+      const {tenant,before,revision}=row;
       const keyArgs=[tenant,principal,input.key];
-      const prior=db.prepare('SELECT request_hash,response FROM "pac_q_command_receipts" WHERE tenant=? AND actor=? AND key=?').get(...keyArgs);
-      if(prior)return result(prior.request_hash===requestHash?JSON.parse(prior.response):err('COMMAND_KEY_REUSED'));
-      if(revision!==input.revision||revision===MAX_REVISION)return result(err('COMMAND_STALE'));
+      const retained=prior(keyArgs,requestHash);
+      if(retained)return retained;
+      if(revision!==input.revision||revision===MAX_REVISION)return err('COMMAND_STALE');
       const rejectBefore=firstFailure(cmd.before,before,args);
-      if(rejectBefore)return result(err(rejectBefore));
+      if(rejectBefore)return err(rejectBefore);
       const after=[...before], assign=[];
       for(const entry of cmd.set) {
         const field=entity.fields[entry.at], value=rhs(entry.rhs,args);
         const next=entry.op==='assign'?value:entry.op==='add'?before[entry.at]+value:entry.op==='sub'?before[entry.at]-value:undefined;
-        if(!validValue(field,next))return result(err('COMMAND_CONSTRAINT'));
+        if(!validValue(field,next))return err('COMMAND_CONSTRAINT');
         after[entry.at]=next===0?0:next;
         assign.push(toStore(field,after[entry.at]));
       }
-      if(!canAct(entity,cmd,after,actor))return result(denied());
+      if(!canAct(entity,cmd,after,actor))return denied();
       const rejectAfter=firstFailure(cmd.after,after,args);
-      if(rejectAfter)return result(err(rejectAfter));
+      if(rejectAfter)return err(rejectAfter);
       const response={ok:true,id:before[entity.id],revision:revision+1,
         record:Object.fromEntries(cmd.project.map(i=>[entity.fields[i].name,after[i]]))};
-      const bytes=JSON.stringify(response);
-      if(Buffer.byteLength(bytes)>MAX_RESPONSE_BYTES)return result(err('COMMAND_CONSTRAINT'));
-      if(db.prepare('SELECT count(*) AS n FROM "pac_q_command_receipts"').get().n>=MAX_RECEIPTS)
-        return result(err('COMMAND_UNAVAILABLE'));
-      const setSQL=cmd.set.map(e=>columns[e.at]+' = ?');
-      const changed=db.prepare('UPDATE '+table(entity)+' SET '+setSQL.join(', ')+', "_pac_revision" = ? WHERE '+keySQL+' AND "_pac_revision" = ?')
-        .run(...assign,revision+1,tenant,key,revision);
-      if(changed.changes!==1)throw Error('Unexpected command revision mismatch');
-      db.prepare('INSERT INTO "pac_q_command_receipts" (tenant,actor,key,request_hash,response) VALUES (?,?,?,?,?)')
-        .run(...keyArgs,requestHash,bytes);
-      return result(response);
-    }catch(error){
-      try{db.exec('ROLLBACK');}catch{}
-      throw error;
-    }
+      const bytes=prepareReceipt(response);
+      if(typeof bytes!=='string')return bytes;
+      update(cmd,row,assign);
+      retain(keyArgs,requestHash,bytes);
+      return response;
+    });
   }
   return Object.freeze({revision,run,close:()=>db.close()});
 }

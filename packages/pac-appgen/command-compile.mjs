@@ -1,4 +1,6 @@
 import {createHash} from 'node:crypto';
+import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
+import {atomicFormalArtifacts} from './atomic-command-formal.mjs';
 import {fieldPlan} from '../pac-compiler/query-profile.mjs';
 import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
 export const COMMAND_PROFILE='pac.command-profile/v1';
@@ -30,6 +32,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
       const where=path+':'+name;
       const cmd=source.commands[name];
       need(!commands.has(name),where+' duplicate command');
+      if(object(cmd)&&(own(cmd,'records')||own(cmd,'bindings'))){
+        commands.set(name,compileAtomicCommand(name,cmd,query.plan,app,where));
+        continue;
+      }
       need(shape(cmd,['entity','roles','scope','input','before','after','set','returns']),where+' shape');
       const index=query.plan.entities.findIndex(e=>e.name===cmd.entity);
       const entity=query.plan.entities[index];
@@ -87,16 +93,21 @@ export function composeCommandProfiles(leaves,query,app,release) {
   }
   need(commands.size<=64,'command limit');
   const ownership=new Map();
-  for(const command of commands.values()) if(command.owner!==null) {
-    if(!ownership.has(command.entity))ownership.set(command.entity,new Set());
-    ownership.get(command.entity).add(command.owner);
+  const participants=command=>command.atomic?command.records:[command];
+  for(const command of commands.values()) for(const record of participants(command)) if(record.owner!==null) {
+    if(!ownership.has(record.entity))ownership.set(record.entity,new Set());
+    ownership.get(record.entity).add(record.owner);
   }
-  for(const command of commands.values())
-    need(command.set.every(entry=>!ownership.get(command.entity)?.has(entry.at)),command.name+' shared owner field not writable');
+  for(const command of commands.values()) for(const record of participants(command))
+    need(record.set.every(entry=>!ownership.get(record.entity)?.has(entry.at)),command.name+' shared owner field not writable');
   const rules=release.commandEffects;
   if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
   for(const [name,cmd] of commands){
     const r=rules[name], want=cmd.authority;
+    if(cmd.atomic) {
+      if(!own(rules,name)||!sameAtomicAuthority(r,want))throw Error('Atomic entity command release authority mismatch: '+name);
+      continue;
+    }
     if(!own(rules,name)||!shape(r,['entity','roles','scope','data'])||
       r.entity!==want.entity||r.data!=='synthetic'||!Array.isArray(r.roles)||!unique(r.roles)||
       JSON.stringify([...r.roles].sort(cmp))!==JSON.stringify(want.roles)||
@@ -109,7 +120,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
   return {plan,profiles:profiles.sort((a,b)=>cmp(a.id,b.id)),manifest:{
     schema:COMMAND_PLAN,sha256:sha(bytes),readPlanSha256:query.manifest.sha256,
     commands:plan.commands.map(c=>c.name)
-  },artifacts:{'command-plan.json':bytes}};
+  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan)}};
 }
 
 const obj=(properties)=>({type:'object',required:Object.keys(properties),additionalProperties:false,properties});
@@ -129,6 +140,32 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       seen.add(operation);
     }
     const properties=Object.fromEntries(cmd.input.map(f=>[f.name,fieldSchema(f)]));
+    if(cmd.atomic){
+      const keyed=spec=>obj(Object.fromEntries(cmd.records.map(record=>[record.alias,obj(spec(record))])));
+      const metadata={id:idSchema,revision:rev};
+      const responseShape=withRecord=>obj({ok:{const:true},records:keyed(record=>{
+        if(!withRecord)return metadata;
+        const selected=record.project.map(i=>readPlan.entities[record.entity].fields[i]);
+        return {...metadata,record:obj(Object.fromEntries(selected.map(f=>[f.name,fieldSchema(f)])))};
+      })});
+      const protection={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-atomic-records':cmd.authority.records};
+      const failures={
+        400:{description:'Invalid command input'},401:{description:'No authenticated host principal'},
+        403:{description:'Command or participant unavailable to principal'},409:{description:'Stale revision, binding mismatch or reused key'},
+        413:{description:'Body exceeds limit'},415:{description:'JSON required'},503:{description:'Host or store unavailable'}
+      };
+      api.paths[path]={post:{operationId:cmd.name,...protection,
+        requestBody:{required:true,...payload(obj({records:keyed(()=>metadata),
+          key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},
+        responses:{200:{description:'Atomically applied or exact prior result',...payload(responseShape(true))},
+          422:{description:'Typed guard or constraint failed'},...failures}
+      }};
+      api.paths[revisionPath]={post:{operationId:revisionId,...protection,
+        requestBody:{required:true,...payload(obj({records:keyed(()=>({id:idSchema}))}))},
+        responses:{200:{description:'Current authorized revisions after binding validation; no mutation',...payload(responseShape(false))},...failures}
+      }};
+      continue;
+    }
     const record=Object.fromEntries(cmd.project.map(i=>readPlan.entities[cmd.entity].fields[i]).map(f=>[f.name,fieldSchema(f)]));
     const metadata={ok:{const:true},id:idSchema,revision:rev};
     const protectedSurface={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-scope':cmd.authority.scope};

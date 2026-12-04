@@ -1,0 +1,29 @@
+{
+  "schema":"pac.command-profile/v1",
+  "id":"order_reservation_commands",
+  "commands":{
+    "reserve_order":{
+      "roles":["operator"],
+      "records":{
+        "item":{"entity":"product","scope":{"kind":"tenant"}},
+        "order":{"entity":"purchase_order","scope":{"kind":"tenant"}}
+      },
+      "bindings":[{"from":"order","relation":"product","to":"item"}],
+      "input":{"qty":{"type":"int","min":1,"max":100000}},
+      "before":[
+        {"ref":{"record":"order","field":"status"},"op":"eq","rhs":{"value":"awaiting_stock_validation"},"code":"RULE_ORDER_NOT_ELIGIBLE"},
+        {"ref":{"record":"order","field":"units"},"op":"eq","rhs":{"arg":"qty"},"code":"RULE_ORDER_QUANTITY_MISMATCH"},
+        {"ref":{"record":"item","field":"on_hand"},"op":"gte","rhs":{"record":"order","field":"units"},"code":"RULE_INSUFFICIENT_STOCK"}
+      ],
+      "after":[
+        {"ref":{"record":"item","field":"on_hand"},"op":"gte","rhs":{"value":1},"code":"RULE_SAFETY_BUFFER"},
+        {"ref":{"record":"order","field":"status"},"op":"eq","rhs":{"value":"validated"},"code":"RULE_ORDER_NOT_VALIDATED"}
+      ],
+      "set":{
+        "item":{"on_hand":{"op":"sub","rhs":{"record":"order","field":"units"}}},
+        "order":{"status":{"op":"assign","rhs":{"value":"validated"}}}
+      },
+      "returns":{"item":["sku","on_hand"],"order":["id","status","units"]}
+    }
+  }
+}

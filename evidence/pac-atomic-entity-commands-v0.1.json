@@ -1,0 +1,57 @@
+{
+  "schema": "pac.evidence.atomic-entity-commands/v1",
+  "parent": "da7d567ed53d87f2900341e50cd574bdd9315276",
+  "node": "24.22.3",
+  "scope": "generated scoped SQLite transactions over 2–6 explicitly linked existing records, synthetic only",
+  "domains": [
+    "eShop-derived stock and order reservation",
+    "independent synthetic CRM account and opportunity"
+  ],
+  "rootRepeat": {
+    "atomicCommandTests": 11,
+    "browser": {
+      "version": "158.0.8127.107",
+      "liveLoopbackFlows": 2,
+      "eachCommittedRows": 2,
+      "nonLoopbackRequests": 0
+    },
+    "TLC": {
+      "catalogDistinctStates": 20,
+      "crmDistinctStates": 20,
+      "plantedPartialWriteExit": 12,
+      "violated": "AtomicRows",
+      "trace": [
+        {
+          "item": 0,
+          "order": 0
+        },
+        {
+          "item": 1,
+          "order": 0
+        }
+      ]
+    },
+    "cases": [
+      "late second SQL failure rolls back first and receipt",
+      "competing process retries",
+      "byte-identical replay after abrupt post-commit pre-ack writer exit",
+      "denied replay after second participant authority revoked",
+      "three participants and duplicate addresses"
+    ]
+  },
+  "workerRegressions": {
+    "singleRecord": 11,
+    "query": 11,
+    "compiler": 48,
+    "repository": 16,
+    "eshopGenerated": 75,
+    "eshopIndependent": 13,
+    "legacyConnectedCheckout": "pass"
+  },
+  "limits": [
+    "all rows existed before test; full checkout and record creation remain unverified",
+    "no generated product UI, Dapr/Postgres or deployment",
+    "no real payments/accounts/credentials",
+    "TLC is a finite abstraction, not runtime refinement; no new Lean/Dafny proof"
+  ]
+}

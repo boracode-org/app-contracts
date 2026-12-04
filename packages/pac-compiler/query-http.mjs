@@ -53,7 +53,7 @@ function createJSONHandler(engine, authenticate, write) {
     const body = write&&match[2]
       ? (typeof engine.revision==='function'?engine.revision(actor,match[1],parsed.value):{ok:false,code:'COMMAND_UNAVAILABLE'})
       : engine.run(actor,match[1],parsed.value);
-    const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_UNAVAILABLE:503}:
+    const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_TARGET_MISMATCH:409,COMMAND_UNAVAILABLE:503}:
       {QUERY_DENIED:403,QUERY_INPUT:400};
     const status=body.ok?200:Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
     return response(status,body);
