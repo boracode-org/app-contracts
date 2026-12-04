@@ -16,7 +16,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - run: node --test packages/pac-launcher/test.mjs
       - run: npm run build
+      - run: node packages/pac-launcher/export.mjs dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
