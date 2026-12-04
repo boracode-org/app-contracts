@@ -26,6 +26,32 @@ async function run(){
  wc.setWindowOpenHandler(()=>({action:'deny'}))
  wc.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false))
  wc.session.webRequest.onBeforeRequest((info,cb)=>cb({cancel:!info.url.startsWith(origin+'/')&&!info.url.startsWith('blob:'+origin+'/')}))
+ if(process.env.PAC_GPU_ENTRY==='intent-ui'){
+  const js=code=>wc.executeJavaScript(code)
+  const until=async code=>{
+   for(let i=0;i<100;i++){if(await js(code))return;await new Promise(r=>setTimeout(r,80))}
+   throw Error('Intent UI timeout: '+await js('document.querySelector("[role=status]")?.textContent'))
+  }
+  const click=text=>js('[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(text)+').click()')
+  await win.loadURL(origin+'/page.html')
+  await until('!!document.getElementById("spec")')
+  await click('Load review example checks')
+  await click('Lint and compile')
+  await until('document.querySelector("[role=status]")?.textContent.includes("Supplied intent checks passed")')
+  assert.equal(await js('[...document.querySelector("#artifacts").options].some(x=>x.value==="intent-receipt.json")'),true)
+  await js(`const node=document.getElementById('spec'),x=JSON.parse(node.value)
+   const a=x.edges.find(y=>y[1]==='approve'), b=x.edges.find(y=>y[1]==='decline')
+   ;[a[2],b[2]]=[b[2],a[2]]
+   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(node,JSON.stringify(x))
+   node.dispatchEvent(new Event('input',{bubbles:true}))`)
+  await click('Lint and compile')
+  await until('document.querySelector("[role=alert]")?.textContent.includes("INTENT_MISMATCH")')
+  assert.equal(await js('!!document.querySelector("#artifacts")'),false)
+  const receipt={chromium:process.versions.chrome,independentReceiptVisible:true,validMutantBlocked:true,artifactSelectorWithheld:true}
+  await writeFile(PAC_GPU_RECEIPT,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'})
+  console.log(JSON.stringify(receipt))
+  return
+ }
  if(process.env.PAC_GPU_ENTRY==='review-ui'){
   const js=code=>wc.executeJavaScript(code)
   const waitFor=async code=>{
@@ -55,10 +81,11 @@ async function run(){
   console.log(JSON.stringify(receipt))
   return
  }
- const reviewed=process.env.PAC_GPU_ENTRY==='review'
- await win.loadURL(origin+(reviewed?'/review-bench.html':'/gpu-bench.html?backend='+PAC_GPU_MODE))
+ const hard=process.env.PAC_GPU_ENTRY==='review-hard'
+ const reviewed=hard||process.env.PAC_GPU_ENTRY==='review'
+ await win.loadURL(origin+(reviewed?(hard?'/review-bench.html?suite=hard':'/review-bench.html'):'/gpu-bench.html?backend='+PAC_GPU_MODE))
  let result
- for(let i=0;i<(reviewed?520:240);i++){
+ for(let i=0;i<(hard?720:reviewed?520:240);i++){
   const raw=await wc.executeJavaScript("document.body.dataset.done==='yes' && document.querySelector('#result').textContent")
   if(raw){result=JSON.parse(raw);break}
   await new Promise(r=>setTimeout(r,250))

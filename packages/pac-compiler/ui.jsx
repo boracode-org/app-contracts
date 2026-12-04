@@ -1,6 +1,7 @@
 import React,{useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {compile,example} from './spec.mjs'
+import {guardCompilation,intentExample} from './intent-check.mjs'
 import {runDraft} from './agent.mjs'
 import {bindSurfaceCopy} from './surfaces.mjs'
 import {acceptTransition,prepareTransition,readTransition,themeRoles} from './transition-review.mjs'
@@ -19,6 +20,7 @@ function DesignPreview(){
 }
 function App(){
  const [brief,setBrief]=useState(sample),[code,setCode]=useState(JSON.stringify(example,null,2)),[out,setOut]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('Compiler ready. The model is not loaded.'),[selected,setSelected]=useState('pac.json')
+ const [intentText,setIntentText]=useState('')
  const [viewBrief,setViewBrief]=useState('Create a screen titled Review Queue with a button labeled Approve Draft.'),[viewAction,setViewAction]=useState('approve_draft'),[viewResult,setViewResult]=useState(null)
  const engine=useRef(null), local=useRef(null), loading=useRef(null)
  const [canCancelLoad,setCanCancelLoad]=useState(false)
@@ -40,16 +42,17 @@ function App(){
   }
   return engine.current
  }
- function show(a){setOut(a);setSelected('pac.json');setStatus(a.ok?'Compiled '+Object.keys(a.artifacts).length+' artifacts. TLC and generated tests run separately.':'Validation failed; no artifacts emitted.')}
+ function show(a){setOut(a);setSelected('pac.json');setStatus(a.ok?'Compiled '+Object.keys(a.artifacts).length+' artifacts. '+(a.intent?'Supplied intent checks passed.':'No independent intent checks supplied.'):'Validation failed; no artifacts emitted.')}
  async function draft(){
   setBusy(true);setOut(null)
   try{
    await ready()
    setStatus('Model drafting locally. At most two attempts.')
    const r=await runDraft(brief,p=>engine.current.generate(p))
-   if(r.ok)setCode(JSON.stringify(r.spec,null,2))
-   show(r)
-   if(r.ok)setStatus('Draft compiled. Confirm it matches your request before relying on its artifacts.')
+   const guarded=guardCompilation(r,intentText)
+   if(guarded.ok)setCode(JSON.stringify(r.spec,null,2))
+   show(guarded)
+   if(guarded.ok&&!guarded.intent)setStatus('Draft compiled without independent intent checks. Review before relying on it.')
   }catch(e){setStatus('Model unavailable: '+e.message)}finally{setBusy(false)}
  }
  async function draftView(){
@@ -81,7 +84,7 @@ function App(){
     setStatus('Transition added to draft JSON. Lint and compile when the workflow is ready.')
    }catch(e){setStatus('Transition not added: '+e.message)}
  }
- function run(){try{show(compile(JSON.parse(code)))}catch{show({ok:false,diagnostics:[{code:'INVALID_JSON',path:'$'}]})}}
+ function run(){try{show(guardCompilation(compile(JSON.parse(code)),intentText))}catch{show({ok:false,diagnostics:[{code:'INVALID_JSON',path:'$'}]})}}
  async function measureSpeed(){
    setBusy(true);setSpeed(null)
    try{
@@ -97,7 +100,10 @@ function App(){
  <label htmlFor="pac-model-choice">Local model</label><select id="pac-model-choice" disabled={busy||!!runtime} value={modelKey} onChange={e=>setModelKey(e.target.value)}><option value="lfm">LFM 350M · 229 MB</option><option value="qwen">Qwen 0.8B · 533 MB · transition candidate</option></select>
  <label htmlFor="browser-backend">Inference backend</label><select id="browser-backend" value={backend} disabled={busy||!!runtime} onChange={e=>setBackend(e.target.value)}><option value="auto">Auto (WebGPU preferred)</option><option value="webgpu">Require WebGPU</option><option value="cpu">CPU WASM</option></select>
  {runtime&&<p id="active-inference-backend" aria-live="polite">{runtime.backend==='webgpu'?'WebGPU: '+runtime.layers.offloaded+'/'+runtime.layers.total+' layers offloaded':'CPU WASM'+(runtime.reason?' ('+runtime.reason+')':'')}</p>}{speed&&<p>Ready in {speed.readyMs} ms. First text in {speed.ttftMs} ms. {speed.tokens||'Unreported'} tokens in {speed.totalMs} ms.</p>}<label htmlFor="model">Use locally saved GGUF</label><input key={modelKey} ref={local} id="model" type="file" accept=".gguf" disabled={busy||!!runtime}/></section>
- <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" value={code} onChange={e=>{setCode(e.target.value);setOut(null);setPending(null)}} /><button disabled={busy} onClick={run}>Lint and compile</button></section>
+ <section><label htmlFor="spec">PAC JSON source</label><textarea spellCheck={false} className="code" id="spec" value={code} onChange={e=>{setCode(e.target.value);setOut(null);setPending(null)}} /><button disabled={busy} onClick={run}>Lint and compile</button>
+ <details><summary>Independent intent checks</summary><p>Tell PAC what should happen over an event sequence. A mismatched step blocks artifact output. A null expectation means reject the event and stay in the same state.</p>
+ <button disabled={busy} onClick={()=>{setIntentText(JSON.stringify(intentExample,null,2));setOut(null)}}>Load review example checks</button>
+ <label htmlFor="intent-json">Expected workflow traces (optional)</label><textarea id="intent-json" spellCheck={false} className="code" value={intentText} maxLength={16384} disabled={busy} onChange={e=>{setIntentText(e.target.value);setOut(null)}}/></details></section>
  <section aria-labelledby="edge-heading"><h2 id="edge-heading">Review one workflow transition</h2>
  <p>Declare the states in the JSON source above. Qwen is the better-tested candidate for this step. A proposal cannot rewrite the graph or add new IDs.</p>
  <label htmlFor="edge-events">Permitted event IDs, separated by commas</label><input id="edge-events" value={events} maxLength={560} onChange={e=>{setEvents(e.target.value);setPending(null)}} disabled={busy}/>

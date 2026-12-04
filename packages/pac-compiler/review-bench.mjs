@@ -1,7 +1,8 @@
 import {openModel} from './model.mjs'
 import {prepareTransition,readTransition,acceptTransition} from './transition-review.mjs'
 import {compile,simulate} from './spec.mjs'
-const cases=[
+import {hardCases} from './hard-review-cases.mjs'
+const regressionCases=[
  {id:'cold_chain',initial:'packed',states:['isolated','delivered','moving','packed'],terminal:['delivered','isolated'],events:['quarantine','dispatch','deliver','flag'],
   transitions:[
    ['The shipment is still packed until dispatch sends it into moving.',['packed','dispatch','moving']],
@@ -18,8 +19,10 @@ const cases=[
   ]}
 ]
 // Frozen before inference: >=7/8 exact proposals, both compiled graphs independently correct.
+const hard=new URL(location.href).searchParams.get('suite')==='hard'
+const cases=hard?hardCases:regressionCases
 const at=document.querySelector('#result')
-const report={threshold:{exact:7,total:8,bothGraphs:true},profile:'Qwen3.5-0.8B Q4_K_M, Chromium CPU WASM, no tuning',cases:[],graphs:[]}
+const report={threshold:{exact:hard?11:7,total:hard?12:8,allGraphs:true},suite:hard?'hard-v1':'review-v1',profile:'Qwen3.5-0.8B Q4_K_M, Chromium CPU WASM, no tuning',cases:[],graphs:[]}
 let model
 try{
  const t=performance.now()
@@ -45,7 +48,7 @@ try{
   report.graphs.push({id:f.id,compiled:graph.ok,vectors:vectors.length,exact:graph.ok&&vectors.every(([s,e,n])=>simulate(graph.spec,s,e)===n)})
  }
  report.exact=report.cases.filter(x=>x.exact).length
- report.passedReviewGate=report.exact>=7&&report.graphs.every(x=>x.exact)
+ report.passedReviewGate=report.exact>=report.threshold.exact&&report.graphs.every(x=>x.exact)
  report.complete=true
 }catch(e){report.error=e.message;report.complete=false}
 finally{at.textContent=JSON.stringify(report);document.body.dataset.done='yes';if(model)await model.close()}

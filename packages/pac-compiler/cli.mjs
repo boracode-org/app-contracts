@@ -1,12 +1,24 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {compile,example} from './spec.mjs'
-const [input,output,option,designPath,...extra]=process.argv.slice(2)
+import {guardCompilation} from './intent-check.mjs'
+const [input,output,...extras]=process.argv.slice(2)
 try {
- if(!input||!output||extra.length||(option!==undefined&&(option!=='--design'||!designPath)))throw Error('Usage: node cli.mjs input.json|--example NEW_OUTPUT_DIR [--design DESIGN.md]')
+ const usage='Usage: node cli.mjs input.json|--example NEW_OUTPUT_DIR [--design DESIGN.md] [--check intent.json]'
+ if(!input||!output||extras.length%2)throw Error(usage)
+ const options=new Map()
+ for(let i=0;i<extras.length;i+=2){
+  const [k,v]=extras.slice(i,i+2)
+  if(!['--design','--check'].includes(k)||!v||v.startsWith('--')||options.has(k))throw Error(usage)
+  options.set(k,v)
+ }
+ const designPath=options.get('--design'),checkPath=options.get('--check')
  const raw=input==='--example'?null:readFileSync(input)
  if(raw&&raw.length>32768)throw Error('Spec size limit exceeded')
- const result=compile(raw?JSON.parse(raw.toString('utf8')):example)
+ const compiled=compile(raw?JSON.parse(raw.toString('utf8')):example)
+ const check=checkPath?readFileSync(checkPath):null
+ if(check&&(check.length>16384||!check.toString('utf8').trim()))throw Error('Intent file must be nonempty JSON and at most 16 KiB')
+ const result=guardCompilation(compiled,check?new TextDecoder('utf-8',{fatal:true}).decode(check):'')
  if(!result.ok)throw Error(JSON.stringify(result.diagnostics))
  if(designPath){
   const {compileDesign}=await import('./design-contract.mjs')

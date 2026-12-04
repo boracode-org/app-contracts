@@ -1,0 +1,12 @@
+{
+  "profile": "pac.intent/v1",
+  "compilerTests": 24,
+  "offline": true,
+  "mutant": "Approve and Decline have swapped destinations while structural compiler accepts both",
+  "browser": {
+    "chromium": "156.0.8078.129",
+    "independentReceiptVisible": true,
+    "validMutantBlocked": true,
+    "artifactSelectorWithheld": true
+  }
+}
