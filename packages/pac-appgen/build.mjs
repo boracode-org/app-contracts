@@ -22,6 +22,7 @@ await mkdir(out,{recursive:true})
 if(surface){
  const api=JSON.parse(artifacts['openapi.json'])
  api.paths['/api/capabilities']={get:{description:'Return the app capability graph, filtered to the current authority.',security:[{fixtureToken:[]}],responses:{200:{description:'Capability graph'}}}}
+ api.paths['/api/checkout']={post:{description:'Execute the contract-defined simulated checkout as one host transaction; same key replays the result.','x-pac-roles':[surface.product.customerRole],security:[{fixtureToken:[]}],requestBody:{required:true,content:{'application/json':{schema:{type:'object',required:['key','revision','choice'],additionalProperties:false,properties:{key:{type:'string',minLength:8,maxLength:60},revision:{type:'integer',minimum:0},choice:{enum:['approve','decline']}}}}}},responses:{200:{description:'Committed receipt or exact replay'},403:{description:'Denied role'},409:{description:'Conflict'}}}}
  api.paths['/api/proposals']={post:{description:'Draft a copy change. This never applies or deploys the change.','x-pac-roles':[surface.agent.proposalRole],security:[{fixtureToken:[]}],requestBody:{required:true,content:{'application/json':{schema:{type:'object',required:['base','field','value'],additionalProperties:false,properties:{base:{type:'string'},field:{enum:surface.agent.editable},value:{type:'string',maxLength:160}}}}}},responses:{202:{description:'Pending review draft'},403:{description:'Denied authority'}}}}
  artifacts['openapi.json']=JSON.stringify(api,null,2)+'\n'
 }

@@ -13,19 +13,21 @@ export function sqliteApp(plan,path,version){
   return row.state?JSON.parse(row.state):undefined
  }
  load()
+ function mutate(fn){
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const app=createApp(plan,{restored:load(),persist:s=>{
+    if(update.run(JSON.stringify(s),version).changes!==1)throw Error('Version changed')
+   }})
+   const r=fn(app)
+   db.exec('COMMIT')
+   return r
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
  return {
   read:()=>createApp(plan,{restored:load()}).read(),
-  dispatch(actor,id,args){
-   db.exec('BEGIN IMMEDIATE')
-   try{
-    const app=createApp(plan,{restored:load(),persist:s=>{
-     if(update.run(JSON.stringify(s),version).changes!==1)throw Error('Version changed')
-    }})
-    const r=app.dispatch(actor,id,args)
-    db.exec('COMMIT')
-    return r
-   }catch(e){db.exec('ROLLBACK');throw e}
-  },
+  dispatch:(actor,id,args)=>mutate(app=>app.dispatch(actor,id,args)),
+  checkout:(actor,product,args)=>mutate(app=>app.checkout(actor,product,args)),
   close:()=>db.close()
  }
 }

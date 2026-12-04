@@ -24,6 +24,11 @@ const server=createServer(async(req,res)=>{
  const json=(code,v)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(v))
  const host='127.0.0.1:'+server.address().port
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(403,{ok:false,code:'ORIGIN_DENIED'})
+ if(surface&&req.method==='GET'&&['/','/storefront.js','/storefront.css'].includes(req.url)){
+  const paths={'/':['index.html','text/html'],'/storefront.js':['storefront.js','text/javascript'],'/storefront.css':['storefront.css','text/css']}
+  const [name,type]=paths[req.url],html=readFileSync(new URL('./'+name,import.meta.url),'utf8')
+  return res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'"}).end(name==='index.html'?html.replace('<html lang="en">','<html lang="en" data-connected="true">'):html)
+ }
  const token=/^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization??'')?.[1]
  const role=token?roles.find(r=>timingSafeEqual(Buffer.from(token),Buffer.from(tokens[r]))):undefined
  if(!role)return json(401,{ok:false,code:'AUTH_REQUIRED'})
@@ -34,6 +39,14 @@ const server=createServer(async(req,res)=>{
   try{const p=await requestJSON(req);if(p.tooLarge)return json(413,{ok:false,code:'TOO_LARGE'})
    const r=agent.propose(role,p.body);return json(r.status,r.body)
   }catch{return json(400,{ok:false,code:'INVALID_CHANGE'})}
+ }
+ if(surface&&req.method==='POST'&&req.url==='/api/checkout'){
+  if(req.headers['content-type']!=='application/json')return json(415,{ok:false,code:'JSON_REQUIRED'})
+  try{
+   const p=await requestJSON(req);if(p.tooLarge)return json(413,{ok:false,code:'TOO_LARGE'})
+   const r=app.checkout({role,id:role},surface.product,p.body)
+   return json(r.ok?200:r.status,r)
+  }catch{return json(500,{ok:false,code:'CHECKOUT_UNAVAILABLE'})}
  }
  const action=/^\/api\/actions\/([a-z][a-z0-9_]{0,31})$/.exec(req.url)?.[1]
  if(req.method!=='POST'||!action)return json(404,{ok:false,code:'NOT_FOUND'})

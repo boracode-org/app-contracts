@@ -13,8 +13,9 @@ const err=(status,code)=>({ok:false,status,code})
 export function createApp(plan,{persist,restored}={}){
  let store=restored??{state:plan.machine.initial,revision:0,fields:Object.fromEntries(Object.entries(plan.fields).map(([k,f])=>[k,f.initial])),events:[],receipts:{}}
  const view=s=>clone({state:s.state,revision:s.revision,fields:s.fields,events:s.events})
- return {
+ const api={
   read:()=>view(store),
+  snapshotForHost:()=>clone(store),
   dispatch(actor,action,c){
    if(!actor||!own(plan.roles,actor.role)||typeof actor.id!=='string'||!actor.id)return err(403,'ACTOR_DENIED')
    if(!own(plan.actions,action))return err(404,'ACTION_NOT_FOUND')
@@ -46,4 +47,34 @@ export function createApp(plan,{persist,restored}={}){
    return clone(result)
   }
  }
+
+ api.checkout=(actor,product,req)=>{
+  if(actor.role!==product.customerRole)return err(403,'ROLE_DENIED')
+  if(!req||typeof req!=='object'||Object.keys(req).sort().join()!=='choice,key,revision'||!['approve','decline'].includes(req.choice)||typeof req.key!=='string'||!/^[a-zA-Z0-9_-]{8,60}$/.test(req.key)||!Number.isSafeInteger(req.revision)||req.revision<0)return err(400,'BAD_COMMAND')
+  const bucket=JSON.stringify(['journey',actor.id,req.key]), frozen=JSON.stringify([actor.role,req.choice,req.revision])
+  if(own(store.receipts,bucket))return store.receipts[bucket].fingerprint===frozen?clone(store.receipts[bucket].result):err(409,'KEY_REUSE')
+  const tx=createApp(plan,{restored:clone(store)})
+  const first=tx.dispatch(actor,product.checkout,{key:req.key,revision:req.revision,input:{}})
+  if(!first.ok)return first
+  let calls=0
+  const execute=action=>{
+   const rule=plan.actions[action]
+   return tx.dispatch({id:'system:'+rule.service,role:rule.roles[0]},action,{key:req.key+'_'+(++calls),revision:tx.read().revision,input:{}})
+  }
+  for(const action of (req.choice==='approve'?product.serviceSteps:product.declineSteps)){
+   const r=execute(action)
+   if(!r.ok){
+    if(r.code==='STOCK_SHORT'){const decline=execute(product.shortStep);if(!decline.ok)return decline;break}
+    return r
+   }
+  }
+  if(!plan.machine.terminal.includes(tx.read().state))return err(409,'JOURNEY_INCOMPLETE')
+  const committed=tx.snapshotForHost()
+  const result={ok:true,key:req.key,...view(committed)}
+  committed.receipts[bucket]={fingerprint:frozen,result}
+  if(persist)persist(clone(committed))
+  store=committed
+  return clone(result)
+ }
+ return api
 }

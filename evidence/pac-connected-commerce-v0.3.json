@@ -1,0 +1,20 @@
+{
+  "chromium": "158.0.8127.107",
+  "synthetic": true,
+  "connectedCustomerUi": true,
+  "serverSideRoles": true,
+  "checkoutDidNotExposeServiceCredentials": true,
+  "ackLostAfterCommit": true,
+  "requestRetriedIdentically": true,
+  "byteIdenticalReceiptAfterRestart": true,
+  "confirmedOrderSurvivedServerRestart": true,
+  "oneReservationEvent": true,
+  "onePaymentEvent": true,
+  "oneFulfillmentEvent": true,
+  "differentRoleDenied": true,
+  "keyReuseMismatchDenied": true,
+  "noBrowserLocalStorage": true,
+  "nonOriginRequests": 0,
+  "scope": "actual customer browser and durable same-origin generated Node/SQLite fixture; simulated payment, one store aggregate; not customer tenant isolation, production providers, native clients, or generated-runtime refinement",
+  "generatedRegressionTestsPassed": 152
+}
