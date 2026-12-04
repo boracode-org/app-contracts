@@ -1,0 +1,212 @@
+{
+  "experiment": "appointment intake",
+  "synthetic": true,
+  "compilerTests": 29,
+  "generatedReducerTests": 56,
+  "independentTraceChecks": 22,
+  "tlcDistinctStates": 7,
+  "tlcPassed": true,
+  "benchmarkModelUsed": false,
+  "structuralNegativeControl": "add schedule from awaiting_consent to scheduled",
+  "runtime": "shared finite-state reducer plus local role and data guard",
+  "browser": {
+    "chromium": "156.0.8078.129",
+    "viewportPx": 375,
+    "noOverflow": true,
+    "contactOrCalendarAccess": false,
+    "unauthorizedRoleDenied": true,
+    "beforeConsentDenied": true,
+    "rescheduleThenConfirm": true,
+    "terminalReopenDenied": true,
+    "structuralMutantBlockedByIntent": true,
+    "identicalCliReceipt": true
+  },
+  "intentReceipt": {
+    "schema": "pac.intent.receipt/v2",
+    "pacSha256": "a26a5756621949198e52157501ff990440572fe5e7f988822b9f7e7a555e91b4",
+    "intentSha256": "4c5980ab613ad3bfc5cf8809667e711ab44c9cceb34db75ece4140f98e109f17",
+    "scope": "Only supplied scenarios; not inferred user intent",
+    "workflow": "appointment_intake",
+    "passed": true,
+    "scenarios": [
+      {
+        "id": "consent_before_schedule",
+        "start": "draft",
+        "steps": [
+          {
+            "from": "draft",
+            "event": "schedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "draft",
+            "event": "begin",
+            "expected": "awaiting_consent",
+            "actual": "awaiting_consent",
+            "pass": true
+          },
+          {
+            "from": "awaiting_consent",
+            "event": "schedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "awaiting_consent",
+            "event": "grant",
+            "expected": "ready",
+            "actual": "ready",
+            "pass": true
+          },
+          {
+            "from": "ready",
+            "event": "schedule",
+            "expected": "scheduled",
+            "actual": "scheduled",
+            "pass": true
+          },
+          {
+            "from": "scheduled",
+            "event": "schedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "scheduled",
+            "event": "complete",
+            "expected": "completed",
+            "actual": "completed",
+            "pass": true
+          },
+          {
+            "from": "completed",
+            "event": "reschedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "id": "declining_cannot_reopen",
+        "start": "draft",
+        "steps": [
+          {
+            "from": "draft",
+            "event": "begin",
+            "expected": "awaiting_consent",
+            "actual": "awaiting_consent",
+            "pass": true
+          },
+          {
+            "from": "awaiting_consent",
+            "event": "decline",
+            "expected": "declined",
+            "actual": "declined",
+            "pass": true
+          },
+          {
+            "from": "declined",
+            "event": "grant",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "declined",
+            "event": "schedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "id": "rebook_requires_confirmation",
+        "start": "draft",
+        "steps": [
+          {
+            "from": "draft",
+            "event": "begin",
+            "expected": "awaiting_consent",
+            "actual": "awaiting_consent",
+            "pass": true
+          },
+          {
+            "from": "awaiting_consent",
+            "event": "grant",
+            "expected": "ready",
+            "actual": "ready",
+            "pass": true
+          },
+          {
+            "from": "ready",
+            "event": "schedule",
+            "expected": "scheduled",
+            "actual": "scheduled",
+            "pass": true
+          },
+          {
+            "from": "scheduled",
+            "event": "reschedule",
+            "expected": "ready",
+            "actual": "ready",
+            "pass": true
+          },
+          {
+            "from": "ready",
+            "event": "complete",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "ready",
+            "event": "schedule",
+            "expected": "scheduled",
+            "actual": "scheduled",
+            "pass": true
+          },
+          {
+            "from": "scheduled",
+            "event": "cancel",
+            "expected": "cancelled",
+            "actual": "cancelled",
+            "pass": true
+          },
+          {
+            "from": "cancelled",
+            "event": "schedule",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          }
+        ]
+      },
+      {
+        "id": "unknown_command",
+        "start": "draft",
+        "steps": [
+          {
+            "from": "draft",
+            "event": "not_a_capability",
+            "expected": null,
+            "actual": null,
+            "pass": true
+          },
+          {
+            "from": "draft",
+            "event": "begin",
+            "expected": "awaiting_consent",
+            "actual": "awaiting_consent",
+            "pass": true
+          }
+        ]
+      }
+    ]
+  }
+}

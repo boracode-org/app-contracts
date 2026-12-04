@@ -26,6 +26,43 @@ async function run(){
  wc.setWindowOpenHandler(()=>({action:'deny'}))
  wc.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false))
  wc.session.webRequest.onBeforeRequest((info,cb)=>cb({cancel:!info.url.startsWith(origin+'/')&&!info.url.startsWith('blob:'+origin+'/')}))
+ if(process.env.PAC_GPU_ENTRY==='appointment'){
+  const js=code=>wc.executeJavaScript(code)
+  const until=async code=>{
+   for(let i=0;i<100;i++){if(await js(code))return;await new Promise(r=>setTimeout(r,60))}
+   throw Error('Appointment UI check expired: '+await js('document.querySelector("#action-result")?.textContent'))
+  }
+  const click=t=>js('[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(t)+').click()')
+  const value=(id,v)=>js('{const e=document.getElementById('+JSON.stringify(id)+');e.value='+JSON.stringify(v)+';e.dispatchEvent(new Event("change",{bubbles:true}))}')
+  const state=s=>until('document.getElementById("appointment-state")?.textContent==='+JSON.stringify(s))
+  const status=s=>until('document.getElementById("action-result")?.textContent.includes('+JSON.stringify(s)+')')
+  await win.loadURL(origin+'/appointment.html')
+  wc.debugger.attach('1.3')
+  await wc.debugger.sendCommand('Emulation.setDeviceMetricsOverride',{width:375,height:760,deviceScaleFactor:1,mobile:false})
+  await until('document.getElementById("fixture-check")?.textContent.includes("22 independent checkpoints passed")')
+  await state('Draft')
+  await click('Confirm appointment');await status('This role cannot')
+  await click('Start intake');await state('Waiting for consent')
+  await value('demo-role','scheduler');await click('Confirm appointment');await status('not allowed at this stage')
+  await value('demo-role','intake');await click('Grant consent');await state('Ready to schedule')
+  await value('demo-role','scheduler');await click('Confirm appointment');await state('Scheduled')
+  await until('document.getElementById("booked-visit")?.textContent.includes("Morning")')
+  await click('Reschedule');await state('Ready to schedule')
+  await until('document.getElementById("booked-visit")?.textContent.includes("No visit scheduled")')
+  await value('demo-slot','afternoon');await click('Confirm appointment');await state('Scheduled')
+  await until('document.getElementById("booked-visit")?.textContent.includes("Afternoon")')
+  await click('Mark complete');await state('Completed')
+  await click('Reschedule');await status('not allowed at this stage')
+  await click('Test consent bypass')
+  await until('document.getElementById("mutant-result")?.textContent.includes("Structural lint passed. Intent check blocked export.")')
+  const browser=await js('[...document.querySelectorAll("pre")].map(x=>x.textContent).find(x=>x.includes("pac.intent.receipt/v2"))')
+  assert.equal(browser,await readFile(process.env.PAC_INTENT_CLI_RECEIPT,'utf8'))
+  assert.equal(await js('innerWidth===375 && document.documentElement.scrollWidth<=375'),true)
+  const receipt={chromium:process.versions.chrome,viewportPx:375,noOverflow:true,contactOrCalendarAccess:false,unauthorizedRoleDenied:true,beforeConsentDenied:true,rescheduleThenConfirm:true,terminalReopenDenied:true,structuralMutantBlockedByIntent:true,identicalCliReceipt:true}
+  await writeFile(PAC_GPU_RECEIPT,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'})
+  console.log(JSON.stringify(receipt))
+  return
+ }
  if(process.env.PAC_GPU_ENTRY==='intent-ui'){
   const js=code=>wc.executeJavaScript(code)
   const until=async code=>{

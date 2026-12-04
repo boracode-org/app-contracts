@@ -18,4 +18,4 @@ const themes={
   return 'export default '+JSON.stringify(packs)
  }
 }
-export default defineConfig({plugins:[themes],root:resolve('./'),base:'./',build:{outDir:process.env.PAC_COMPILER_DIST||resolve('../../dist/compiler/'),emptyOutDir:false,rollupOptions:{input:process.env.PAC_BENCH==='1'?{page:resolve('page.html'),bench:resolve('bench.html'),optimize:resolve('optimize.html'),gpu:resolve('gpu-bench.html'),review:resolve('review-bench.html')}:{page:resolve('page.html')}}}})
+export default defineConfig({plugins:[themes],root:resolve('./'),base:'./',build:{outDir:process.env.PAC_COMPILER_DIST||resolve('../../dist/compiler/'),emptyOutDir:false,rollupOptions:{input:process.env.PAC_BENCH==='1'?{page:resolve('page.html'),appointment:resolve('appointment.html'),bench:resolve('bench.html'),optimize:resolve('optimize.html'),gpu:resolve('gpu-bench.html'),review:resolve('review-bench.html')}:{page:resolve('page.html'),appointment:resolve('appointment.html')}}}})

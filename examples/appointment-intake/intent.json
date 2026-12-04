@@ -1,0 +1,125 @@
+{
+  "schema": "pac.intent/v1",
+  "events": [
+    "begin",
+    "grant",
+    "decline",
+    "schedule",
+    "cancel",
+    "reschedule",
+    "complete"
+  ],
+  "unknownEvents": [
+    "not_a_capability"
+  ],
+  "scenarios": [
+    {
+      "id": "consent_before_schedule",
+      "steps": [
+        [
+          "schedule",
+          null
+        ],
+        [
+          "begin",
+          "awaiting_consent"
+        ],
+        [
+          "schedule",
+          null
+        ],
+        [
+          "grant",
+          "ready"
+        ],
+        [
+          "schedule",
+          "scheduled"
+        ],
+        [
+          "schedule",
+          null
+        ],
+        [
+          "complete",
+          "completed"
+        ],
+        [
+          "reschedule",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "declining_cannot_reopen",
+      "steps": [
+        [
+          "begin",
+          "awaiting_consent"
+        ],
+        [
+          "decline",
+          "declined"
+        ],
+        [
+          "grant",
+          null
+        ],
+        [
+          "schedule",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "rebook_requires_confirmation",
+      "steps": [
+        [
+          "begin",
+          "awaiting_consent"
+        ],
+        [
+          "grant",
+          "ready"
+        ],
+        [
+          "schedule",
+          "scheduled"
+        ],
+        [
+          "reschedule",
+          "ready"
+        ],
+        [
+          "complete",
+          null
+        ],
+        [
+          "schedule",
+          "scheduled"
+        ],
+        [
+          "cancel",
+          "cancelled"
+        ],
+        [
+          "schedule",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "unknown_command",
+      "steps": [
+        [
+          "not_a_capability",
+          null
+        ],
+        [
+          "begin",
+          "awaiting_consent"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "schema": "pac.machine/v1",
+  "id": "appointment_intake",
+  "initial": "draft",
+  "states": [
+    "draft",
+    "awaiting_consent",
+    "ready",
+    "scheduled",
+    "declined",
+    "cancelled",
+    "completed"
+  ],
+  "terminal": [
+    "declined",
+    "cancelled",
+    "completed"
+  ],
+  "edges": [
+    [
+      "draft",
+      "begin",
+      "awaiting_consent"
+    ],
+    [
+      "awaiting_consent",
+      "grant",
+      "ready"
+    ],
+    [
+      "awaiting_consent",
+      "decline",
+      "declined"
+    ],
+    [
+      "ready",
+      "schedule",
+      "scheduled"
+    ],
+    [
+      "ready",
+      "cancel",
+      "cancelled"
+    ],
+    [
+      "scheduled",
+      "reschedule",
+      "ready"
+    ],
+    [
+      "scheduled",
+      "cancel",
+      "cancelled"
+    ],
+    [
+      "scheduled",
+      "complete",
+      "completed"
+    ]
+  ]
+}

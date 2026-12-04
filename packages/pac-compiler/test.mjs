@@ -56,3 +56,5 @@ test('model cannot substitute an action, even one otherwise allowed',()=>{
 import './transition-review.test.mjs'
 import './checkpoint-download.test.mjs'
 import './intent-check.test.mjs'
+
+import './appointment.test.mjs'
