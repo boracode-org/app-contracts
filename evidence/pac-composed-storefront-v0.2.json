@@ -1,0 +1,70 @@
+{
+  "chromium": "158.0.8127.107",
+  "viewport": 390,
+  "products": 3,
+  "importedContracts": 8,
+  "importDriftRejected": true,
+  "cycleRejected": true,
+  "collisionRejected": true,
+  "pathTraversalRejected": true,
+  "transitiveImportDeduplicated": true,
+  "searchAndDetails": true,
+  "multiSkuCart": true,
+  "cartSurvivesReload": true,
+  "checkoutBusyFeedback": true,
+  "approvalAndDecline": true,
+  "orderHistorySurvivesReset": true,
+  "fulfilledStockPersistsIntoNewBag": true,
+  "debugSeparate": true,
+  "reducedMotion": true,
+  "focusMovesToHeading": true,
+  "liveCartAnnouncement": true,
+  "capabilityRoleFiltered": true,
+  "proposalReviewerOnly": true,
+  "proposalDidNotApply": true,
+  "realMcpRoleFiltered": true,
+  "persistentHostSurvivesRestart": true,
+  "scope": "three-product synthetic storefront, standalone Chromium and independent loopback Node/SQLite host; not production eShop parity",
+  "generatedTestsPassed": 152,
+  "tlaDistinctStates": 322128,
+  "tlaBound": "one aggregate; 8 revisions, 6 keys per role",
+  "leanDafnyScope": "prior per-SKU inventory arithmetic proofs, not a new full refinement proof",
+  "composition": {
+    "rootSha256": "7306f79fae91c74358996f6b5bc7992ba1b8366f709fae62b44d0b6f06e2856c",
+    "imports": [
+      {
+        "path": "contracts/identity.json",
+        "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+      },
+      {
+        "path": "contracts/basket.json",
+        "sha256": "2a4faef65102f7e914cc12ce41e229a21ebb8b032446fa177d6b1bc45eabfaec"
+      },
+      {
+        "path": "contracts/catalog.json",
+        "sha256": "fd7ba6205a2f4d1e6fab33aac6b9f4031577907ad0d1ed5594b8e1f8b1511a25"
+      },
+      {
+        "path": "contracts/payment.json",
+        "sha256": "622a2e6445eb7e2b49abb2da3eb559a2509fa39ef1e00fc40b4727c24beded25"
+      },
+      {
+        "path": "contracts/ordering.json",
+        "sha256": "52d6cf1a59846c683e892e0f36f4bb619fb5a00661e9dec0576947291977ccb6"
+      },
+      {
+        "path": "contracts/workflow.json",
+        "sha256": "1df3faf9784622304e5d008072c41e5a5278f0d9fa76a1dfe3e4376e75b64f80"
+      },
+      {
+        "path": "contracts/storefront.json",
+        "sha256": "f00d26ce6f3307596e2889b471ffd1d32434fce7cfa6b8e8076616a831235a6f"
+      },
+      {
+        "path": "contracts/agent.json",
+        "sha256": "1373a1d694e60ffca90cf241990c58801d0141585cfb3dcbee2c99af62380a55"
+      }
+    ]
+  },
+  "screenshotSha256": "74e85c673dcea69ad0b3403b4846a51fc35e42b64f738ddfaf0e6f2ed353cdb0"
+}

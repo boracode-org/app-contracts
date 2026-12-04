@@ -25,9 +25,9 @@ function typeOf(x,scope,depth=0){
  check(Array.isArray(x)&&typeof x[0]==='string','invalid expression')
  const [op,a,b]=x
  if(['field','arg'].includes(op)){check(x.length===2&&own(scope[op],a),'unknown expression path');return scope[op][a].type}
- check(x.length===3&&['add','sub','gte','gt','eq'].includes(op),'invalid operator')
+ check(x.length===3&&['add','sub','gte','gt','eq','or'].includes(op),'invalid operator')
  const l=typeOf(a,scope,depth+1),r=typeOf(b,scope,depth+1)
- check(l===r&&(op==='eq'||l==='integer'),'incompatible expression operands')
+ check(l===r&&(op==='eq'||(op==='or'?l==='boolean':l==='integer')),'incompatible expression operands')
  return ['add','sub'].includes(op)?'integer':'boolean'
 }
 export function compileApp(source){

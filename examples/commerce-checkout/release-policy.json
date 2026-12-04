@@ -1,15 +1,104 @@
 {
-  "profile":"synthetic_only",
-  "effects":{
-    "add":{"service":"basket","roles":["shopper"],"data":"synthetic"},
-    "checkout":{"service":"ordering","roles":["shopper"],"data":"synthetic"},
-    "reserve":{"service":"catalog","roles":["stock_operator"],"data":"synthetic"},
-    "stock_short":{"service":"catalog","roles":["stock_operator"],"data":"synthetic"},
-    "approve":{"service":"payment","roles":["payment_operator"],"data":"synthetic"},
-    "decline":{"service":"payment","roles":["payment_operator"],"data":"synthetic"},
-    "release":{"service":"catalog","roles":["stock_operator"],"data":"synthetic"},
-    "pack":{"service":"catalog","roles":["stock_operator"],"data":"synthetic"},
-    "fulfill":{"service":"ordering","roles":["order_operator"],"data":"synthetic"}
+  "profile": "synthetic_only",
+  "effects": {
+    "add": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "checkout": {
+      "service": "ordering",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "reserve": {
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "data": "synthetic"
+    },
+    "stock_short": {
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "data": "synthetic"
+    },
+    "approve": {
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "data": "synthetic"
+    },
+    "decline": {
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "data": "synthetic"
+    },
+    "release": {
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "data": "synthetic"
+    },
+    "pack": {
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "data": "synthetic"
+    },
+    "fulfill": {
+      "service": "ordering",
+      "roles": [
+        "order_operator"
+      ],
+      "data": "synthetic"
+    },
+    "remove": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "add_pouch": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "remove_pouch": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "add_bottle": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    },
+    "remove_bottle": {
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "data": "synthetic"
+    }
   },
-  "agentExecution":"off"
+  "agentExecution": "off"
 }

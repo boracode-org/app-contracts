@@ -1,0 +1,91 @@
+{
+  "schema": "pac.fragment/v1",
+  "imports": [
+    {
+      "path": "identity.json",
+      "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+    }
+  ],
+  "services": {
+    "ordering": "Ordering"
+  },
+  "fields": {},
+  "actions": {
+    "checkout": {
+      "label": "Check out",
+      "service": "ordering",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "or",
+            [
+              "or",
+              [
+                "gt",
+                [
+                  "field",
+                  "quantity"
+                ],
+                0
+              ],
+              [
+                "gt",
+                [
+                  "field",
+                  "quantity_pouch"
+                ],
+                0
+              ]
+            ],
+            [
+              "gt",
+              [
+                "field",
+                "quantity_bottle"
+              ],
+              0
+            ]
+          ],
+          "code": "EMPTY_BASKET"
+        }
+      ],
+      "set": {},
+      "emit": "checkout_requested"
+    },
+    "fulfill": {
+      "label": "Confirm fulfillment",
+      "service": "ordering",
+      "roles": [
+        "order_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "field",
+            "paid"
+          ],
+          "code": "PAYMENT_REQUIRED"
+        }
+      ],
+      "set": {},
+      "emit": "order_fulfilled"
+    }
+  },
+  "edges": [
+    [
+      "basket",
+      "checkout",
+      "awaiting_stock"
+    ],
+    [
+      "packed",
+      "fulfill",
+      "completed"
+    ]
+  ]
+}

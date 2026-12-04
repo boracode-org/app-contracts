@@ -6,7 +6,7 @@ function expr(x,f,inputs){
  if(op==='field')return f[l]
  if(op==='arg')return inputs[l]
  const a=expr(l,f,inputs),b=expr(r,f,inputs)
- switch(op){case 'eq':return a===b;case 'gt':return a>b;case 'gte':return a>=b;case 'add':return a+b;case 'sub':return a-b;default:throw Error('Unrecognized opcode')}
+ switch(op){case 'eq':return a===b;case 'or':return a||b;case 'gt':return a>b;case 'gte':return a>=b;case 'add':return a+b;case 'sub':return a-b;default:throw Error('Unrecognized opcode')}
 }
 const clone=structuredClone
 const err=(status,code)=>({ok:false,status,code})

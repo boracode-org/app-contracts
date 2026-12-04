@@ -6,7 +6,7 @@ function expression(x){
  const [op,a,b]=x
  if(op==='field')return 'f_'+a
  if(op==='arg')return 'arg_'+a
- const operators={eq:'=',gt:'>',gte:'>=',add:'+',sub:'-'}
+ const operators={eq:'=',gt:'>',gte:'>=',or:'\\/',add:'+',sub:'-'}
  return '('+expression(a)+' '+operators[op]+' '+expression(b)+')'
 }
 export function formalArtifacts(plan){

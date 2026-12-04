@@ -1,0 +1,337 @@
+{
+  "schema": "pac.fragment/v1",
+  "imports": [
+    {
+      "path": "identity.json",
+      "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+    }
+  ],
+  "services": {
+    "catalog": "Catalog and stock"
+  },
+  "fields": {
+    "stock": {
+      "type": "integer",
+      "min": 0,
+      "max": 3,
+      "initial": 3,
+      "label": "Units in stock",
+      "owner": "catalog"
+    },
+    "reserved": {
+      "type": "integer",
+      "min": 0,
+      "max": 3,
+      "initial": 0,
+      "label": "Units reserved",
+      "owner": "catalog"
+    },
+    "stock_pouch": {
+      "type": "integer",
+      "min": 0,
+      "max": 5,
+      "initial": 5,
+      "label": "Available The Ridge Pouch",
+      "owner": "catalog"
+    },
+    "reserved_pouch": {
+      "type": "integer",
+      "min": 0,
+      "max": 5,
+      "initial": 0,
+      "label": "Reserved The Ridge Pouch",
+      "owner": "catalog"
+    },
+    "stock_bottle": {
+      "type": "integer",
+      "min": 0,
+      "max": 4,
+      "initial": 4,
+      "label": "Available The Summit Flask",
+      "owner": "catalog"
+    },
+    "reserved_bottle": {
+      "type": "integer",
+      "min": 0,
+      "max": 4,
+      "initial": 0,
+      "label": "Reserved The Summit Flask",
+      "owner": "catalog"
+    }
+  },
+  "actions": {
+    "reserve": {
+      "label": "Reserve stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gte",
+            [
+              "field",
+              "stock"
+            ],
+            [
+              "field",
+              "quantity"
+            ]
+          ],
+          "code": "STOCK_SHORT"
+        },
+        {
+          "rule": [
+            "gte",
+            [
+              "field",
+              "stock_pouch"
+            ],
+            [
+              "field",
+              "quantity_pouch"
+            ]
+          ],
+          "code": "STOCK_SHORT"
+        },
+        {
+          "rule": [
+            "gte",
+            [
+              "field",
+              "stock_bottle"
+            ],
+            [
+              "field",
+              "quantity_bottle"
+            ]
+          ],
+          "code": "STOCK_SHORT"
+        }
+      ],
+      "set": {
+        "stock": [
+          "sub",
+          [
+            "field",
+            "stock"
+          ],
+          [
+            "field",
+            "quantity"
+          ]
+        ],
+        "reserved": [
+          "field",
+          "quantity"
+        ],
+        "stock_pouch": [
+          "sub",
+          [
+            "field",
+            "stock_pouch"
+          ],
+          [
+            "field",
+            "quantity_pouch"
+          ]
+        ],
+        "reserved_pouch": [
+          "field",
+          "quantity_pouch"
+        ],
+        "stock_bottle": [
+          "sub",
+          [
+            "field",
+            "stock_bottle"
+          ],
+          [
+            "field",
+            "quantity_bottle"
+          ]
+        ],
+        "reserved_bottle": [
+          "field",
+          "quantity_bottle"
+        ]
+      },
+      "emit": "stock_reserved"
+    },
+    "stock_short": {
+      "label": "Report stock unavailable",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "or",
+            [
+              "or",
+              [
+                "gt",
+                [
+                  "field",
+                  "quantity"
+                ],
+                [
+                  "field",
+                  "stock"
+                ]
+              ],
+              [
+                "gt",
+                [
+                  "field",
+                  "quantity_pouch"
+                ],
+                [
+                  "field",
+                  "stock_pouch"
+                ]
+              ]
+            ],
+            [
+              "gt",
+              [
+                "field",
+                "quantity_bottle"
+              ],
+              [
+                "field",
+                "stock_bottle"
+              ]
+            ]
+          ],
+          "code": "STOCK_AVAILABLE"
+        }
+      ],
+      "set": {},
+      "emit": "stock_unavailable"
+    },
+    "release": {
+      "label": "Release reserved stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "stock": [
+          "add",
+          [
+            "field",
+            "stock"
+          ],
+          [
+            "field",
+            "reserved"
+          ]
+        ],
+        "reserved": 0,
+        "stock_pouch": [
+          "add",
+          [
+            "field",
+            "stock_pouch"
+          ],
+          [
+            "field",
+            "reserved_pouch"
+          ]
+        ],
+        "reserved_pouch": 0,
+        "stock_bottle": [
+          "add",
+          [
+            "field",
+            "stock_bottle"
+          ],
+          [
+            "field",
+            "reserved_bottle"
+          ]
+        ],
+        "reserved_bottle": 0
+      },
+      "emit": "reservation_released"
+    },
+    "pack": {
+      "label": "Pack reserved stock",
+      "service": "catalog",
+      "roles": [
+        "stock_operator"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "or",
+            [
+              "or",
+              [
+                "gt",
+                [
+                  "field",
+                  "reserved"
+                ],
+                0
+              ],
+              [
+                "gt",
+                [
+                  "field",
+                  "reserved_pouch"
+                ],
+                0
+              ]
+            ],
+            [
+              "gt",
+              [
+                "field",
+                "reserved_bottle"
+              ],
+              0
+            ]
+          ],
+          "code": "NO_RESERVATION"
+        }
+      ],
+      "set": {
+        "reserved": 0,
+        "reserved_pouch": 0,
+        "reserved_bottle": 0
+      },
+      "emit": "order_packed"
+    }
+  },
+  "edges": [
+    [
+      "awaiting_stock",
+      "reserve",
+      "reserved"
+    ],
+    [
+      "awaiting_stock",
+      "stock_short",
+      "stock_short"
+    ],
+    [
+      "declined",
+      "release",
+      "cancelled"
+    ],
+    [
+      "paid",
+      "pack",
+      "packed"
+    ]
+  ]
+}

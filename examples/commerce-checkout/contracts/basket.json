@@ -1,0 +1,264 @@
+{
+  "schema": "pac.fragment/v1",
+  "imports": [
+    {
+      "path": "identity.json",
+      "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+    }
+  ],
+  "services": {
+    "basket": "Basket"
+  },
+  "fields": {
+    "quantity": {
+      "type": "integer",
+      "min": 0,
+      "max": 20,
+      "initial": 0,
+      "label": "Basket items",
+      "owner": "basket"
+    },
+    "quantity_pouch": {
+      "type": "integer",
+      "min": 0,
+      "max": 20,
+      "initial": 0,
+      "label": "The Ridge Pouch in bag",
+      "owner": "basket"
+    },
+    "quantity_bottle": {
+      "type": "integer",
+      "min": 0,
+      "max": 20,
+      "initial": 0,
+      "label": "The Summit Flask in bag",
+      "owner": "basket"
+    }
+  },
+  "actions": {
+    "add": {
+      "label": "Add one travel bag",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            20,
+            [
+              "field",
+              "quantity"
+            ]
+          ],
+          "code": "BASKET_LIMIT"
+        }
+      ],
+      "set": {
+        "quantity": [
+          "add",
+          [
+            "field",
+            "quantity"
+          ],
+          1
+        ]
+      },
+      "emit": "basket_updated"
+    },
+    "remove": {
+      "label": "Remove one travel bag",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "quantity"
+            ],
+            0
+          ],
+          "code": "EMPTY_BASKET"
+        }
+      ],
+      "set": {
+        "quantity": [
+          "sub",
+          [
+            "field",
+            "quantity"
+          ],
+          1
+        ]
+      },
+      "emit": "basket_item_removed"
+    },
+    "add_pouch": {
+      "label": "Add The Ridge Pouch",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            20,
+            [
+              "field",
+              "quantity_pouch"
+            ]
+          ],
+          "code": "BASKET_LIMIT"
+        }
+      ],
+      "set": {
+        "quantity_pouch": [
+          "add",
+          [
+            "field",
+            "quantity_pouch"
+          ],
+          1
+        ]
+      },
+      "emit": "add_pouch_applied"
+    },
+    "remove_pouch": {
+      "label": "Remove The Ridge Pouch",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "quantity_pouch"
+            ],
+            0
+          ],
+          "code": "EMPTY_BASKET"
+        }
+      ],
+      "set": {
+        "quantity_pouch": [
+          "add",
+          [
+            "field",
+            "quantity_pouch"
+          ],
+          -1
+        ]
+      },
+      "emit": "remove_pouch_applied"
+    },
+    "add_bottle": {
+      "label": "Add The Summit Flask",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            20,
+            [
+              "field",
+              "quantity_bottle"
+            ]
+          ],
+          "code": "BASKET_LIMIT"
+        }
+      ],
+      "set": {
+        "quantity_bottle": [
+          "add",
+          [
+            "field",
+            "quantity_bottle"
+          ],
+          1
+        ]
+      },
+      "emit": "add_bottle_applied"
+    },
+    "remove_bottle": {
+      "label": "Remove The Summit Flask",
+      "service": "basket",
+      "roles": [
+        "shopper"
+      ],
+      "input": {},
+      "checks": [
+        {
+          "rule": [
+            "gt",
+            [
+              "field",
+              "quantity_bottle"
+            ],
+            0
+          ],
+          "code": "EMPTY_BASKET"
+        }
+      ],
+      "set": {
+        "quantity_bottle": [
+          "add",
+          [
+            "field",
+            "quantity_bottle"
+          ],
+          -1
+        ]
+      },
+      "emit": "remove_bottle_applied"
+    }
+  },
+  "edges": [
+    [
+      "basket",
+      "add",
+      "basket"
+    ],
+    [
+      "basket",
+      "remove",
+      "basket"
+    ],
+    [
+      "basket",
+      "add_pouch",
+      "basket"
+    ],
+    [
+      "basket",
+      "remove_pouch",
+      "basket"
+    ],
+    [
+      "basket",
+      "add_bottle",
+      "basket"
+    ],
+    [
+      "basket",
+      "remove_bottle",
+      "basket"
+    ]
+  ]
+}

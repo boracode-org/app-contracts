@@ -56,7 +56,7 @@ try{
  if(!PAC_PLAYWRIGHT_MODULE||!PAC_CHROMIUM)throw Error('Browser evidence requires the configured Chromium runner')
  const {chromium}=await import(pathToFileURL(resolve(PAC_PLAYWRIGHT_MODULE)))
  files=createServer(async(req,res)=>{
-  const [path,type]=({'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/app.css':['app.css','text/css']})[req.url]??[]
+  const [path,type]=({'/':['debug.html','text/html'],'/app.js':['app.js','text/javascript'],'/app.css':['app.css','text/css']})[req.url]??[]
   if(!path)return res.writeHead(404).end()
   res.writeHead(200,{'Content-Type':type}).end(await readFile(resolve(out,path)))
  })

@@ -1,0 +1,60 @@
+{
+  "schema": "pac.fragment/v1",
+  "imports": [
+    {
+      "path": "identity.json",
+      "sha256": "969075eca3b3e411f21887b55f7c0de2f543eb2fc02031a7059b8c7672aaefef"
+    }
+  ],
+  "services": {
+    "payment": "Simulated payment"
+  },
+  "fields": {
+    "paid": {
+      "type": "boolean",
+      "initial": false,
+      "label": "Payment approved",
+      "owner": "payment"
+    }
+  },
+  "actions": {
+    "approve": {
+      "label": "Simulate payment approval",
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "paid": true
+      },
+      "emit": "payment_approved"
+    },
+    "decline": {
+      "label": "Simulate payment decline",
+      "service": "payment",
+      "roles": [
+        "payment_operator"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "paid": false
+      },
+      "emit": "payment_declined"
+    }
+  },
+  "edges": [
+    [
+      "reserved",
+      "approve",
+      "paid"
+    ],
+    [
+      "reserved",
+      "decline",
+      "declined"
+    ]
+  ]
+}

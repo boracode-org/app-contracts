@@ -1,0 +1,17 @@
+{
+  "schema": "pac.fragment/v1",
+  "agent": {
+    "name": "Trail Supply assistant",
+    "read": [
+      "capabilities",
+      "state"
+    ],
+    "proposalRole": "maintainer",
+    "editable": [
+      "hero",
+      "tagline"
+    ],
+    "execution": "host_authorized",
+    "externalConnections": []
+  }
+}

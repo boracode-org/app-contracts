@@ -1,0 +1,99 @@
+{
+  "schema": "pac.fragment/v1",
+  "product": {
+    "brand": "Trail Supply",
+    "hero": "Pack light. Go far.",
+    "tagline": "Purposeful gear for unplanned days.",
+    "customerRole": "shopper",
+    "checkout": "checkout",
+    "serviceSteps": [
+      "reserve",
+      "approve",
+      "pack",
+      "fulfill"
+    ],
+    "declineSteps": [
+      "reserve",
+      "decline",
+      "release"
+    ],
+    "shortStep": "stock_short",
+    "surfaces": [
+      "catalog",
+      "bag",
+      "checkout",
+      "order",
+      "order_status"
+    ],
+    "design": {
+      "background": "#f5f0e7",
+      "ink": "#1b2921",
+      "accent": "#325742",
+      "paper": "#fffdf7"
+    },
+    "products": [
+      {
+        "id": "wayfarer",
+        "name": "The Wayfarer 28",
+        "group": "Travel / Carry-on",
+        "description": "A compact carry-on with room for the everyday essentials and the occasional detour.",
+        "details": [
+          "28 L capacity",
+          "Padded laptop sleeve",
+          "Water-resistant shell"
+        ],
+        "priceMinor": 8900,
+        "currency": "USD",
+        "art": "bag",
+        "quantity": "quantity",
+        "stock": "stock",
+        "add": "add",
+        "remove": "remove"
+      },
+      {
+        "id": "pouch",
+        "name": "The Ridge Pouch",
+        "group": "Organizers",
+        "description": "Compact storage for cables, maps and the everyday small essentials.",
+        "details": [
+          "Carry-friendly size",
+          "Durable finish",
+          "Easy to clean"
+        ],
+        "priceMinor": 2800,
+        "currency": "USD",
+        "art": "pouch",
+        "quantity": "quantity_pouch",
+        "stock": "stock_pouch",
+        "add": "add_pouch",
+        "remove": "remove_pouch"
+      },
+      {
+        "id": "bottle",
+        "name": "The Summit Flask",
+        "group": "Hydration",
+        "description": "A double-wall steel flask sized for the side pocket.",
+        "details": [
+          "Carry-friendly size",
+          "Durable finish",
+          "Easy to clean"
+        ],
+        "priceMinor": 3400,
+        "currency": "USD",
+        "art": "bottle",
+        "quantity": "quantity_bottle",
+        "stock": "stock_bottle",
+        "add": "add_bottle",
+        "remove": "remove_bottle"
+      }
+    ],
+    "interaction": {
+      "motionMs": 180,
+      "settleMs": 220,
+      "easing": "cubic-bezier(.22,.72,.24,1)",
+      "respectReducedMotion": true,
+      "focusOnRoute": true,
+      "announceCart": true
+    }
+  }
+}

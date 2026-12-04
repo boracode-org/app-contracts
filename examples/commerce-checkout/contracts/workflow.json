@@ -1,0 +1,14 @@
+{
+  "schema": "pac.fragment/v1",
+  "states": [
+    "basket",
+    "awaiting_stock",
+    "reserved",
+    "paid",
+    "stock_short",
+    "declined",
+    "completed",
+    "cancelled",
+    "packed"
+  ]
+}
