@@ -1,0 +1,49 @@
+{
+  "browser": "156.0.8078.129",
+  "sandbox": true,
+  "nextDocumentUsesNewWorker": true,
+  "transport": "Electron static protocol; no TCP/HTTP server",
+  "sameOriginAssets": [
+    "/",
+    "/profile.wasm",
+    "/smoke.js",
+    "/wasm_exec.js",
+    "/worker.js"
+  ],
+  "nonOriginAttempts": 0,
+  "unexpectedHttpRequests": [],
+  "phases": [
+    {
+      "mode": "dedicated-worker-go-wasm-indexeddb",
+      "phase": "?write",
+      "healthMs": 165.5,
+      "checks": [
+        "Go WASM Worker health 204",
+        "missing state returns 204",
+        "atomic two-record batch committed",
+        "read back round trip",
+        "stored null differs from missing",
+        "invalid batch leaves no partial writes",
+        "denied /v1.0/state/postgres/test",
+        "denied /v1.0/secrets/local/secret",
+        "denied /v1.0/invoke/remote/method/execute",
+        "denied /v1.0/bindings/remote",
+        "denied /v1.0/publish/remote/topic",
+        "denied https://blocked.invalid/v1.0/healthz"
+      ],
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.129 Electron/45.6.1 Safari/537.36"
+    },
+    {
+      "mode": "dedicated-worker-go-wasm-indexeddb",
+      "phase": "?reload",
+      "healthMs": 115.1,
+      "checks": [
+        "Go WASM Worker health 204",
+        "reload phase URL",
+        "state survives full document reload into fresh Worker",
+        "delete isolated test record"
+      ],
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.129 Electron/45.6.1 Safari/537.36"
+    }
+  ]
+}
