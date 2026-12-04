@@ -118,15 +118,15 @@ export function built(kind,alter){
   assert.equal(result.status,0,result.stderr);
   return fixture;
 }
-export async function launch(kind,setup=built(kind)){
-  const store=join(setup.folder,'fixture.sqlite');
+export async function launch(kind,setup=built(kind),options={}){
+  const store=options.store??join(setup.folder,'fixture.sqlite');
   const runtime=await import(pathToFileURL(join(setup.output,'command-sqlite.mjs')));
-  runtime.createSQLiteCommandFixture(read(join(setup.output,'query-plan.json')),read(join(setup.output,'command-plan.json')),setup.snapshot,store);
+  if(!options.store)runtime.createSQLiteCommandFixture(read(join(setup.output,'query-plan.json')),read(join(setup.output,'command-plan.json')),setup.snapshot,store);
   const roles=Object.keys(read(join(setup.output,'app.generated.json')).roles);
-  const token=randomBytes(24).toString('hex');
+  const token=options.token??randomBytes(24).toString('hex');
   const child=spawn(process.execPath,[join(setup.output,'server.mjs')],{env:{
     PATH:process.env.PATH,PAC_ENABLE_ENTITY_COMMANDS:'synthetic',PAC_QUERY_DB:store,
-    PAC_QUERY_PRINCIPALS:JSON.stringify([{...actors[kind],token}]),
+    PAC_QUERY_PRINCIPALS:JSON.stringify([{...(options.actor??actors[kind]),token}]),
     PAC_APP_TOKENS:JSON.stringify(Object.fromEntries(roles.map(role=>[role,randomBytes(24).toString('hex')])))
   },stdio:['ignore','pipe','pipe']});
   const port=await new Promise((resolve,reject)=>{

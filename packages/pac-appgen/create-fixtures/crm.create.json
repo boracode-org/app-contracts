@@ -1,0 +1,68 @@
+{
+  "schema": "pac.command-profile/v1",
+  "id": "new_contact_commands",
+  "commands": {
+    "create_account_contact": {
+      "roles": [
+        "representative"
+      ],
+      "records": {
+        "account": {
+          "entity": "account",
+          "scope": {
+            "kind": "owner",
+            "field": "owner"
+          }
+        }
+      },
+      "input": {
+        "name": {
+          "type": "text",
+          "maxLength": 60
+        },
+        "note": {
+          "type": "text",
+          "maxLength": 120
+        }
+      },
+      "before": [],
+      "set": {
+        "account": {}
+      },
+      "create": {
+        "entity": "contact",
+        "owner": "owner",
+        "fields": {
+          "account_id": {
+            "record": "account",
+            "field": "id"
+          },
+          "name": {
+            "arg": "name"
+          },
+          "note": {
+            "arg": "note"
+          },
+          "status": {
+            "value": "new"
+          }
+        },
+        "nonblank": [
+          "name"
+        ]
+      },
+      "returns": {
+        "created": [
+          "id",
+          "name",
+          "status",
+          "note"
+        ],
+        "account": [
+          "id",
+          "label"
+        ]
+      }
+    }
+  }
+}

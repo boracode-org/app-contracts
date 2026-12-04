@@ -48,12 +48,12 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   need(asked(q,collection.title)?.field.type==='text','collection title');
   const search=asked(q,collection.search);
   need(search?.ops.includes('prefix'),'search must be an allowlisted prefix filter');
-  function fields(values,name) {
+  function fields(values,name,projection=q) {
     need(list(values,8)&&values.length>0,name);
     need(values.every(f=>shape(f,['alias','label','format'])&&text(f.label,64)),name+' fields');
     need(unique(values.map(f=>f.alias)),name+' duplicate field');
     return values.map(({alias,label,format})=>{
-      const field=asked(q,alias)?.field;
+      const field=asked(projection,alias)?.field;
       need(field&&(
         format==='money'&&field.type==='money'||
         format==='number'&&field.type==='int'||
@@ -81,10 +81,10 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   }
 
   const action=source.action;
-  need(shape(action,['command','label','heading','copy','success','empty','records','input'],['availability','unavailable'])&&
+  need(shape(action,['command','label','heading','copy','success','empty','records','input'],['availability','unavailable','followup'])&&
     ['label','heading','copy','success','empty'].every(key=>text(action[key])),'command controls');
   const act=command.plan.commands.find(x=>x.name===action.command);
-  need(act?.atomic&&source.roles.every(role=>act.roles.includes(role)),'requires an authorized atomic command');
+  need((act?.atomic||act?.creation)&&source.roles.every(role=>act.roles.includes(role)),'requires an authorized atomic command');
   need(shape(action.records,act.records.map(x=>x.alias))&&shape(action.input,act.input.map(x=>x.name)),'command binding coverage');
   let selectionCount=0;
   const bindings=act.records.map(rec=>{
@@ -101,7 +101,18 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
     return {alias:rec.alias,mode:'related',query:related,id:binding.id,match:binding.match,
       label:binding.label,title:binding.title};
   });
-  need(selectionCount===1&&bindings.some(rec=>rec.mode==='related'),'one selected record and at least one scoped related picker');
+  need(selectionCount===1&&(act.creation||bindings.some(rec=>rec.mode==='related')),'one selected record and any required scoped related picker');
+  let followup;
+  if(act.creation){
+    const spec=action.followup;
+    need(shape(spec,['query','id','title','label','fields'])&&text(spec.label,72),'create result readback is required');
+    const follow=qpos(spec.query);
+    need(allowed(follow)&&follow.entity===act.create.entity&&primary(follow,spec.id)&&
+      asked(follow,spec.id).ops.includes('eq')&&['id','text'].includes(asked(follow,spec.title)?.field.type),
+      'create result readback requires scoped primary ID equality');
+    followup={route:'/queries/'+follow.name,id:spec.id,title:spec.title,label:spec.label,
+      fields:fields(spec.fields,'create result fields',follow)};
+  }else need(!own(action,'followup'),'create result readback is only available for creation');
   const availability=own(action,'availability')?action.availability:[];
   need(list(availability,6)&&(availability.length>0?text(action.unavailable):!own(action,'unavailable')),'availability feedback');
   for(const capability of availability){
@@ -122,8 +133,11 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
       need(validValue(field,spec.value),p+' literal not in typed range');
       return {name:field.name,mode:'literal',value:spec.value};
     }
-    need(field.type==='text'&&shape(spec,['label','placeholder'])&&text(spec.label,64)&&text(spec.placeholder,80),p+' unsupported form control');
-    return {name:field.name,mode:'text',label:spec.label,placeholder:spec.placeholder,maxLength:field.maxLength};
+    need(['text','int'].includes(field.type)&&shape(spec,['label','placeholder'],['initial'])&&
+      text(spec.label,64)&&text(spec.placeholder,80)&&(!own(spec,'initial')||validValue(field,spec.initial)),p+' unsupported form control');
+    return {name:field.name,mode:field.type,label:spec.label,placeholder:spec.placeholder,
+      ...(field.type==='text'?{maxLength:field.maxLength}:{min:field.min,max:field.max}),
+      ...(own(spec,'initial')?{initial:spec.initial}:{})};
   });
   const {compileDesign}=await import('../pac-compiler/design-contract.mjs');
   const {dtcg,...theme}=compileDesign(design.source);
@@ -132,7 +146,7 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...(media?{media}:{})},
     action:{label:action.label,heading:action.heading,copy:action.copy,success:action.success,empty:action.empty,
-      route:'/commands/'+act.name,availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
+      route:'/commands/'+act.name,...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
         ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls}
   };
   const bytes=json(plan),style=themeCss(theme,layout);

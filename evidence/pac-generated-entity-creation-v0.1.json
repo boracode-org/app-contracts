@@ -1,0 +1,41 @@
+{
+  "schema": "pac.evidence.entity-creation/v1",
+  "parent": "b4ccac62dbf101c7b2cee33e6c2b825db4089b86",
+  "node": "24.22.3",
+  "scope": "one newly created typed record plus optional linked existing record update in one generated SQLite transaction, synthetic only",
+  "domains": [
+    "eShop-derived buyer order plus stock decrement from three to one",
+    "independent synthetic CRM contact creation linked to owned account"
+  ],
+  "rootRepeat": {
+    "tests": 8,
+    "startedWithoutDestinationRows": true,
+    "browser": {
+      "version": "158.0.8127.107",
+      "liveKeyboardRuns": 4,
+      "widths": [
+        1365,
+        390
+      ],
+      "generatedIdReadBack": true,
+      "nonLoopbackRequests": 0
+    },
+    "cases": [
+      "atomic commit of order and stock decrement",
+      "competing writers cannot oversell",
+      "forged owner/tenant/link rejected",
+      "late ledger-insert fault rolls back both writes",
+      "exact original ID and bytes recovered after restart and SIGKILL between commit and acknowledgment"
+    ]
+  },
+  "workerRegressions": {
+    "totalIncludingNew": 199,
+    "legacyConnectedCheckout": "pass"
+  },
+  "limits": [
+    "not a payment-enabled or full checkout",
+    "one new row + one linked existing; not general creation/deletion or orchestration",
+    "no migrations, Dapr/Postgres, production auth or deployment",
+    "no new formal refinement; prior TLC scope unchanged"
+  ]
+}

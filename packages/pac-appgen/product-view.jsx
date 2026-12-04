@@ -80,10 +80,21 @@ function Table({rows,collection,selectedId,choose,disabled}) {
       </tr>;
     })}</tbody></table></div>;
 }
-function Receipt({value,focus,label}) {
+function Receipt({value,focus,label,readback,followup,readError}) {
   return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={label}>
-    <strong>✓ {label}</strong><p>Committed together</p>
-    <ul>{Object.entries(value.records).map(([alias,row])=><li key={alias}>{row.id} · revision {row.revision}</li>)}</ul>
+    <strong>✓ {label}</strong>
+    {!followup&&<><p>Committed together</p>
+      <ul>{Object.entries(value.records).map(([alias,row])=><li key={alias}>{row.id} · revision {row.revision}</li>)}</ul>
+    </>}
+    {followup&&<section aria-label={followup.label} className="receipt-readback">
+      <h4>{followup.label}</h4>
+      {readError?<p role="alert">{readError}</p>:!readback?<p>Checking the new record…</p>:<>
+        <p>{human(readback[followup.title])}</p>
+        <dl className="facts">{followup.fields.map(field=><div key={field.alias}>
+          <dt>{field.label}</dt><dd><Field field={field} row={readback}/></dd>
+        </div>)}</dl>
+      </>}
+    </section>}
   </div>;
 }
 function App({plan}) {
@@ -96,6 +107,7 @@ function App({plan}) {
   const [relatedLoading,setRelatedLoading]=useState(false),[relatedError,setRelatedError]=useState('');
   const [form,setForm]=useState({}),[receipt,setReceipt]=useState(null),[actionError,setActionError]=useState('');
   const [saving,setSaving]=useState(false),[retry,setRetry]=useState(false);
+  const [readback,setReadback]=useState(null),[readError,setReadError]=useState('');
   const request=useRef(null);
   const search=useRef(null), heading=useRef(null), detail=useRef(null), receiptFocus=useRef(null);
   const selected=items.find(row=>row[collection.id]===selectedId);
@@ -127,7 +139,7 @@ function App({plan}) {
     return ()=>ctrl.abort();
   },[token,offset,filter,version]);
   useEffect(()=>{
-    if(!token||!selected){setRelatedLoading(false);return;}
+    if(!token||!selected||!action.records.some(r=>r.mode==='related')){setRelatedLoading(false);return;}
     const ctrl=new AbortController();
     setRelatedLoading(true);setRelatedError('');
     Promise.all(action.records.filter(r=>r.mode==='related').map(async r=>{
@@ -154,6 +166,18 @@ function App({plan}) {
   useEffect(()=>{
     if(receipt)(focus.afterApply==='receipt'?receiptFocus.current:detail.current)?.focus();
   },[receipt,selectedId]);
+  useEffect(()=>{
+    const follow=action.followup,id=receipt?.records?.created?.id;
+    setReadback(null);setReadError('');
+    if(!follow||!token||!id)return;
+    const ctrl=new AbortController();
+    post(follow.route,{limit:1,filters:[{field:follow.id,op:'eq',value:id}]},token,ctrl.signal).then(page=>{
+      const row=page.items.find(value=>value[follow.id]===id);
+      if(!row)throw Error('The committed record is not visible in this view.');
+      if(!ctrl.signal.aborted)setReadback(row);
+    }).catch(err=>{if(!ctrl.signal.aborted)setReadError(err.message);});
+    return ()=>ctrl.abort();
+  },[receipt,token]);
   const chosen=Object.fromEntries(action.records.map(r=>[r.alias,r.mode==='selection'?selected:
     related[r.alias]?.find(row=>row[r.id]===picks[r.alias])]));
   const missing=action.records.some(r=>!chosen[r.alias]);
@@ -164,8 +188,15 @@ function App({plan}) {
     setSaving(true);setActionError('');setRetry(false);
     try {
       if(!request.current){
-        const input=Object.fromEntries(action.controls.map(c=>[c.name,c.mode==='literal'?c.value:
-          c.mode==='text'?form[c.name]??'':chosen[c.record][c.field]]));
+        const input=Object.fromEntries(action.controls.map(c=>{
+          if(c.mode==='literal')return [c.name,c.value];
+          if(c.mode==='binding')return [c.name,chosen[c.record][c.field]];
+          const value=form[c.name]??c.initial??'';
+          if(c.mode==='text')return [c.name,value];
+          const integer=value===''?NaN:Number(value);
+          if(!Number.isSafeInteger(integer)||integer<c.min||integer>c.max)throw Error(c.label+' is outside its valid range.');
+          return [c.name,integer];
+        }));
         const lookup=Object.fromEntries(action.records.map(r=>[r.alias,{id:chosen[r.alias][r.id]}]));
         const rev=await post(action.route+'/revision',{records:lookup},token);
         if(!Object.keys(lookup).every(k=>rev.records[k]?.id===lookup[k].id&&Number.isSafeInteger(rev.records[k]?.revision)))
@@ -231,19 +262,22 @@ function App({plan}) {
                     {human(row[r.title])} {r.title!==r.id?' · '+row[r.id]:''}
                   </option>)}
                 </select></label>)}
-              {action.controls.filter(field=>field.mode==='text').map(field=><label key={field.name}>{field.label}
-                <input value={form[field.name]??''} disabled={lock} placeholder={field.placeholder} maxLength={field.maxLength}
+              {action.controls.filter(field=>['text','int'].includes(field.mode)).map(field=><label key={field.name}>{field.label}
+                <input value={form[field.name]??field.initial??''} disabled={lock}
+                  type={field.mode==='int'?'number':'text'} required={field.mode==='int'}
+                  min={field.min} max={field.max} step={field.mode==='int'?1:undefined}
+                  placeholder={field.placeholder} maxLength={field.maxLength}
                   onChange={e=>setForm({...form,[field.name]:e.target.value})}/></label>)}
               <button type="submit" className="primary" disabled={saving||loading||(!retry&&(!available||relatedLoading||!!relatedError))}>
                 {saving?'Applying…':retry?'Retry same request':action.label}</button>
             </form>
             {actionError&&<p className="banner error" role="alert">{actionError}</p>}
-            {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+            {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
           </section>
         </>}
-        {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+        {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
       </aside>}
-      {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success}/>}
+      {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError}/>}
     </div>}
     <footer>{labels.footer} <span>{labels.brand}</span></footer>
     </main></>;

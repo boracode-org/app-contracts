@@ -1,6 +1,6 @@
 # Pinned transactional entity commands
 
-A pac.command-profile/v1 leaf lets an existing App Contract mutate an existing typed record. The normal app generator reads it through the same local-path/SHA-256 import mechanism as workflow and typed-query fragments. The profile cannot embed code, SQL, a renderer, a workflow, or an outbox. It is compiled against the exact merged typed-query plan and the application's roles. See [query composition](QUERY-IMPORTS.md).
+A pac.command-profile/v1 leaf lets an existing App Contract mutate an existing typed record or [create a typed record from an authorized related row](CREATING-ENTITIES.md). The normal app generator reads it through the same local-path/SHA-256 import mechanism as workflow and typed-query fragments. The profile cannot embed code, SQL, a renderer, a workflow, or an outbox. It is compiled against the exact merged typed-query plan and the application's roles. See [query composition](QUERY-IMPORTS.md).
 
 ## Authoring
 

@@ -1,0 +1,17 @@
+{
+  "schema":"pac.command-profile/v1",
+  "id":"new_order_commands",
+  "commands":{
+    "create_stock_order":{
+      "roles":["buyer"],
+      "records":{"item":{"entity":"product","scope":{"kind":"tenant"}}},
+      "input":{"quantity":{"type":"int","min":1,"max":20}},
+      "before":[{"field":"on_hand","op":"gte","rhs":{"arg":"quantity"},"code":"RULE_INSUFFICIENT_STOCK"}],
+      "set":{"item":{"on_hand":{"op":"sub","rhs":{"arg":"quantity"}}}},
+      "create":{"entity":"purchase_order","owner":"buyer_id","fields":{
+        "item_id":{"record":"item","field":"sku"},"units":{"arg":"quantity"},"status":{"value":"reserved"}
+      }},
+      "returns":{"created":["id","status","units"],"item":["sku","on_hand"]}
+    }
+  }
+}

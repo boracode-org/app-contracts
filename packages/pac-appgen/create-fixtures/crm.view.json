@@ -1,0 +1,31 @@
+{
+  "schema":"pac.view-profile/v1",
+  "id":"account_contact_workspace",
+  "design":"contracts/DESIGN.md",
+  "roles":["representative"],
+  "layout":{"kind":"split","density":"compact","breakpoint":780},
+  "focus":{"initial":"search","afterSelect":"detail","afterApply":"receipt"},
+  "labels":{
+    "brand":"Crownline Accounts","eyebrow":"ACCOUNT RELATIONSHIPS","title":"Keep every relationship in view.",
+    "intro":"Select one of your accounts, record a new contact, and check the saved relationship.",
+    "collection":"My accounts","detail":"ACCOUNT CONTACTS","detailEmpty":"Select an account",
+    "search":"Find an account","loading":"Refreshing your accounts…","empty":"No accounts match that search.",
+    "error":"Your account list could not load.","access":"Connect to account management",
+    "accessHint":"Enter your authorized workspace access key. Contacts can only be created on accounts you own.",
+    "continue":"Open accounts","disconnect":"Disconnect","footer":"Account ownership & contacts"
+  },
+  "collection":{
+    "query":"accounts_for_contacts","id":"id","title":"company","search":"company","pageSize":8,
+    "fields":[{"alias":"region","label":"Region","format":"text"}],
+    "detail":[{"alias":"id","label":"Account ID","format":"text"},{"alias":"region","label":"Region","format":"text"}]
+  },
+  "action":{
+    "command":"create_account_contact","label":"Save contact","heading":"Add an account contact",
+    "copy":"Create a contact linked to this account. No outreach is sent.",
+    "success":"Contact saved","empty":"Select an account to create a contact.",
+    "records":{"account":{"selection":true}},
+    "input":{"name":{"label":"Contact name","placeholder":"Full name"},"note":{"label":"Relationship note","placeholder":"e.g. Implementation lead"}},
+    "followup":{"query":"my_created_contact","id":"id","title":"name","label":"Saved contact",
+      "fields":[{"alias":"status","label":"Status","format":"badge"},{"alias":"note","label":"Relationship note","format":"text"}]}
+  }
+}

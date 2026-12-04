@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {statSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {createSQLiteQueryFixture,fingerprint,options,quote,table,toStore,fromStore} from './query-sqlite.mjs';
 import {cmp,shape,own,validActor,validValue} from './query-runtime.mjs';
 
@@ -71,7 +71,10 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     if(!validActor(actor))return null;
     const cmd=queries.get(name);
     if(!cmd||!cmd.roles.includes(actor.role))return null;
-    if(cmd.atomic)return cmd.records.every(record=>own(readPlan.entities[record.entity]?.access??{},actor.role))?{cmd}:null;
+    if(cmd.atomic||cmd.creation) {
+      const roles=[...cmd.records,...(cmd.creation?[cmd.create]:[])];
+      return roles.every(record=>own(readPlan.entities[record.entity]?.access??{},actor.role))?{cmd}:null;
+    }
     const entity=readPlan.entities[cmd.entity];
     return entity&&own(entity.access,actor.role)?{entity,cmd}:null;
   }
@@ -148,7 +151,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       rows[i]=scopedRow(actor,readPlan.entities[record.entity],record,target[i].id);
       if(!rows[i])return denied();
     }
-    if(cmd.bindings.some(link=>rows[link.from].before[link.using]!==rows[link.to].before[link.id]))
+    if((cmd.bindings??[]).some(link=>rows[link.from].before[link.using]!==rows[link.to].before[link.id]))
       return err('COMMAND_TARGET_MISMATCH');
     return {ok:true,rows,order};
   }
@@ -213,10 +216,67 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       return response;
     });
   }
+  function createRun(actor,cmd,input) {
+    if(!shape(input,['records','key','input'])||typeof input.key!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(input.key)||
+       !shape(input.input,cmd.input.map(f=>f.name)))return err('COMMAND_INPUT');
+    const expected=targetInputs(cmd,input.records,true);
+    const args=cmd.input.map(f=>input.input[f.name]);
+    if(!expected||!args.every((value,i)=>validValue(cmd.input[i],value)))return err('COMMAND_INPUT');
+    const keys=[toStore(genericId,actor.tenant),toStore(genericId,actor.id),input.key];
+    const hash=sha(JSON.stringify([cmd.name,actor.role,expected.map(x=>[x.id,x.revision]),args]));
+    return transact(true,()=>{
+      const bound=affected(cmd,actor,expected);
+      if(!bound.ok)return bound;
+      const [row]=bound.rows, [record]=cmd.records, entity=readPlan.entities[record.entity];
+      const target=readPlan.entities[cmd.create.entity];
+      const retained=prior(keys,hash);
+      if(retained) {
+        if(!retained.ok)return retained;
+        const saved=retained.records?.created?.id;
+        return validValue(genericId,saved)&&scopedRow(actor,target,cmd.create,saved)?retained:denied();
+      }
+      if(row.revision!==expected[0].revision||record.set.length&&row.revision===MAX_REVISION)return err('COMMAND_STALE');
+      const reject=firstFailure(cmd.before,row.before,args);
+      if(reject)return err(reject);
+      const after=[...row.before], assigned=[];
+      for(const entry of record.set) {
+        const field=entity.fields[entry.at], value=rhs(entry.rhs,args);
+        const next=entry.op==='assign'?value:entry.op==='add'?row.before[entry.at]+value:
+          entry.op==='sub'?row.before[entry.at]-value:undefined;
+        if(!validValue(field,next))return err('COMMAND_CONSTRAINT');
+        after[entry.at]=next===0?0:next;
+        assigned.push(toStore(field,after[entry.at]));
+      }
+      if(!canAct(entity,record,after,actor))return denied();
+      const initial=new Array(target.fields.length), id=randomUUID();
+      initial[target.id]=id;
+      initial[target.tenant]=actor.tenant;
+      initial[cmd.create.owner]=actor.id;
+      for(const entry of cmd.create.init)
+        initial[entry.at]=own(entry.rhs,'record')?row.before[entry.rhs.record]:rhs(entry.rhs,args);
+      if(!target.fields.every((field,i)=>validValue(field,initial[i]))||
+         cmd.create.nonblank.some(i=>initial[i].trim().length===0))return err('COMMAND_CONSTRAINT');
+      if(!canAct(target,cmd.create,initial,actor))return denied();
+      const project=(definition,fields,values)=>Object.fromEntries(definition.project.map(i=>[fields[i].name,values[i]]));
+      const response={ok:true,records:{
+        [record.alias]:{id:expected[0].id,revision:row.revision+(record.set.length?1:0),record:project(record,entity.fields,after)},
+        created:{id,revision:0,record:project(cmd.create,target.fields,initial)}
+      }};
+      const bytes=prepareReceipt(response);
+      if(typeof bytes!=='string')return bytes;
+      if(record.set.length)update(record,row,assigned);
+      const columns=target.fields.map(field=>quote(field.name));
+      const wrote=db.prepare('INSERT INTO '+table(target)+' ('+columns.join(', ')+') VALUES ('+columns.map(()=>'?').join(', ')+')')
+        .run(...target.fields.map((field,i)=>toStore(field,initial[i])));
+      if(wrote.changes!==1)throw Error('Expected exactly one created entity row');
+      retain(keys,hash,bytes);
+      return response;
+    });
+  }
   function revision(actor,name,input) {
     const auth=authority(actor,name);
     if(!auth)return denied();
-    if(auth.cmd.atomic)return atomicRevision(actor,auth.cmd,input);
+    if(auth.cmd.atomic||auth.cmd.creation)return atomicRevision(actor,auth.cmd,input);
     if(!shape(input,['id'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');
     const row=scopedRow(actor,auth.entity,auth.cmd,input.id);
     return row?{ok:true,id:row.before[auth.entity.id],revision:row.revision}:denied();
@@ -225,6 +285,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const auth=authority(actor,name);
     if(!auth)return denied();
     const {entity,cmd}=auth;
+    if(cmd.creation)return createRun(actor,cmd,input);
     if(cmd.atomic)return atomicRun(actor,cmd,input);
     const args=request(cmd,input);
     if(!args)return err('COMMAND_INPUT');

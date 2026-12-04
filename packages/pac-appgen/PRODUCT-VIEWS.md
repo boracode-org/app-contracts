@@ -1,6 +1,6 @@
 # Contract-generated product views
 
-Use the normal appgen entry point with a SHA-256 pinned **pac.view-profile/v1** leaf and a separately pinned **DESIGN.md** in the same App Contract. Both use the existing relative path/byte hash import rules; the Markdown is a bounded UTF-8 terminal leaf, not a document executor. Each product shell currently imports exactly one view and one design. It composes with typed-read and atomic-command leaves; it cannot overwrite a legacy product screen in the same root.
+Use the normal appgen entry point with a SHA-256 pinned **pac.view-profile/v1** leaf and a separately pinned **DESIGN.md** in the same App Contract. Both use the existing relative path/byte hash import rules; the Markdown is a bounded UTF-8 terminal leaf, not a document executor. Each product shell currently imports exactly one view and one design. It composes with typed reads and both atomic and [create commands](CREATING-ENTITIES.md); it cannot overwrite a legacy product screen in the same root.
 
 ## Authoring contract
 
@@ -28,4 +28,4 @@ Use the existing operator-configured synthetic SQLite store, bearer mapper and P
 
 Independent tests verify compile-time rejection, hash and role boundaries, real keyboard and focus flows, viewport geometry and reduced motion, empty/loading/real 401 states, exact retry after lost acknowledgement, and persisted two-row query readback in both product views. A view-only mutation changes cards to a compact table, title/label and focus without changing the renderer bundle/base CSS, design token bytes, backend, command or query plans.
 
-Fixtures use the existing eShop-derived ordering and atomic stock/order reference and independent CRM account/opportunity commands. These are functional authorized **catalog allocation and CRM engagement** slices, not full eShop, a buyer's checkout, or a complete CRM. Native/TUI renderer lowering for this new view profile, production SSO, generated record creation, and full product journeys remain open. The existing debug renderer is not used by these product roots.
+Fixtures use the existing eShop-derived ordering and atomic stock/order reference and independent CRM account/opportunity commands. These are functional authorized **catalog allocation and CRM engagement** slices, not full eShop, a buyer's checkout, or a complete CRM. Native/TUI renderer lowering for this new view profile, production SSO, and full product journeys remain open. Related-row-based creation is documented separately in [creating entities](CREATING-ENTITIES.md). The existing debug renderer is not used by these product roots.

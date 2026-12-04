@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
+import {compileCreateCommand,sameCreateAuthority} from './create-command-compile.mjs';
 import {atomicFormalArtifacts} from './atomic-command-formal.mjs';
 import {fieldPlan} from '../pac-compiler/query-profile.mjs';
 import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
@@ -32,6 +33,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
       const where=path+':'+name;
       const cmd=source.commands[name];
       need(!commands.has(name),where+' duplicate command');
+      if(object(cmd)&&own(cmd,'create')){
+        commands.set(name,compileCreateCommand(name,cmd,query.plan,app,where));
+        continue;
+      }
       if(object(cmd)&&(own(cmd,'records')||own(cmd,'bindings'))){
         commands.set(name,compileAtomicCommand(name,cmd,query.plan,app,where));
         continue;
@@ -93,8 +98,8 @@ export function composeCommandProfiles(leaves,query,app,release) {
   }
   need(commands.size<=64,'command limit');
   const ownership=new Map();
-  const participants=command=>command.atomic?command.records:[command];
-  for(const command of commands.values()) for(const record of participants(command)) if(record.owner!==null) {
+  const participants=command=>command.atomic||command.creation?command.records:[command];
+  for(const command of commands.values()) for(const record of [...participants(command),...(command.creation?[command.create]:[])]) if(record.owner!==null) {
     if(!ownership.has(record.entity))ownership.set(record.entity,new Set());
     ownership.get(record.entity).add(record.owner);
   }
@@ -104,6 +109,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
   if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
   for(const [name,cmd] of commands){
     const r=rules[name], want=cmd.authority;
+    if(cmd.creation){
+      if(!own(rules,name)||!sameCreateAuthority(r,want))throw Error('Create entity command release authority mismatch: '+name);
+      continue;
+    }
     if(cmd.atomic) {
       if(!own(rules,name)||!sameAtomicAuthority(r,want))throw Error('Atomic entity command release authority mismatch: '+name);
       continue;
@@ -140,15 +149,19 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       seen.add(operation);
     }
     const properties=Object.fromEntries(cmd.input.map(f=>[f.name,fieldSchema(f)]));
-    if(cmd.atomic){
+    if(cmd.atomic||cmd.creation){
       const keyed=spec=>obj(Object.fromEntries(cmd.records.map(record=>[record.alias,obj(spec(record))])));
       const metadata={id:idSchema,revision:rev};
-      const responseShape=withRecord=>obj({ok:{const:true},records:keyed(record=>{
-        if(!withRecord)return metadata;
+      const rowSchema=record=>{
         const selected=record.project.map(i=>readPlan.entities[record.entity].fields[i]);
         return {...metadata,record:obj(Object.fromEntries(selected.map(f=>[f.name,fieldSchema(f)])))};
+      };
+      const responseShape=withRecord=>obj({ok:{const:true},records:obj({
+        ...keyed(record=>withRecord?rowSchema(record):metadata).properties,
+        ...(withRecord&&cmd.creation?{created:obj(rowSchema(cmd.create))}:{})
       })});
-      const protection={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-atomic-records':cmd.authority.records};
+      const protection={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,
+        'x-pac-atomic-records':cmd.authority.records,...(cmd.creation?{'x-pac-create':cmd.authority.create}:{})};
       const failures={
         400:{description:'Invalid command input'},401:{description:'No authenticated host principal'},
         403:{description:'Command or participant unavailable to principal'},409:{description:'Stale revision, binding mismatch or reused key'},
@@ -157,7 +170,7 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       api.paths[path]={post:{operationId:cmd.name,...protection,
         requestBody:{required:true,...payload(obj({records:keyed(()=>metadata),
           key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},
-        responses:{200:{description:'Atomically applied or exact prior result',...payload(responseShape(true))},
+        responses:{200:{description:cmd.creation?'Created or exact prior committed result':'Atomically applied or exact prior result',...payload(responseShape(true))},
           422:{description:'Typed guard or constraint failed'},...failures}
       }};
       api.paths[revisionPath]={post:{operationId:revisionId,...protection,

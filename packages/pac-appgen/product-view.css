@@ -116,3 +116,5 @@ footer{padding:22px 0;border-top:1px solid var(--stroke);margin-top:35px;display
 @media(max-width:540px){.hero-art{opacity:.17}.search{flex:1 1 100%}.signin .line{flex-wrap:wrap}.signin .line input{flex-basis:100%}.signin .line button{width:100%}
  thead th,tbody th,tbody td{padding-left:7px;padding-right:7px}tbody th button{font-size:.87rem}.card-value{align-items:center}.card-art{height:112px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+.receipt-readback{border-top:1px solid var(--stroke);padding-top:10px;margin-top:10px}.receipt-readback h4{font-size:.82rem;margin:0 0 4px}.receipt-readback .facts{margin:7px 0 0}.receipt-readback .facts div{padding:5px 0}
