@@ -14,3 +14,15 @@ node --test packages/pac-launcher/test.mjs
 ```
 
 Set PAC_HOME to choose the CLI inventory location. A catalog may also be served as static files under a project path: `node packages/pac-launcher/export.mjs dist` adds the protocol layout. The reference fixtures are a unit conversion app and a deterministic text agent; neither requires inference. Hosted providers, third-party executable packages and unattended work are outside this profile.
+
+## Desktop source build
+
+Build once with the root lockfile, then launch with the pinned Electron runtime:
+
+```sh
+npm ci --ignore-scripts
+npm run pac:desktop:build
+npm run pac:desktop
+```
+
+Use a local server URL or the public catalog base `https://boracode-org.github.io/app-contracts/`. The renderer does not fetch packages directly; it calls a fixed, sandboxed IPC bridge. Select **Catalog → Review install → Confirm install**, then **Installed → Open** to run a built-in handler. Installed packages never turn on background execution. The desktop and CLI can share an inventory when deliberately pointed at the same PAC_HOME. The React renderer has a simulated environment test; signed OS installers and real-device launches are not yet certified.

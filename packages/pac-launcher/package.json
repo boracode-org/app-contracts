@@ -1,0 +1,10 @@
+{
+  "name": "@boracode/pac-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {"node": ">=24"},
+  "bin": {"pac": "./cli.mjs"},
+  "files": ["catalog.mjs","cli.mjs","server.mjs","README.md"]
+}
