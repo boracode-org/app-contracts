@@ -1,0 +1,187 @@
+{
+  "chromium": "156.0.8078.129",
+  "threshold": {
+    "exact": 7,
+    "total": 8,
+    "bothGraphs": true
+  },
+  "profile": "Qwen3.5-0.8B Q4_K_M, Chromium CPU WASM, no tuning",
+  "cases": [
+    {
+      "app": "cold_chain",
+      "brief": "The shipment is still packed until dispatch sends it into moving.",
+      "expected": [
+        "packed",
+        "dispatch",
+        "moving"
+      ],
+      "actual": [
+        "packed",
+        "dispatch",
+        "moving"
+      ],
+      "exact": true,
+      "ms": 7329
+    },
+    {
+      "app": "cold_chain",
+      "brief": "The destination is delivered, reached from moving when deliver fires.",
+      "expected": [
+        "moving",
+        "deliver",
+        "delivered"
+      ],
+      "actual": [
+        "moving",
+        "deliver",
+        "delivered"
+      ],
+      "exact": true,
+      "ms": 7624
+    },
+    {
+      "app": "cold_chain",
+      "brief": "Do not mark a moving shipment delivered on flag; flag moves it to isolated instead.",
+      "expected": [
+        "moving",
+        "flag",
+        "isolated"
+      ],
+      "actual": [
+        "moving",
+        "flag",
+        "isolated"
+      ],
+      "exact": true,
+      "ms": 7699
+    },
+    {
+      "app": "cold_chain",
+      "brief": "While still packed, quarantine takes the shipment straight to isolated.",
+      "expected": [
+        "packed",
+        "quarantine",
+        "isolated"
+      ],
+      "actual": [
+        "packed",
+        "quarantine",
+        "isolated"
+      ],
+      "exact": true,
+      "ms": 7886
+    },
+    {
+      "app": "equipment_loan",
+      "brief": "Reserve changes available to held, not out.",
+      "expected": [
+        "available",
+        "reserve",
+        "held"
+      ],
+      "actual": [
+        "available",
+        "reserve",
+        "held"
+      ],
+      "exact": true,
+      "ms": 7244
+    },
+    {
+      "app": "equipment_loan",
+      "brief": "Checkout moves the equipment into out when it was held.",
+      "expected": [
+        "held",
+        "checkout",
+        "out"
+      ],
+      "actual": [
+        "held",
+        "checkout",
+        "out"
+      ],
+      "exact": true,
+      "ms": 6813
+    },
+    {
+      "app": "equipment_loan",
+      "brief": "When checkin is received, it returns to available from out.",
+      "expected": [
+        "out",
+        "checkin",
+        "available"
+      ],
+      "actual": [
+        "out",
+        "checkin",
+        "available"
+      ],
+      "exact": true,
+      "ms": 7053
+    },
+    {
+      "app": "equipment_loan",
+      "brief": "A decommission event reaches retired; it must start from available.",
+      "expected": [
+        "available",
+        "decommission",
+        "retired"
+      ],
+      "actual": [
+        "available",
+        "decommission",
+        "retired"
+      ],
+      "exact": true,
+      "ms": 7944
+    }
+  ],
+  "graphs": [
+    {
+      "id": "cold_chain",
+      "compiled": true,
+      "vectors": 20,
+      "exact": true
+    },
+    {
+      "id": "equipment_loan",
+      "compiled": true,
+      "vectors": 20,
+      "exact": true
+    }
+  ],
+  "readyMs": 4620,
+  "exact": 8,
+  "complete": true,
+  "passedReviewGate": true,
+  "checkpointSha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+  "ui": {
+    "chromium": "156.0.8078.129",
+    "model": "Qwen3.5-0.8B Q4_K_M",
+    "backend": "CPU WASM",
+    "proposalDidNotMutate": true,
+    "acceptAddedExactlyOne": true,
+    "compiledSixArtifacts": true
+  },
+  "qualification": "Only bounded transition proposals with explicit acceptance; fresh cases validated once. Not autonomous app authoring.",
+  "formal": {
+    "tlcVerified": true,
+    "distinctStates": [
+      4,
+      4
+    ],
+    "generatedReducerTests": 40
+  },
+  "repositoryTests": {
+    "compiler": 20,
+    "launcher": 6,
+    "appLab": 16
+  },
+  "downloadGuardTests": [
+    "slow-progressing success",
+    "idle stall denial",
+    "absolute timeout denial",
+    "cancel",
+    "oversize denial"
+  ]
+}

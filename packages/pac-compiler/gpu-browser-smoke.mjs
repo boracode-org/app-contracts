@@ -26,14 +26,44 @@ async function run(){
  wc.setWindowOpenHandler(()=>({action:'deny'}))
  wc.session.setPermissionRequestHandler((_w,_p,cb)=>cb(false))
  wc.session.webRequest.onBeforeRequest((info,cb)=>cb({cancel:!info.url.startsWith(origin+'/')&&!info.url.startsWith('blob:'+origin+'/')}))
- await win.loadURL(origin+'/gpu-bench.html?backend='+PAC_GPU_MODE)
+ if(process.env.PAC_GPU_ENTRY==='review-ui'){
+  const js=code=>wc.executeJavaScript(code)
+  const waitFor=async code=>{
+   for(let i=0;i<220;i++){if(await js(code))return;await new Promise(r=>setTimeout(r,140))}
+   throw Error('Review UI wait expired: '+await js('document.querySelector("[role=status]")?.textContent'))
+  }
+  await win.loadURL(origin+'/page.html')
+  await waitFor('!!document.getElementById("pac-model-choice")')
+  await js('const s=document.getElementById("pac-model-choice");s.value="qwen";s.dispatchEvent(new Event("change",{bubbles:true}))')
+  wc.debugger.attach('1.3')
+  const {root}=await wc.debugger.sendCommand('DOM.getDocument')
+  const {nodeId}=await wc.debugger.sendCommand('DOM.querySelector',{nodeId:root.nodeId,selector:'#model'})
+  await wc.debugger.sendCommand('DOM.setFileInputFiles',{nodeId,files:[PAC_GPU_MODEL]})
+  const button=text=>'[...document.querySelectorAll("button")].find(b=>b.textContent==='+JSON.stringify(text)+').click()'
+  const before=await js('document.getElementById("spec").value')
+  await js(button('Propose one transition'))
+  await waitFor('!!document.getElementById("reviewed-edge")')
+  assert.equal(await js('document.getElementById("spec").value'),before)
+  assert.match(await js('document.getElementById("reviewed-edge").textContent'),/From: draft.*Event: archive.*To: declined/)
+  await js(button('Accept into source'))
+  const after=await js('document.getElementById("spec").value')
+  assert.deepEqual(JSON.parse(after).edges,[...JSON.parse(before).edges,['draft','archive','declined']])
+  await js(button('Lint and compile'))
+  await waitFor('document.querySelector("[role=status]").textContent.startsWith("Compiled 6 artifacts")')
+  const receipt={chromium:process.versions.chrome,model:'Qwen3.5-0.8B Q4_K_M',backend:'CPU WASM',proposalDidNotMutate:true,acceptAddedExactlyOne:true,compiledSixArtifacts:true}
+  await writeFile(PAC_GPU_RECEIPT,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'})
+  console.log(JSON.stringify(receipt))
+  return
+ }
+ const reviewed=process.env.PAC_GPU_ENTRY==='review'
+ await win.loadURL(origin+(reviewed?'/review-bench.html':'/gpu-bench.html?backend='+PAC_GPU_MODE))
  let result
- for(let i=0;i<240;i++){
+ for(let i=0;i<(reviewed?520:240);i++){
   const raw=await wc.executeJavaScript("document.body.dataset.done==='yes' && document.querySelector('#result').textContent")
   if(raw){result=JSON.parse(raw);break}
   await new Promise(r=>setTimeout(r,250))
  }
- result??={complete:false,error:'Browser benchmark exceeded 60 seconds'}
+ result??={complete:false,error:'Browser benchmark exceeded its time budget'}
  if(process.env.PAC_GPU_UI==='1'){
   await wc.loadURL(origin+'/page.html')
   const js=code=>wc.executeJavaScript(code)

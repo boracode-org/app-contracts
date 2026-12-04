@@ -1,5 +1,7 @@
 # PAC compiler and browser authoring agent
 
+[Review one transition at a time](../../docs/REVIEWED-AUTHORING.md) with a user-approved graph change.
+
 This is the open **finite-state workflow profile**, not a compiler for arbitrary applications. The shell-free agent can propose data and receive lint diagnostics; deterministic tools own source generation. Correct syntax does not prove the author's intent. Generated transition tests check compiler behavior, and separate intent vectors check the authored graph against the request.
 
 - **Source:** pac.machine/v1 has an identifier, initial state, 1–16 named states, at least one terminal, and up to 48 deterministic [from,event,to] transitions.

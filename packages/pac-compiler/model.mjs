@@ -1,34 +1,38 @@
 import {Wllama} from '@wllama/wllama'
+import {checkpointParts} from './checkpoint-download.mjs'
 import {offloadedLayers,probeWebGPU} from './browser-backend.mjs'
 import wasm from '@wllama/wllama/esm/wasm/wllama.wasm?url'
 import compatWasm from '@wllama/wllama-compat/wasm/wllama.wasm?url'
 const lfm={id:'LiquidAI/LFM2.5-350M-GGUF',revision:'657e078c94084481950a2d555a941481f715536b',sha256:'7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4',bytes:229312224,name:'LFM2.5-350M-Q4_K_M.gguf'}
 const qwen={id:'unsloth/Qwen3.5-0.8B-GGUF',revision:'6ab461498e2023f6e3c1baea90a8f0fe38ab64d0',sha256:'bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517',bytes:532517120,name:'Qwen3.5-0.8B-Q4_K_M.gguf'}
 export const checkpoint=import.meta.env.VITE_PAC_MODEL==='qwen'?qwen:lfm
-const uri='https://huggingface.co/'+checkpoint.id+'/resolve/'+checkpoint.revision+'/'+checkpoint.name
 let sessionDownload
 const schema={type:'object',additionalProperties:false,required:['schema','id','initial','states','terminal','edges'],properties:{schema:{const:'pac.machine/v1'},id:{type:'string'},initial:{type:'string'},states:{type:'array',items:{type:'string'},minItems:2,maxItems:10},terminal:{type:'array',items:{type:'string'},minItems:1,maxItems:5},edges:{type:'array',items:{type:'array',items:{type:'string'},minItems:3,maxItems:3},minItems:1,maxItems:16}}}
-export async function openModel({file,progress=()=>{},fixture=false,backend='cpu'}={}){
+export async function openModel({file,progress=()=>{},fixture=false,backend='cpu',modelKey,downloadSignal}={}){
+ if(modelKey!==undefined&&!['lfm','qwen'].includes(modelKey))throw Error('Unknown checkpoint')
+ const pin=modelKey==='qwen'?qwen:modelKey==='lfm'?lfm:checkpoint
+ const uri='https://huggingface.co/'+pin.id+'/resolve/'+pin.revision+'/'+pin.name
  if(!['cpu','auto','webgpu'].includes(backend))throw Error('Unknown model backend')
  const adapter=backend==='cpu'?null:await probeWebGPU(globalThis.navigator?.gpu)
  const gpu=adapter?.kind==='adapter'||(fixture&&backend==='webgpu'&&adapter?.kind==='software')
  if(backend==='webgpu'&&!gpu)throw Error(adapter?.reason??'No WebGPU adapter')
  const allowTabReuse=!file&&!fixture
- if(allowTabReuse&&sessionDownload){file=sessionDownload;progress('Reusing the verified model in this tab…')}
+ if(allowTabReuse&&sessionDownload?.id===pin.id){file=sessionDownload.file;progress('Reusing the verified model in this tab…')}
  if(!file){
-  progress('Fetching the pinned '+Math.round(checkpoint.bytes/1e6)+' MB model…')
-  const r=await fetch(fixture?new URL('./model.gguf',document.baseURI):uri,{signal:AbortSignal.timeout(90000)})
-  if(!r.ok||!r.body)throw Error('Model download failed')
-  const reader=r.body.getReader(),parts=[];let n=0
-  try{for(;;){const x=await reader.read();if(x.done)break;n+=x.value.length;if(n>checkpoint.bytes){await reader.cancel();throw Error('Model size mismatch')}parts.push(x.value);if(parts.length%24===0)progress('Received '+Math.round(n/1e6)+' MB of '+Math.round(checkpoint.bytes/1e6)+' MB…')}}
-  finally{reader.releaseLock()}
-  file=new File(parts,checkpoint.name)
+  progress('Fetching the pinned '+Math.round(pin.bytes/1e6)+' MB model…')
+  const parts=await checkpointParts(fixture?new URL('./model.gguf',document.baseURI):uri,pin.bytes,{
+   signal:downloadSignal,
+   progress:(n,total)=>progress('Received '+Math.round(n/1e6)+' MB of '+Math.round(total/1e6)+' MB…')
+  })
+  file=new File(parts,pin.name)
  }
- if(file.size!==checkpoint.bytes)throw Error('Model size does not match the pinned checkpoint')
+ if(file.size!==pin.bytes)throw Error('Model size does not match the pinned checkpoint')
+ downloadSignal?.throwIfAborted()
  progress('Verifying model SHA-256…')
  const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('')
- if(hash!==checkpoint.sha256)throw Error('Model digest mismatch')
- if(allowTabReuse)sessionDownload=file
+ downloadSignal?.throwIfAborted()
+ if(hash!==pin.sha256)throw Error('Model digest mismatch')
+ if(allowTabReuse)sessionDownload={id:pin.id,file}
  const started=performance.now()
  const setup=async useGpu=>{
   const logs=[]
@@ -36,7 +40,7 @@ export async function openModel({file,progress=()=>{},fixture=false,backend='cpu
   const w=new Wllama({default:wasm},{suppressNativeLog:!useGpu,logger})
   w.setCompat({wasm:compatWasm})
   try{
-   await w.loadModel([new File([file],checkpoint.name)],{n_ctx:1536,n_threads:1,n_gpu_layers:useGpu?99999:0,rpc_workers:0})
+   await w.loadModel([new File([file],pin.name)],{n_ctx:1536,n_threads:1,n_gpu_layers:useGpu?99999:0,rpc_workers:0})
    const layers=useGpu?offloadedLayers(logs):null
    if(useGpu&&!layers)throw Error('llama.cpp did not confirm GPU layer offload')
    return {w,layers}
@@ -75,6 +79,7 @@ export async function openModel({file,progress=()=>{},fixture=false,backend='cpu
    if(first===null||!text.trim())throw Error('No generated content')
    return {ttftMs:Math.round(first-start),totalMs:Math.round(end-start),tokens,text}
   },
+  draftTransition:(prompt,format)=>chat(prompt,format,84),
   draftViewCopy:prompt=>chat(prompt,{type:'object',required:['title','label'],additionalProperties:false,properties:{title:{type:'string'},label:{type:'string'}}},72),
   testGenerate:(prompt,kind)=>chat(prompt,kind==='reflection'?null:kind==='view'?{type:'object',required:['title','label','action'],additionalProperties:false,properties:{title:{type:'string'},label:{type:'string'},action:{type:'string'}}}:schema,kind==='reflection'?100:kind==='view'?72:150),
   async generate(prompt){

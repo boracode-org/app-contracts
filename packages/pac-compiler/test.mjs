@@ -53,3 +53,5 @@ test('model cannot substitute an action, even one otherwise allowed',()=>{
  assert.throws(()=>bindSurfaceCopy({...copy,action:'apply_filter'},'approve_draft',permitted),/copy only/)
  assert.throws(()=>bindSurfaceCopy(copy,'delete_record',permitted),/approved/)
 })
+import './transition-review.test.mjs'
+import './checkpoint-download.test.mjs'
