@@ -1,0 +1,150 @@
+{
+  "schema": "pac.semantic-machine-target-qualification/v1",
+  "baseCommit": "adf2c10ed60df1589b16eea8343995c7334e77f3",
+  "authoredCheckpointSha256": "8da0f772fc4e7605542269d7dafe9659487630fab994d6f9df7bf8336815718d",
+  "stage": {
+    "stageTwoSha256": "c573028c2a53abeaa75d5ae43c664cecab1c9b3c5d31caf5a711cc99b9dddb86",
+    "stageThreeSha256": "c573028c2a53abeaa75d5ae43c664cecab1c9b3c5d31caf5a711cc99b9dddb86",
+    "filesystemBoundary": "Node permission model with exact file allowlist; prior stage and stage-zero reads denied",
+    "fullNetworkIsolationQualified": false,
+    "phase": "semantic IR, checks and contract-authored machine target emission"
+  },
+  "artifacts": {
+    "generatedTargetsPerRoot": 6,
+    "referenceRoots": 9,
+    "independentGraphCases": 1,
+    "nodeVectors": 433,
+    "tlcEligible": true,
+    "tlcPositive": 10,
+    "tlcRejectedTerminalDrift": true,
+    "emitted": [
+      {
+        "path": null,
+        "vectors": 30,
+        "artifacts": {
+          "pac.json": "01261c08e1617b757add7964fd5448d10ebde163642f0a8d56e15962ece3835c",
+          "machine.mjs": "896acbe590097e865c872c136231a7c884f2cf485596d88b7cd36bd85bdb77c3",
+          "machine.test.mjs": "970ca5186b9cb8b5a2180a9dc5b8e97bf98926a7fee7c04010d1fde5f414ea20",
+          "PacModel.tla": "023414bc2dc5ee31340f007348ee509a677ca73ecfc1b2585c8d3a47b1b179da",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "64362d3d7435ac4057290cb025b10b696142f3b838b8ce6bbcaf54f51b3fb78b"
+        }
+      },
+      {
+        "path": "examples/commerce-checkout/app.pac.json",
+        "vectors": 90,
+        "artifacts": {
+          "pac.json": "434c55b2b79b57b75f772c88574ee93a8121a6a85b09a656232ad4fade56221d",
+          "machine.mjs": "14167aba7110945caec91790ebff91408759a82c59e5fcc3e1d5bdd9d2c0461c",
+          "machine.test.mjs": "ff07837573eb0691b220c5130ee49e91b89174de1bd193b3073b06b0e486b1f9",
+          "PacModel.tla": "2f0ef73386fc0f6c537d4aba7da4f0a9d1200dea1d317cc6030628a14f12910b",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "23c4d70307610f77eec253011d24308dfba877b5c4d2b9f1af52299f6fbdf840"
+        }
+      },
+      {
+        "path": "examples/commerce-checkout/product.pac.json",
+        "vectors": 135,
+        "artifacts": {
+          "pac.json": "78dceb21076c0564bf36d278e37159220f0071de457dac5cc7b6e9303edad2f1",
+          "machine.mjs": "e2fd4e6f54b455ed6389351f9c014f30a702ea3de8f62ce335c6995aa258a0d6",
+          "machine.test.mjs": "311063598104f9ac6c610cb8ea75cc80ae9f0a5beca7a121607fd559945e48fd",
+          "PacModel.tla": "1919216a92c8b9210da488bbafd6e2599e3f1736c1cfda7f24390a96d3546c96",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "b3a226c177f61e4d6f598c89f8afc3e4ca9b16c28d19f39a4001a9eb1e47fa20"
+        }
+      },
+      {
+        "path": "references/appointment-availability/app.pac.json",
+        "vectors": 4,
+        "artifacts": {
+          "pac.json": "2197d8f7eef738c2a01ca5eea3ee19b61fb41cb672c9a73d1ba3e69aa8e888df",
+          "machine.mjs": "fb723c655d20ab9648d7cd6d0d6008937d9e145157fcaa241a4602acc6e9c3a8",
+          "machine.test.mjs": "543d4e04f2755e7df29f1454f8786f0772beff843f8cd3445f294bee633a4abc",
+          "PacModel.tla": "d6bbedd0116455b0084c0318f896cc2df541b72f1477a873941b3f7a99ac09ec",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "4f7ec14a809ff5e67c4f4f6d01b2c48f77ee102b182d91467725bda988f24bc6"
+        }
+      },
+      {
+        "path": "references/compiler-core/ownership/app.pac.json",
+        "vectors": 4,
+        "artifacts": {
+          "pac.json": "d5f023de2966324499e44800d091a472920dbde86ea64696887a31fcc191ab4d",
+          "machine.mjs": "5967f988887d56f7d6856a606b6fd32dcb345ad36d46b1da4692b7d228af40b1",
+          "machine.test.mjs": "0c770c82e0b69c6a3f6db51e84ce110b0fcc7ba9d7b72363f4f83941e794b376",
+          "PacModel.tla": "c3ac6e053afbacc9c0c660cad62a78c77ef73b8a91b5c8d9f86c17505d40ee60",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "6d510db41a9cee91c2e7a37b141486262c5611ce791be176f1520ae8ded6922a"
+        }
+      },
+      {
+        "path": "references/eshopondapr/ordering.pac.json",
+        "vectors": 63,
+        "artifacts": {
+          "pac.json": "7f82a88ea9d2ee5d989449ddab07d8ffac81803ea924fbc8a527436997a79d39",
+          "machine.mjs": "590b8a8db6bd174614ff25963f7f92b9771db36b839c34f6536845a4cd843457",
+          "machine.test.mjs": "64e2c9c790e491abcb4fd002d7626540bd822b7c53a591c0d9cad61340788a04",
+          "PacModel.tla": "71c10107d3a2f9db73a3140d59daaf7c9448e685fb8214d7d1b2446134f241af",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "51c4b4b6de4e72b5d8283ff6d7cde77971efa055a3e5157e5f9adce58e40857f"
+        }
+      },
+      {
+        "path": "references/eshopondapr/realtime/app.pac.json",
+        "vectors": 63,
+        "artifacts": {
+          "pac.json": "7f82a88ea9d2ee5d989449ddab07d8ffac81803ea924fbc8a527436997a79d39",
+          "machine.mjs": "590b8a8db6bd174614ff25963f7f92b9771db36b839c34f6536845a4cd843457",
+          "machine.test.mjs": "64e2c9c790e491abcb4fd002d7626540bd822b7c53a591c0d9cad61340788a04",
+          "PacModel.tla": "71c10107d3a2f9db73a3140d59daaf7c9448e685fb8214d7d1b2446134f241af",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "51c4b4b6de4e72b5d8283ff6d7cde77971efa055a3e5157e5f9adce58e40857f"
+        }
+      },
+      {
+        "path": "references/jellyfin/app.pac.json",
+        "vectors": 4,
+        "artifacts": {
+          "pac.json": "c8d0e42166577dfe20931c3ec4c5dca5fc3cd2556de0b3fc0511a6fd11e2ac28",
+          "machine.mjs": "efad3d043d14f2c5c7f3a79c92b551a5dedd82a3c66cf212e8d0059463e143c0",
+          "machine.test.mjs": "9ca7e1aae22e11d2d9cbe85b55ca8c36d3c9765438073a78e1241b6a4c9e16c8",
+          "PacModel.tla": "356d76ebc43736d1321cbefb242b3160573250bbdaca9eeb5feaf8ce8d810bb6",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "b635eaa1c36b3add760265d378f2e92134192e726c93d6d144703ab3c4e8808b"
+        }
+      },
+      {
+        "path": "references/pac-studio/app.pac.json",
+        "vectors": 36,
+        "artifacts": {
+          "pac.json": "31fd0516ce8337c6742abf9dbeb01691e25f3f7a2c96e63e03e72ae0bde137f0",
+          "machine.mjs": "5e1ac2b45dbbd7ee3130e7fcd476797ea03f6b315a97370e7b0c50c7a65c9296",
+          "machine.test.mjs": "db844dec5fa106855ca886e6647798b79d227960f22775e6b7a85cf720d9c182",
+          "PacModel.tla": "0ef8d8ad18a46e0b61319f98d7bb869ea0be14393851612983330327bbdcec3f",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "f040f97a269847f1bb5efbff01c41141903b460d35633fa1d86f57765511aece"
+        }
+      },
+      {
+        "path": "references/compiler-core/selfhost/app.pac.json",
+        "vectors": 4,
+        "artifacts": {
+          "pac.json": "f1dcecc91917acfb19b49da31f9645899340eabd3f57e7c93bff4a063affa855",
+          "machine.mjs": "67203e3ba40aae9d64c3386283da483864de38ddc471db83ce10bd4e37e3f22d",
+          "machine.test.mjs": "bb3d35896cbdbe7cb284a6f48bb90f1144f83083a0fb8876602178e102fbfeed",
+          "PacModel.tla": "380bb6db90c64ad14839f457f51e9d5f5db4159603d7739079baea35d49e65d1",
+          "PacModel.cfg": "93a46ad61eef954eaaf64eb71ec6a3ab4ad40302fbb16aa17df466fee9add9c7",
+          "openapi.json": "f5313059551c80090e155fb130fec40cef57e760dd637ca5fd2ba26f4e033317"
+        }
+      }
+    ]
+  },
+  "qualification": {
+    "passed": 29,
+    "failed": 0,
+    "skipped": 0
+  },
+  "fullSelfHostGateExit": 1,
+  "productionSwitch": false
+}

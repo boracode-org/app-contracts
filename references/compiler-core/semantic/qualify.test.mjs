@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,copyFileSync,readdirSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {compile as stageZeroMachine} from '../../../packages/pac-compiler/spec.mjs';
@@ -107,4 +107,60 @@ test('typed write-policy program preserves stock attempt outcomes',()=>{
 });
 test('stage receipt',t=>t.diagnostic(JSON.stringify({stageTwoSha256:digest(next.artifact),stageThreeSha256:digest(third.artifact),
   filesystemBoundary:'Node permission model with exact file allowlist; prior stage and stage-zero reads denied',
-  fullNetworkIsolationQualified:false,phase:'semantic IR and checks only; no target artifact emissions'})));
+  fullNetworkIsolationQualified:false,phase:'semantic IR, checks and contract-authored machine target emission'})));
+
+test('generated third stage emits all six artifacts byte-for-byte on nine reference roots',async t=>{
+ const paths=['examples/commerce-checkout/app.pac.json','examples/commerce-checkout/product.pac.json',
+  'references/appointment-availability/app.pac.json','references/compiler-core/ownership/app.pac.json',
+  'references/eshopondapr/ordering.pac.json','references/eshopondapr/realtime/app.pac.json','references/jellyfin/app.pac.json',
+  'references/pac-studio/app.pac.json','references/compiler-core/selfhost/app.pac.json'];
+ const cases=[[null,fixture]];
+ for(const path of paths)cases.push([path,(await compose(fileURLToPath(new URL(path,repo)))).app.machine]);
+ const java=process.env.PAC_SEMANTIC_TLC_JAR;
+ const {NODE_TEST_CONTEXT,...childEnv}=process.env;
+ const emitted=[];
+ for(const [index,[path,machine]] of cases.entries()){
+  const result=run(three,'emit',machine);
+  const old=stageZeroMachine(machine);
+  assert.deepEqual(result,old,path??'independent branch/rejoin');
+  const dir=join(work,'emitted-'+index);mkdirSync(dir);
+  for(const [name,data] of Object.entries(result.artifacts))writeFileSync(join(dir,name),data,{flag:'wx'});
+  const node=spawnSync(process.execPath,['--test','--test-reporter=tap','machine.test.mjs'],{cwd:dir,env:childEnv,encoding:'utf8',timeout:10000,maxBuffer:262144});
+  assert.equal(node.status,0,node.stderr);
+  assert.match(node.stdout,new RegExp('# pass '+result.generatedVectors+'(?:\\n|\\r)'));
+  if(java){
+   const tlc=spawnSync('java',['-Xmx192m','-XX:+UseParallelGC','-cp',java,'tlc2.TLC','-workers','1','PacModel'],{cwd:dir,encoding:'utf8',timeout:15000,maxBuffer:131072});
+   assert.equal(tlc.status,0,tlc.stdout+tlc.stderr);
+   assert.match(tlc.stdout,/No error has been found/);
+  }
+  emitted.push({path,vectors:result.generatedVectors,artifacts:Object.fromEntries(Object.entries(result.artifacts).map(([name,data])=>[name,digest(data)]))});
+ }
+ assert.deepEqual(run(three,'emit',fixture),run(three,'emit',reversed));
+ const primary=run(three,'emit',fixture);
+ const expected=[['draft','submit','review'],['review','accept','accepted'],['review','decline','declined'],['accepted','finish','done'],['declined','archive','done']];
+ const files=join(work,'emitted-0','machine.mjs');
+ const {step}=await import(pathToFileURL(files));
+ for(const [state,event,target] of expected)assert.equal(step(state,event),target);
+ assert.equal(step('done','submit'),null);
+ assert.equal(step('draft','?'),null);
+ assert.equal(primary.generatedVectors,30);
+ assert.deepEqual(run(three,'emit',stalled),{ok:false,diagnostics:[{code:'NO_TERMINAL_PATH',path:'states.stalled'}]});
+ const mutantSource=structuredClone(source);
+ mutantSource.emission.artifacts['machine.mjs'][1]='// Contract-authored mutation\n'+mutantSource.emission.artifacts['machine.mjs'][1];
+ const variant=stage('template-mutant',run(two,'lower',mutantSource).artifact);
+ const mutation=run(variant,'emit',fixture);
+ assert.equal(mutation.artifacts['machine.mjs'],'// Contract-authored mutation\n'+primary.artifacts['machine.mjs']);
+ assert.deepEqual(Object.entries(mutation.artifacts).filter(([k,data])=>data!==primary.artifacts[k]).map(([k])=>k),['machine.mjs']);
+ if(java){
+  const dir=join(work,'tlc-terminal-drift');mkdirSync(dir);
+  const stanza='  '+String.fromCharCode(92)+'/ /'+String.fromCharCode(92)+' state = "done"\n     /'+String.fromCharCode(92)+' state\' = "draft"\n     /'+String.fromCharCode(92)+' UNCHANGED sealedAt\n';
+  writeFileSync(join(dir,'PacModel.tla'),primary.artifacts['PacModel.tla'].replace('Next ==\n','Next ==\n'+stanza));
+  writeFileSync(join(dir,'PacModel.cfg'),primary.artifacts['PacModel.cfg']);
+  const negative=spawnSync('java',['-Xmx192m','-XX:+UseParallelGC','-cp',java,'tlc2.TLC','-workers','1','PacModel'],{cwd:dir,encoding:'utf8',timeout:15000,maxBuffer:131072});
+  assert.notEqual(negative.status,0);
+  assert.match(negative.stdout,/Invariant TerminalStable is violated/);
+ }
+ t.diagnostic(JSON.stringify({generatedTargetsPerRoot:6,referenceRoots:paths.length,independentGraphCases:1,
+  nodeVectors:emitted.reduce((acc,row)=>acc+row.vectors,0),tlcEligible:!!java,tlcPositive:java?cases.length:0,
+  tlcRejectedTerminalDrift:!!java,emitted}));
+});
