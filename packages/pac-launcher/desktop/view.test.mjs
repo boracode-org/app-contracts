@@ -19,7 +19,7 @@ test('desktop React UI connects, displays digest, installs and renders an offlin
  t.after(async()=>{dom.window.close();l.close();if(serverRunning)await s.close()})
  const w=dom.window
  const call=fn=>async(...params)=>{try{return {ok:true,value:await fn(...params)}}catch(e){return {ok:false,error:e.message}}}
- w.pacDesktop={snapshot:call(()=>({source:l.connection(),installed:l.installed()})),connect:call(url=>l.connect(url)),catalog:call(()=>l.catalog()),install:call((ref,sha)=>l.install(ref,sha)),run:call((ref,input,src)=>l.run(ref,input,src))}
+ w.pacDesktop={snapshot:call(()=>({source:l.connection(),installed:l.installed()})),connect:call(url=>l.connect(url)),catalog:call(()=>l.catalog()),install:call((ref,sha,source)=>l.install(ref,sha,source)),run:call((ref,input,src)=>l.run(ref,input,src))}
  w.eval(outputFiles[0].text)
  const find=txt=>[...w.document.querySelectorAll('button')].find(b=>b.textContent===txt&&!b.disabled)
  const value=(field,txt)=>{Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(field,txt);field.dispatchEvent(new w.Event('input',{bubbles:true}))}
@@ -28,7 +28,9 @@ test('desktop React UI connects, displays digest, installs and renders an offlin
  ;(await waitFor(()=>find('Connect'))).click()
  ;(await waitFor(()=>find('Review install'))).click()
  assert.equal((await waitFor(()=>w.document.querySelector('.digest'))).textContent.length,72)
- ;(await waitFor(()=>find('Confirm install'))).click()
+ const confirm=await waitFor(()=>find('Confirm install'))
+ assert.ok(confirm.closest('section').textContent.includes(s.url))
+ confirm.click()
  await waitFor(()=>find('Installed · 1'))
  assert.equal(l.installed().length,1)
  await s.close();serverRunning=false

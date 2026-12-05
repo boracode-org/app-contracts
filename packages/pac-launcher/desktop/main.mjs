@@ -28,7 +28,7 @@ app.whenReady().then(()=>{
  handle('snapshot',()=>({source:launcher.connection(),installed:launcher.installed()}))
  handle('connect',url=>launcher.connect(url))
  handle('catalog',()=>launcher.catalog())
- handle('install',(selection,digest)=>launcher.install(selection,digest))
+ handle('install',(selection,digest,source)=>launcher.install(selection,digest,source))
  handle('run',(selection,input,source)=>launcher.run(selection,input,source))
  window()
  app.on('activate',()=>{if(!BrowserWindow.getAllWindows().length)window()})

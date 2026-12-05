@@ -74,9 +74,13 @@ export class Launcher{
  installed(){
   return this.db.prepare('SELECT source,id,version,kind,digest,body FROM packages ORDER BY id,version,source').all().map(row=>({source:row.source,id:row.id,version:row.version,kind:row.kind,sha256:row.digest,title:JSON.parse(row.body).title}))
  }
- async install(selection,digest){
+ async install(selection,digest,source){
   if(typeof selection!=='string'||selection.length>115)throw Error('Specify the exact package as id@version')
-  const cat=await this.catalog(), e=cat.packages.find(p=>caseKey(p)===selection)
+  if(typeof source!=='string')throw Error('Specify the reviewed PAC catalog URL')
+  const reviewed=baseURL(source).href
+  const assertSource=()=>{if(this.connection()!==reviewed)throw Error('PAC catalog changed; review installation again')}
+  assertSource()
+  const cat=await discover(reviewed), e=cat.packages.find(p=>caseKey(p)===selection)
   if(!e)throw Error('Package is not in the current catalog')
   if(typeof digest!=='string'||e.sha256!==digest)throw Error('Catalog digest differs from the reviewed digest')
   const raw=await bytes(safePath(e.path,baseURL(cat.source)),131072)
@@ -85,6 +89,7 @@ export class Launcher{
   const args=[cat.source,p.id,p.version]
   this.db.exec('BEGIN IMMEDIATE')
   try{
+   assertSource()
    const prior=this.db.prepare('SELECT digest FROM packages WHERE source=? AND id=? AND version=?').get(...args)
    if(prior&&prior.digest!==digest)throw Error('Version already installed with different bytes')
    if(!prior)this.db.prepare('INSERT INTO packages(source,id,version,kind,digest,body) VALUES(?,?,?,?,?,?)').run(...args,p.kind,digest,JSON.stringify(p))
