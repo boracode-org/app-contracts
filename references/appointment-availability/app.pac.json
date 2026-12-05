@@ -1,0 +1,42 @@
+{
+  "schema": "pac.compose/v1",
+  "app": {
+    "id": "clinic_availability",
+    "title": "Willow Clinic",
+    "description": "Isolated appointment availability reference",
+    "initial": "open",
+    "terminal": [
+      "submitted"
+    ]
+  },
+  "imports": [
+    {
+      "path": "contracts/lifecycle.json",
+      "sha256": "d43d0419321c2c90a000be7ba584857d1eee1d33a0a01858d6ed625cf9c0d805"
+    },
+    {
+      "path": "contracts/typed-reads.json",
+      "sha256": "e2d05a7d2460e53ff9bedf670a2c7b76fd68d9b3ef2ff62e6a84f64d7bc79ed9"
+    },
+    {
+      "path": "contracts/typed-writes.json",
+      "sha256": "b605e79d66b6445d667822f72249e9a3be54ad1efc65dfb82ef9a412893f2a66"
+    },
+    {
+      "path": "contracts/patient.view.json",
+      "sha256": "d35186db9c75c5d2fab384a48e0110e1c5f4921c6cd1c1ad9ce671f530640709"
+    },
+    {
+      "path": "contracts/scheduling.view.json",
+      "sha256": "697521b27465fb7c467b1c079e5dda6062c5ba896a1fb254bff66ae8fca51ed1"
+    },
+    {
+      "path": "contracts/subscriptions.json",
+      "sha256": "3e486d66b4f53e95bccb8af5b1786d230fa7104a6f08d7698dcf88eae9b828ef"
+    },
+    {
+      "path": "contracts/DESIGN.md",
+      "sha256": "4238577b2ebd6c4e86279a2c79e81044605b068eff5fde9c4479b630be6d81b6"
+    }
+  ]
+}

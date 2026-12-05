@@ -1,0 +1,44 @@
+{
+  "schema": "pac.fragment/v1",
+  "roles": {
+    "patient": "Patient",
+    "clinic_staff": "Clinic scheduler"
+  },
+  "services": {
+    "scheduling": "Scheduling"
+  },
+  "fields": {
+    "recorded": {
+      "type": "boolean",
+      "initial": false,
+      "label": "Recorded",
+      "owner": "scheduling"
+    }
+  },
+  "states": [
+    "open",
+    "submitted"
+  ],
+  "edges": [
+    [
+      "open",
+      "log_request",
+      "submitted"
+    ]
+  ],
+  "actions": {
+    "log_request": {
+      "label": "Record request",
+      "service": "scheduling",
+      "roles": [
+        "patient"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "recorded": true
+      },
+      "emit": "request_recorded"
+    }
+  }
+}

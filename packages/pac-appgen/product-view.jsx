@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {observeProjection} from './subscription-view.mjs';
 import {StatusHistory, TrackedState} from './status-view.jsx';
 
 const human=value=>typeof value==='string'&&/^[a-z]+(_[a-z]+)*$/.test(value)?value.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase()):value;
@@ -41,9 +42,12 @@ async function post(path,body,token,signal) {
   }
   return data;
 }
-function Toolbar({labels,token,exit,disabled}) {
+function Toolbar({labels,token,exit,disabled,connection}) {
   return <header className="top"><div className="top-inner"><div className="brand"><span className="brand-icon" aria-hidden="true">◈</span>{labels.brand}</div>
-    {token?<button type="button" className="session" disabled={disabled} onClick={exit}>{labels.disconnect}</button>:<span className="top-note">Workspace</span>}
+    {token?<div className="top-actions">{connection&&<span className="live-chip" data-state={connection}
+      role="status" title={connection==='reconnecting'?'Showing the last confirmed view':undefined}>
+      {connection==='live'?'Live updates on':connection==='reconnecting'?'Reconnecting':'Connecting…'}</span>}
+      <button type="button" className="session" disabled={disabled} onClick={exit}>{labels.disconnect}</button></div>:<span className="top-note">Workspace</span>}
   </div></header>;
 }
 function Hero({labels}) {
@@ -76,7 +80,7 @@ function Table({rows,collection,selectedId,choose,disabled}) {
       const id=row[collection.id],name=row[collection.title];
       return <tr key={id} data-selected={id===selectedId}>
         <th scope="row"><button type="button" disabled={disabled} aria-label={'Inspect '+name} aria-pressed={id===selectedId}
-          onClick={()=>choose(id)}><strong>{name}</strong><small>{id}</small></button></th>
+          onClick={()=>choose(id)}><strong>{name}</strong>{!collection.fields.some(field=>field.alias===collection.id)&&<small>{id}</small>}</button></th>
         {collection.fields.map(field=><td key={field.alias}><Field field={field} row={row}/></td>)}
       </tr>;
     })}</tbody></table></div>;
@@ -85,7 +89,7 @@ function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
   const tracking=followup?.tracking, headline=tracking?followup.label:label;
   return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={headline}>
     <strong>{tracking?headline:'✓ '+headline}</strong>
-    {!followup&&<><p>Committed together</p>
+    {!followup&&<><p>{value.single?'Saved to this workspace':'Committed together'}</p>
       <ul>{Object.entries(value.records).map(([alias,row])=><li key={alias}>{row.id} · revision {row.revision}</li>)}</ul>
     </>}
     {followup&&<section aria-label={followup.label} className="receipt-readback">
@@ -97,13 +101,14 @@ function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
           <dt>{field.label}</dt><dd><Field field={field} row={readback}/></dd>
         </div>)}</dl>
       </>}
-      {tracking&&<button type="button" className="secondary tracked-refresh" disabled={lock} onClick={reload}>{tracking.history.refresh}</button>}
+      {tracking&&!followup.watch&&<button type="button" className="secondary tracked-refresh" disabled={lock} onClick={reload}>{tracking.history.refresh}</button>}
     </section>}
   </div>;
 }
 function App({plan}) {
   const {labels,layout,collection,action,focus}=plan;
-  const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState('');
+  const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
+  const [live,setLive]=useState('connecting');
   const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
   const [items,setItems]=useState([]),[count,setCount]=useState(0),[next,setNext]=useState(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
@@ -112,21 +117,24 @@ function App({plan}) {
   const [form,setForm]=useState({}),[receipt,setReceipt]=useState(null),[actionError,setActionError]=useState('');
   const [saving,setSaving]=useState(false),[retry,setRetry]=useState(false);
   const [lastRead,setLastRead]=useState(null);
-  const readVersion=action.followup?.tracking?version:0;
+  const readVersion=action.followup?.tracking&&!action.followup.watch?version:0;
   const currentRead=lastRead?.receipt===receipt&&lastRead.version===readVersion?lastRead:null;
   const readback=currentRead?.row??null,readError=currentRead?.error??'';
-  const request=useRef(null);
+  const request=useRef(null), session=useRef(0);
   const search=useRef(null), heading=useRef(null), detail=useRef(null), receiptFocus=useRef(null);
   const selected=items.find(row=>row[collection.id]===selectedId);
   function reload(){setVersion(v=>v+1);}
   function connect(e){
     e.preventDefault();
     setError('');setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
-    setToken(keyInput.trim());setKeyInput('');
+    setAccessError('');setToken(keyInput.trim());setKeyInput('');
   }
   function exit(){
-    setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
+    session.current++;setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
     setReceipt(null);setLastRead(null);setActionError('');setRetry(false);request.current=null;
+  }
+  function revoke(){
+    exit();setAccessError('Your access ended. Reconnect with an active workspace key.');
   }
   function choose(id){
     if(request.current||saving)return;
@@ -138,14 +146,18 @@ function App({plan}) {
     const ctrl=new AbortController();
     setLoading(true);setError('');
     const requestBody={limit:collection.size,offset,filters:filter?[{field:collection.search,op:'prefix',value:filter}]:[]};
-    post(collection.route,requestBody,token,ctrl.signal).then(page=>{
+    const show=page=>{
+      if(ctrl.signal.aborted)return;
       setItems(page.items);setCount(page.count);setNext(page.nextOffset);
       setSelectedId(id=>page.items.some(r=>r[collection.id]===id)?id:null);
-    }).catch(err=>{
+      setLoading(false);
+    };
+    if(collection.watch)return observeProjection(collection.watch,requestBody,token,{page:show,status:setLive,revoke});
+    post(collection.route,requestBody,token,ctrl.signal).then(show).catch(err=>{
       if(!ctrl.signal.aborted){setError(err.message);setItems([]);setCount(0);setNext(null);}
     }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
     return ()=>ctrl.abort();
-  },[token,offset,filter,version]);
+  },[token,offset,filter,collection.watch?0:version]);
   useEffect(()=>{
     if(!token||!selected||!action.records.some(r=>r.mode==='related')){setRelatedLoading(false);return;}
     const ctrl=new AbortController();
@@ -178,11 +190,14 @@ function App({plan}) {
     const follow=action.followup,id=receipt?.records?.created?.id;
     if(!follow||!token||!id)return;
     const ctrl=new AbortController();
-    post(follow.route,{limit:1,filters:[{field:follow.id,op:'eq',value:id}]},token,ctrl.signal).then(page=>{
+    const picks={limit:1,filters:[{field:follow.id,op:'eq',value:id}]};
+    const show=page=>{
       const row=page.items.find(value=>value[follow.id]===id);
-      if(!row)throw Error('The committed record is not visible in this view.');
+      if(!row){setLastRead({receipt,version:readVersion,error:'The committed record is not visible in this view.'});return;}
       if(!ctrl.signal.aborted)setLastRead({receipt,version:readVersion,row});
-    }).catch(err=>{if(!ctrl.signal.aborted)setLastRead({receipt,version:readVersion,error:err.message});});
+    };
+    if(follow.watch)return observeProjection(follow.watch,picks,token,{page:show,revoke});
+    post(follow.route,picks,token,ctrl.signal).then(show).catch(err=>{if(!ctrl.signal.aborted)setLastRead({receipt,version:readVersion,error:err.message});});
     return ()=>ctrl.abort();
   },[receipt,token,readVersion]);
   const chosen=Object.fromEntries(action.records.map(r=>[r.alias,r.mode==='selection'?selected:
@@ -192,6 +207,7 @@ function App({plan}) {
   async function apply(e){
     e.preventDefault();
     if(saving||loading||(!request.current&&!available))return;
+    const authority=session.current;
     setSaving(true);setActionError('');setRetry(false);
     try {
       if(!request.current){
@@ -205,15 +221,26 @@ function App({plan}) {
           return [c.name,integer];
         }));
         const lookup=Object.fromEntries(action.records.map(r=>[r.alias,{id:chosen[r.alias][r.id]}]));
-        const rev=await post(action.route+'/revision',{records:lookup},token);
-        if(!Object.keys(lookup).every(k=>rev.records[k]?.id===lookup[k].id&&Number.isSafeInteger(rev.records[k]?.revision)))
-          throw Error('The returned revisions do not match the selected records.');
-        request.current={records:rev.records,key:crypto.randomUUID(),input};
+        if(action.single){
+          const {id}=lookup.record;
+          const rev=await post(action.route+'/revision',{id},token);
+          if(authority!==session.current)return;
+          if(rev.id!==id||!Number.isSafeInteger(rev.revision))throw Error('The returned revision does not match this record.');
+          request.current={id,revision:rev.revision,key:crypto.randomUUID(),input};
+        }else{
+          const rev=await post(action.route+'/revision',{records:lookup},token);
+          if(authority!==session.current)return;
+          if(!Object.keys(lookup).every(k=>rev.records[k]?.id===lookup[k].id&&Number.isSafeInteger(rev.records[k]?.revision)))
+            throw Error('The returned revisions do not match the selected records.');
+          request.current={records:rev.records,key:crypto.randomUUID(),input};
+        }
       }
       const committed=await post(action.route,request.current,token);
-      setReceipt(committed);
+      if(authority!==session.current)return;
+      setReceipt(action.single?{single:true,records:{record:committed}}:committed);
       request.current=null;reload();
     }catch(err){
+      if(authority!==session.current)return;
       if(request.current&&(!err.status||err.status>=500)){
         setRetry(true);
         setActionError('No confirmed reply. Retry sends the same request key without applying it twice.');
@@ -223,10 +250,10 @@ function App({plan}) {
     }finally{setSaving(false);}
   }
   const lock=saving||retry;
-  return <><Toolbar labels={labels} token={token} exit={exit} disabled={lock}/>
+  return <><Toolbar labels={labels} token={token} exit={exit} disabled={lock} connection={collection.watch?live:null}/>
     <main className={'shell shell-'+layout.kind}><Hero labels={labels}/>
     {!token?<section className="signin panel" aria-labelledby="access-title"><h2 id="access-title">{labels.access}</h2>
-      <p>{labels.accessHint}</p><form onSubmit={connect}><label htmlFor="access-key">Workspace access key</label>
+      <p>{labels.accessHint}</p>{accessError&&<p className="helper" role="alert">{accessError}</p>}<form onSubmit={connect}><label htmlFor="access-key">Workspace access key</label>
         <div className="line"><input id="access-key" type="password" required pattern="[a-f0-9]{48}" autoComplete="off" value={keyInput} onChange={e=>setKeyInput(e.target.value)}/>
           <button type="submit" className="primary">{labels.continue}</button></div></form>
     </section>:<div className={'content layout-'+layout.kind+(selected?' has-selection':'')+(layout.density?' density-'+layout.density:'')}>
@@ -286,13 +313,13 @@ function App({plan}) {
       </aside>}
       {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
     </div>}
-    {token&&action.followup?.tracking&&<StatusHistory followup={action.followup} token={token} version={version}
+    {token&&action.followup?.tracking&&<StatusHistory followup={action.followup} token={token} version={version} revoke={revoke}
       reload={reload} lock={lock} post={post} Field={Field}/>}
     <footer>{labels.footer} <span>{labels.brand}</span></footer>
     </main></>;
 }
-const root=createRoot(document.getElementById('root'));
-fetch('/pac.view.json',{cache:'no-store',credentials:'same-origin'}).then(r=>{
+const mount=document.getElementById('root'),root=createRoot(mount);
+fetch((mount.dataset.view??'')+'/pac.view.json',{cache:'no-store',credentials:'same-origin'}).then(r=>{
   if(!r.ok)throw Error('Workspace not available');
   return r.json();
 }).then(plan=>{

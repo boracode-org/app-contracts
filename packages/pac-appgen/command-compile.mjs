@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
 import {compileCreateCommand,sameCreateAuthority} from './create-command-compile.mjs';
 import {deferredFormalArtifacts} from './deferred-formal.mjs';
+import {subscriptionFormalArtifacts} from './subscription-formal.mjs';
 import {atomicFormalArtifacts} from './atomic-command-formal.mjs';
 import {fieldPlan} from '../pac-compiler/query-profile.mjs';
 import {cmp,object,shape,own,list,validValue} from '../pac-compiler/query-runtime.mjs';
@@ -42,7 +43,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
         commands.set(name,compileAtomicCommand(name,cmd,query.plan,app,where));
         continue;
       }
-      need(shape(cmd,['entity','roles','scope','input','before','after','set','returns']),where+' shape');
+      need(shape(cmd,['entity','roles','scope','input','before','after','set','returns'],['lifecycle']),where+' shape');
       const index=query.plan.entities.findIndex(e=>e.name===cmd.entity);
       const entity=query.plan.entities[index];
       need(!!entity,where+' unknown entity');
@@ -83,7 +84,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
           return {at,op:guard.op,rhs:operand(guard.rhs,entity.fields[at],p),code:guard.code};
         });
       }
-      need(registry(cmd.set,12)&&Object.keys(cmd.set).length>0,where+' assignments');
+      need(registry(cmd.set,12)&&(Object.keys(cmd.set).length>0||own(cmd,'lifecycle')),where+' assignments');
       const set=sorted(cmd.set).map(field=>{
         const pos=slot(field), assignment=cmd.set[field], p=where+'.set.'+field;
         need(readable(pos)&&!protectedFields.has(pos),p+' not writable');
@@ -94,7 +95,8 @@ export function composeCommandProfiles(leaves,query,app,release) {
       need(list(cmd.returns,16)&&unique(cmd.returns)&&cmd.returns.every(f=>readable(slot(f))),where+' unreadable output');
       const scope={kind,...(owner===null?{}:{field:entity.fields[owner].name})};
       commands.set(name,{name,entity:index,roles,owner,input,set,before:guards('before'),after:guards('after'),
-        project:cmd.returns.map(slot).sort((a,b)=>a-b),authority:{entity:entity.name,roles,scope,data:'synthetic'}});
+        project:cmd.returns.map(slot).sort((a,b)=>a-b),authority:{entity:entity.name,roles,scope,data:'synthetic'},
+        ...(own(cmd,'lifecycle')?{lifecycle:cmd.lifecycle}:{})});
     }
   }
   need(commands.size<=64,'command limit');
@@ -112,11 +114,36 @@ export function composeCommandProfiles(leaves,query,app,release) {
     need(!deferred.has(entity),command.name+' only one lifecycle per typed entity is supported');
     deferred.set(entity,command.defer.at);
   }
+  const boundTransitions=new Set();
+  for(const cmd of commands.values())if(cmd.lifecycle!==undefined){
+    const link=cmd.lifecycle;
+    need(shape(link,['decisionOf','decision','action'])&&ident(link.decisionOf)&&ident(link.decision)&&ident(link.action),
+      cmd.name+' lifecycle binding');
+    const start=commands.get(link.decisionOf), definition=start?.defer;
+    const edges=app.machine.edges.filter(edge=>edge[1]===link.action);
+    const action=app.actions[link.action], decision=definition?.decisions[link.decision];
+    const entity=query.plan.entities[cmd.entity], field=entity.fields[definition?.at];
+    need(start?.create.entity===cmd.entity&&typeof decision==='string'&&decision!==definition.pending&&
+      definition.reverse?.decision!==link.decision&&edges.length===1&&decision===edges[0][0]&&own(app.actions,link.action)&&
+      !boundTransitions.has(cmd.entity+':'+link.action)&&cmd.roles.every(r=>action.roles.includes(r))&&
+      Object.keys(action.input).length===0&&action.checks.length===0&&Object.keys(action.set).length===0&&
+      cmd.input.length===0&&cmd.set.length===0&&cmd.before.length===0&&cmd.after.length===0&&
+      field?.type==='text'&&validValue(field,edges[0][2])&&edges[0][2]!==decision&&
+      cmd.roles.every(role=>entity.access[role].read.includes(definition.at)&&entity.access[role].where.length>0&&
+        entity.access[role].where.some(guard=>guard.actor===true)&&!definition.roles.includes(role))&&
+      cmd.project.includes(definition.at),cmd.name+' lifecycle must bind one post-decision action and independent scoped staff');
+    const [eventSource,,eventTarget]=edges[0];
+    boundTransitions.add(cmd.entity+':'+link.action);
+    cmd.lifecycle={...link,field:field.name,from:decision,to:eventTarget,eventSource};
+    cmd.before=[{at:definition.at,op:'eq',rhs:{value:decision},code:'RULE_TRANSITION_STATE'}];
+    cmd.set=[{at:definition.at,op:'assign',rhs:{value:eventTarget}}];
+    cmd.authority.lifecycle=link;
+  }
   for(const command of commands.values()){
     if(command.creation&&deferred.has(command.create.entity))
       need(command.defer,command.name+' all creates for a lifecycle entity must enqueue the same decision');
     for(const record of participants(command))
-      need(record.set.every(entry=>deferred.get(record.entity)!==entry.at),command.name+' lifecycle state only writable by decision');
+      need(record.set.every(entry=>deferred.get(record.entity)!==entry.at||command.lifecycle?.field===query.plan.entities[record.entity].fields[entry.at].name),command.name+' lifecycle state only writable by decision or approved transition');
   }
   const rules=release.commandEffects;
   if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
@@ -130,7 +157,9 @@ export function composeCommandProfiles(leaves,query,app,release) {
       if(!own(rules,name)||!sameAtomicAuthority(r,want))throw Error('Atomic entity command release authority mismatch: '+name);
       continue;
     }
-    if(!own(rules,name)||!shape(r,['entity','roles','scope','data'])||
+    if(!own(rules,name)||!shape(r,['entity','roles','scope','data',...(cmd.lifecycle?['lifecycle']:[])])||
+      cmd.lifecycle&&(!shape(r.lifecycle,Object.keys(want.lifecycle))||
+        Object.keys(want.lifecycle).some(key=>r.lifecycle[key]!==want.lifecycle[key]))||
       r.entity!==want.entity||r.data!=='synthetic'||!Array.isArray(r.roles)||!unique(r.roles)||
       JSON.stringify([...r.roles].sort(cmp))!==JSON.stringify(want.roles)||
       !shape(r.scope,Object.keys(want.scope))||Object.keys(want.scope).some(key=>r.scope[key]!==want.scope[key]))
@@ -142,7 +171,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
   return {plan,profiles:profiles.sort((a,b)=>cmp(a.id,b.id)),manifest:{
     schema:COMMAND_PLAN,sha256:sha(bytes),readPlanSha256:query.manifest.sha256,
     commands:plan.commands.map(c=>c.name)
-  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan),...deferredFormalArtifacts(plan)}};
+  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan),...deferredFormalArtifacts(plan),...subscriptionFormalArtifacts(plan)}};
 }
 
 const obj=(properties)=>({type:'object',required:Object.keys(properties),additionalProperties:false,properties});

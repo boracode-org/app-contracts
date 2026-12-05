@@ -1,3 +1,4 @@
+import {observeProjection} from './subscription-view.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 
 const stateFor=(tracking,row)=>{
@@ -16,7 +17,7 @@ export function TrackedState({tracking,row,detail=false}) {
 
 // History only projects what the existing typed query returns for the current host
 // credential. There is no browser-supplied owner, role, job ID or decision hook.
-export function StatusHistory({followup,token,version,reload,lock,post,Field}) {
+export function StatusHistory({followup,token,version,reload,lock,post,Field,revoke}) {
   const {tracking}=followup, h=tracking.history;
   const [offset,setOffset]=useState(0),[loaded,setLoaded]=useState(null);
   const titleRef=useRef(null);
@@ -24,23 +25,29 @@ export function StatusHistory({followup,token,version,reload,lock,post,Field}) {
     titleRef.current?.focus();
     setOffset(next);
   }
-  const fresh=loaded?.version===version&&loaded.offset===offset;
+  const [live,setLive]=useState('connecting'), viewVersion=followup.watch?0:version;
+  const fresh=loaded?.version===viewVersion&&loaded.offset===offset;
   useEffect(()=>{
     const ctrl=new AbortController();
-    post(followup.route,{limit:h.pageSize,offset},token,ctrl.signal).then(data=>{
+    const query={limit:h.pageSize,offset};
+    const show=data=>{
       if(!Array.isArray(data.items)||data.items.length>h.pageSize||!data.items.every(row=>row&&typeof row[followup.id]==='string')||
          !Number.isSafeInteger(data.count)||data.count<0||
          !(data.nextOffset===null||Number.isSafeInteger(data.nextOffset)&&data.nextOffset>offset))throw Error('Invalid history');
-      if(!ctrl.signal.aborted)setLoaded({offset,version,data});
-    }).catch(()=>{
-      if(!ctrl.signal.aborted)setLoaded({offset,version,error:true});
+      if(!ctrl.signal.aborted)setLoaded({offset,version:viewVersion,data});
+    };
+    if(followup.watch)return observeProjection(followup.watch,query,token,{page:show,status:setLive,revoke});
+    post(followup.route,query,token,ctrl.signal).then(show).catch(()=>{
+      if(!ctrl.signal.aborted)setLoaded({offset,version:viewVersion,error:true});
     });
     return ()=>ctrl.abort();
-  },[token,version,offset]);
+  },[token,viewVersion,offset]);
   const data=fresh?loaded.data:null, error=fresh&&loaded.error;
   return <section className="tracked-history panel" aria-labelledby="tracking-heading">
     <div className="tracked-bar"><div><h2 id="tracking-heading" ref={titleRef} tabIndex="-1">{h.title}</h2><p>{h.intro}</p></div>
-      <button type="button" className="secondary" disabled={lock} onClick={reload}>{h.refresh}</button>
+      {followup.watch?<p className="helper" role="status">{live==='live'?'Live updates on':
+        live==='reconnecting'?'Reconnecting. Showing the last confirmed view.':'Connecting to live updates…'}</p>:
+        <button type="button" className="secondary" disabled={lock} onClick={reload}>{h.refresh}</button>}
     </div>
     <div className="tracked-results" aria-live="polite" aria-busy={!fresh}>
       {!fresh?<p role="status">{h.loading}</p>:error?<p className="helper" role="alert">{h.error}</p>:

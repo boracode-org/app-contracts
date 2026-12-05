@@ -1,0 +1,15 @@
+[
+  {
+    "name": "patient logs request",
+    "steps": [
+      [
+        "patient",
+        "log_request"
+      ]
+    ],
+    "state": "submitted",
+    "fields": {
+      "recorded": true
+    }
+  }
+]

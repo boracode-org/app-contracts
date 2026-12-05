@@ -1,0 +1,346 @@
+{
+  "schema": "pac.query-profile/v1",
+  "id": "reference_catalog",
+  "roles": [
+    "buyer",
+    "operator",
+    "visitor",
+    "payment_service",
+    "fulfillment_operator"
+  ],
+  "entities": {
+    "product": {
+      "id": "sku",
+      "tenant": "store",
+      "fields": {
+        "sku": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "name": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "brand_id": {
+          "type": "id"
+        },
+        "price": {
+          "type": "money",
+          "currency": "USD",
+          "max": 9999900
+        },
+        "published": {
+          "type": "bool"
+        },
+        "on_hand": {
+          "type": "int",
+          "min": 0,
+          "max": 100000
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "sku",
+            "name",
+            "price",
+            "on_hand"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        },
+        "operator": {
+          "read": [
+            "sku",
+            "name",
+            "price",
+            "published",
+            "on_hand"
+          ],
+          "where": []
+        },
+        "payment_service": {
+          "read": [
+            "sku",
+            "on_hand"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        },
+        "fulfillment_operator": {
+          "read": [
+            "sku",
+            "name"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        }
+      },
+      "relations": {
+        "brand": {
+          "using": "brand_id",
+          "entity": "brand"
+        }
+      }
+    },
+    "brand": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "name": {
+          "type": "text"
+        },
+        "visible": {
+          "type": "bool"
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "name"
+          ],
+          "where": [
+            {
+              "field": "visible",
+              "value": true
+            }
+          ]
+        },
+        "operator": {
+          "read": [
+            "name",
+            "visible"
+          ],
+          "where": []
+        }
+      }
+    },
+    "purchase_order": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "item_id": {
+          "type": "id"
+        },
+        "units": {
+          "type": "int",
+          "min": 1,
+          "max": 20
+        },
+        "status": {
+          "type": "text",
+          "maxLength": 24
+        },
+        "decision_desk": {
+          "type": "id"
+        },
+        "fulfillment_desk": {
+          "type": "id"
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "item_id",
+            "units",
+            "status"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        },
+        "payment_service": {
+          "read": [
+            "id",
+            "status"
+          ],
+          "where": [
+            {
+              "field": "decision_desk",
+              "actor": "id"
+            }
+          ]
+        },
+        "fulfillment_operator": {
+          "read": [
+            "id",
+            "status",
+            "units",
+            "item_id"
+          ],
+          "where": [
+            {
+              "field": "fulfillment_desk",
+              "actor": "id"
+            }
+          ]
+        }
+      },
+      "relations": {
+        "item": {
+          "using": "item_id",
+          "entity": "product"
+        }
+      }
+    }
+  },
+  "queries": {
+    "browse": {
+      "entity": "product",
+      "roles": [
+        "buyer",
+        "operator"
+      ],
+      "select": {
+        "id": "sku",
+        "title": "name",
+        "amount": "price",
+        "brand_name": "brand.name"
+      },
+      "filter": {
+        "title": [
+          "prefix"
+        ],
+        "amount": [
+          "gte",
+          "lte"
+        ],
+        "brand_name": [
+          "eq"
+        ]
+      },
+      "sort": [
+        "title",
+        "amount",
+        "brand_name"
+      ],
+      "order": [
+        {
+          "field": "title",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 3
+    },
+    "inventory": {
+      "entity": "product",
+      "roles": [
+        "operator"
+      ],
+      "select": {
+        "id": "sku",
+        "title": "name",
+        "publish_state": "published",
+        "quantity": "on_hand"
+      },
+      "filter": {
+        "quantity": [
+          "lte"
+        ],
+        "publish_state": [
+          "eq"
+        ]
+      },
+      "sort": [
+        "quantity"
+      ],
+      "maxPage": 6
+    },
+    "buyer_catalog": {
+      "entity": "product",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "sku",
+        "name": "name",
+        "price": "price",
+        "stock": "on_hand"
+      },
+      "filter": {
+        "name": [
+          "prefix"
+        ]
+      },
+      "sort": [
+        "name"
+      ],
+      "order": [
+        {
+          "field": "name",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 8
+    },
+    "my_created_order": {
+      "entity": "purchase_order",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "quantity": "units",
+        "status": "status",
+        "product": "item.name"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ]
+      },
+      "maxPage": 8
+    },
+    "fulfillment_queue": {
+      "entity": "purchase_order",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "select": {
+        "id": "id",
+        "quantity": "units",
+        "status": "status",
+        "product": "item.name"
+      },
+      "filter": {
+        "product": [
+          "prefix"
+        ]
+      },
+      "maxPage": 8
+    }
+  }
+}

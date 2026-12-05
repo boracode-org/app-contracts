@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {openSync,closeSync} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {bindQueryRead,createQueryEngine,validValue} from './query-runtime.mjs';
 
 const quote = name => {
@@ -53,7 +53,7 @@ function ddl(plan,entity) {
 
 // Explicit synthetic fixture ingestion for independent verification. Refuses to overwrite,
 // validates all types and same-tenant references, and never inserts opaque SQL/schema.
-export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash,deferred=false}={}) {
+export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash,deferred=false,subscriptions}={}) {
   if(commandHash!==undefined&&(typeof commandHash!=='string'||!/^[a-f0-9]{64}$/.test(commandHash)))
     throw Error('Invalid command fixture plan hash');
   if(typeof deferred!=='boolean'||deferred&&commandHash===undefined)throw Error('Invalid deferred fixture options');
@@ -78,6 +78,22 @@ export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash,deferre
       const args=entity.fields.map(()=>'?').join(',');
       const insert=db.prepare('INSERT INTO '+table(entity)+' ('+entity.fields.map(f=>quote(f.name)).join(',')+') VALUES ('+args+')');
       for(const row of snapshot[entity.name]) insert.run(...entity.fields.map(field=>toStore(field,row[field.name])));
+    }
+    if(subscriptions){
+      if(subscriptions.schema!=='pac.subscription-plan/v1'||!Array.isArray(subscriptions.subscriptions))
+        throw Error('Invalid subscription fixture binding');
+      db.exec('CREATE TABLE pac_watch_signal (id INTEGER PRIMARY KEY CHECK (id=1), epoch TEXT NOT NULL, plan_hash TEXT NOT NULL, head INTEGER NOT NULL, published INTEGER NOT NULL, CHECK(published BETWEEN 0 AND head)) STRICT');
+      db.prepare('INSERT INTO pac_watch_signal VALUES (1, ?, ?, 0, 0)').run(randomUUID(),fingerprint(subscriptions));
+      const indexes=[...new Set(subscriptions.subscriptions.flatMap(w=>w.entities))];
+      for(const i of indexes){
+        const entity=plan.entities[i];
+        if(!entity)throw Error('Invalid subscription dependency');
+        for(const operation of ['insert','update','delete']){
+          const prefix='CREATE TRIGGER '+quote('pac_w_'+i+'_'+operation);
+          db.exec(prefix+' AFTER '+operation+' ON '+table(entity)+
+            ' BEGIN UPDATE pac_watch_signal SET head=head+1 WHERE id=1; END');
+        }
+      }
     }
     db.exec('COMMIT');
   } catch(error) {
@@ -145,7 +161,7 @@ export function createSQLiteQueryEngine(source,path) {
     const manifest=db.prepare('SELECT plan_hash FROM "pac_q_manifest" LIMIT 2').all();
     if(manifest.length!==1||manifest[0].plan_hash!==fingerprint(plan)) throw Error('Database/query-plan binding mismatch');
   } catch(error) { db.close(); throw error; }
-  function run(actor,name,input) {
+  function run(actor,name,input,onSnapshot) {
     const request=prepare(actor,name,input);
     if(!request.ok) return request;
     const {query,limit,offset}=request;
@@ -155,8 +171,10 @@ export function createSQLiteQueryEngine(source,path) {
       const count=db.prepare(sql.count).get(...sql.params).total;
       const items=db.prepare(sql.page).all(...sql.params,limit,offset).map(row=>
         Object.fromEntries(query.select.map((ref,i)=>[ref.alias,fromStore(ref.field,row['col'+i])])));
+      const result={ok:true,items,count,offset,limit,nextOffset:offset+items.length<count?offset+items.length:null};
+      const output=onSnapshot?onSnapshot(db,result):result;
       db.exec('COMMIT');
-      return {ok:true,items,count,offset,limit,nextOffset:offset+items.length<count?offset+items.length:null};
+      return output;
     } catch(error) {
       try { db.exec('ROLLBACK'); } catch {}
       throw error;

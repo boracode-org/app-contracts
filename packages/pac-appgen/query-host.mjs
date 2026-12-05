@@ -39,15 +39,23 @@ export function loadQueryPlan(url,manifest,write=false) {
   return plan;
 }
 
-export async function bindQueryHost(plan,appRoles,path,source,commandPlan) {
+export async function bindQueryHost(plan,appRoles,path,source,commandPlan,config={}) {
   const principals=boundPrincipals(source,appRoles);
   const engine=createSQLiteQueryEngine(plan,path);
-  const authenticate=request=>{
-    const supplied=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('authorization')??'')?.[1];
+  function authenticateHeaders(headers){
+    const supplied=/^Bearer ([a-f0-9]{48})$/.exec(headers.get('authorization')??'')?.[1];
     if(!supplied) return null;
     const proof=Buffer.from(supplied,'hex');
+    if(config.revocations){
+      try{
+        const digests=JSON.parse(readFileSync(config.revocations,'utf8'));
+        if(!Array.isArray(digests)||digests.length>64||!digests.every(d=>typeof d==='string'&&/^[a-f0-9]{64}$/.test(d))||
+          digests.includes(createHash('sha256').update(proof).digest('hex')))return null;
+      }catch{return null;} // fixture host fails closed on unreadable revocation registry
+    }
     return principals.find(entry=>timingSafeEqual(entry.proof,proof))?.actor??null;
   };
+  const authenticate=request=>authenticateHeaders(request.headers);
   const serve=createQueryFetchHandler(engine,authenticate);
   let commands,write;
   if(commandPlan) {
@@ -57,9 +65,17 @@ export async function bindQueryHost(plan,appRoles,path,source,commandPlan) {
       write=createCommandFetchHandler(commands,authenticate);
     } catch(error) { engine.close();throw error; }
   }
+  let subscriptions;
+  if(config.subscriptionPlan){
+    try{
+      const {bindSubscriptions}=await import('./subscription-host.mjs');
+      subscriptions=bindSubscriptions(config.subscriptionPlan,path,engine,authenticateHeaders,config);
+    }catch(error){commands?.close();engine.close();throw error;}
+  }
   async function respond(req,res,host) {
     const isWrite=req.url?.startsWith('/commands/');
     try {
+      if(req.url?.startsWith('/subscriptions/'))return await subscriptions.respond(req,res);
       const init={method:req.method,headers:req.headers};
       if(!['GET','HEAD'].includes(req.method)) {
         init.body=Readable.toWeb(req);
@@ -68,11 +84,12 @@ export async function bindQueryHost(plan,appRoles,path,source,commandPlan) {
       const result=await (isWrite ? write : serve)(new Request('http://'+host+req.url,init));
       res.writeHead(result.status,Object.fromEntries(result.headers));
       res.end(await result.text());
+      if(isWrite&&result.ok)subscriptions?.committed();
     } catch {
       if(res.headersSent) { res.end();return; }
       res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'private, no-store'});
       res.end(JSON.stringify({ok:false,code:isWrite?'COMMAND_UNAVAILABLE':'QUERY_STORE_UNAVAILABLE'}));
     }
   }
-  return {respond,close:()=>{commands?.close();engine.close();}};
+  return {respond,stopSubscriptions:()=>subscriptions?.close(),close:()=>{subscriptions?.close();commands?.close();engine.close();}};
 }

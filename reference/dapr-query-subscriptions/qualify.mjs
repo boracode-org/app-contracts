@@ -1,0 +1,340 @@
+import assert from 'node:assert/strict';
+import {createHash,randomBytes} from 'node:crypto';
+import {spawn,spawnSync} from 'node:child_process';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync} from 'node:fs';
+import {createServer} from 'node:net';
+import {join} from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {DatabaseSync} from 'node:sqlite';
+
+const repo=fileURLToPath(new URL('../../',import.meta.url));
+const read=path=>JSON.parse(readFileSync(path));
+const ctrl=()=>new AbortController();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const token=(n=24)=>randomBytes(n).toString('hex');
+const children=new Set(), callbacks=[];
+const evidence={browser:{},contracts:{},limits:{fixtures:'synthetic_only',componentReplay:'bounded latest-projection, not event-log replay'}};
+const mode=process.env.PAC_REALTIME_LOCAL==='1'?'local':'dapr';
+const evidenceFolder=process.env.PAC_REALTIME_EVIDENCE;
+const work=mkdtempSync(join(process.env.PAC_REALTIME_WORK??repo,'qualification-'));
+const runner=process.env.PAC_DAPR_BIN;
+const port=async()=>{
+  const server=createServer();
+  await new Promise((resolve,reject)=>server.listen(0,'127.0.0.1',resolve).once('error',reject));
+  const found=server.address().port;
+  await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
+  return found;
+};
+const bearer=t=>({Authorization:'Bearer '+t});
+function headers(t){return {...bearer(t),'Content-Type':'application/json'};}
+async function stop(child){
+  if(!child||child.exitCode!==null||child.signalCode!==null)return;
+  const exited=new Promise(r=>child.once('exit',r));
+  child.kill('SIGTERM');
+  await Promise.race([exited,sleep(2400)]);
+  if(child.exitCode===null&&child.signalCode===null){child.kill('SIGKILL');await exited;}
+}
+async function start(name,cmd,args,env,match){
+  const child=spawn(cmd,args,{cwd:work,env:{PATH:process.env.PATH,HOME:work,...env},stdio:['ignore','pipe','pipe']});
+  children.add(child);
+  const log=join(work,name+'.log');
+  child.on('exit',()=>children.delete(child));
+  let out='',error='';
+  const ready=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error(name+' did not start\n'+out+'\n'+error)),10000);
+    function done(fn,v){clearTimeout(timer);fn(v);}
+    child.stdout.on('data',chunk=>{out+=chunk;const r=match(out);if(r)done(resolve,r);});
+    child.stderr.on('data',chunk=>{error+=chunk;});
+    child.once('exit',()=>{writeFileSync(log,out+'\n'+error);done(reject,Error(name+' exited\n'+out+'\n'+error));});
+    child.once('error',err=>done(reject,err));
+  });
+  return {child,value:await ready,readLog:()=>out+'\n'+error};
+}
+async function until(assertion,ms=8000){
+  const end=Date.now()+ms;let e;
+  while(Date.now()<end){try{const v=await assertion();if(v)return v;}catch(err){e=err;}await sleep(45);}
+  throw Error('Timed out: '+(e?.message??assertion.toString()));
+}
+function capture(name,value){
+  if(evidenceFolder)writeFileSync(join(evidenceFolder,name),JSON.stringify(value,null,2)+'\n');
+}
+const daprKey=token(32), brokerKey=token(32);
+const daprHTTP=await port(),daprGRPC=await port(),brokerPort=await port();
+const brokerBase='http://127.0.0.1:'+brokerPort;
+const components=join(work,'components');mkdirSync(components);
+let dapr;
+async function startDapr(){
+  if(mode==='local')return;
+  assert(runner,'PAC_DAPR_BIN is required; use explicit PAC_REALTIME_LOCAL=1 for a non-Dapr run');
+  dapr=await start('embedded-dapr',runner,['-resources',components,'-state',join(work,'broker-state.sqlite'),
+    '-dapr-http-port',String(daprHTTP),'-dapr-grpc-port',String(daprGRPC),'-broker-port',String(brokerPort)],
+    {PAC_DAPR_BROKER_TOKEN:brokerKey,DAPR_API_TOKEN:daprKey,DAPR_HOST_IP:'127.0.0.1'},out=>out.match(/^PAC_DAPR_BROKER=(http:\/\/127\.0\.0\.1:[0-9]+)$/m)?.[1]);
+  assert.equal(dapr.value,brokerBase);
+  const privateResponse=await fetch(brokerBase+'/watch',{signal:AbortSignal.timeout(1600)});
+  assert.equal(privateResponse.status,403);
+  await until(async()=>{const response=await fetch('http://127.0.0.1:'+daprHTTP+'/v1.0/state/pacstate/rejected-fixture-key',
+    {signal:AbortSignal.timeout(1600)});return response.status===401;});
+}
+async function daprState(epoch){
+  const response=await fetch(brokerBase+'/status?epoch='+epoch,{headers:bearer(brokerKey),signal:AbortSignal.timeout(1600)});
+  assert.equal(response.status,200,dapr.readLog());return response.json();
+}
+async function injectHint(epoch,head){
+  const url='http://127.0.0.1:'+daprHTTP+'/v1.0/publish/pacpubsub/pac-projection-invalidation';
+  const response=await fetch(url,{method:'POST',headers:{'dapr-api-token':daprKey,'Content-Type':'application/json'},
+    body:JSON.stringify({epoch,head}),signal:AbortSignal.timeout(1600)});
+  assert.equal(response.status,204);
+}
+const principal=(id,role,tenant,key=token())=>({id,role,tenant,token:key});
+const principals={
+ shop:[principal('mina_fixture','buyer','north'),principal('warehouse_fixture','fulfillment_operator','north'),
+   principal('qualification_desk','payment_service','north'),principal('another_buyer','buyer','north'),
+   principal('mina_fixture','buyer','south'),principal('other_desk','fulfillment_operator','north'),
+   principal('warehouse_fixture','fulfillment_operator','south')],
+ appointment:[principal('patient_fixture','patient','willow'),principal('clinic_fixture','clinic_staff','willow'),
+   principal('patient_fixture','patient','other')]
+};
+const defs={shop:'references/eshopondapr/realtime',appointment:'references/appointment-availability'};
+function compile(kind) {
+  const source=join(repo,defs[kind]),out=join(work,kind);
+  const built=spawnSync(process.execPath,[join(repo,'packages/pac-appgen/build.mjs'),join(source,'app.pac.json'),join(source,'scenarios.json'),out],
+    {cwd:repo,encoding:'utf8',timeout:20_000});
+  assert.equal(built.status,0,built.stderr);
+  const plan=read(join(out,'artifact-manifest.json'));
+  const outfiles=['pac-view.js','query-host.mjs','subscription-host.mjs','subscription-sqlite.mjs','server.mjs','command-sqlite.mjs'];
+  evidence.contracts[kind]={root:plan.composition.rootSha256,imports:plan.composition.imports.length,subscriptions:plan.subscriptionProfile.sha256,
+    compiled:outfiles.map(name=>[name,createHash('sha256').update(readFileSync(join(out,name))).digest('hex')])};
+  return {kind,source,out,port:null,store:join(work,kind+'.sqlite'),revocations:join(work,kind+'.revoked.json'),
+   users:principals[kind],appKey:token(32)};
+}
+async function init(f) {
+  f.port=await port();f.base='http://127.0.0.1:'+f.port;
+  const generated=await import(pathToFileURL(join(f.out,'command-sqlite.mjs')));
+  generated.createSQLiteCommandFixture(read(join(f.out,'query-plan.json')),read(join(f.out,'command-plan.json')),
+    read(join(f.source,'fixtures/snapshot.json')),f.store,read(join(f.out,'subscription-plan.json')));
+  writeFileSync(f.revocations,'[]',{flag:'wx'});
+}
+function watermark(f){
+ const db=new DatabaseSync(f.store,{readOnly:true});
+ try{const {epoch,head,published}=db.prepare('SELECT epoch,head,published FROM pac_watch_signal').get();
+   const n=db.prepare('SELECT count(*) AS n FROM pac_q_command_receipts').get().n;
+   return {epoch,head,published,receipts:n};
+ }finally{db.close();}
+}
+async function host(f){
+  const me=await start(f.kind+'-host',process.execPath,[join(f.out,'server.mjs')],{
+    PAC_QUERY_DB:f.store,PAC_QUERY_PRINCIPALS:JSON.stringify(f.users),PAC_ENABLE_ENTITY_COMMANDS:'synthetic',
+    PAC_QUERY_LISTEN_PORT:String(f.port),PAC_QUERY_REVOCATIONS:f.revocations,PAC_CURSOR_KEY:f.appKey,
+    PAC_SUBSCRIPTION_PROFILE:mode,...(mode==='dapr'?{PAC_DAPR_BROKER:brokerBase,PAC_DAPR_BROKER_TOKEN:brokerKey}:{})
+  },out=>{try{return JSON.parse(out.split('\n')[0]).port;}catch{ return null; }});
+  assert.equal(me.value,f.port);f.child=me.child;
+}
+async function post(f,path,user,body){
+  const r=await fetch(f.base+path,{method:'POST',headers:headers(user.token),body:JSON.stringify(body),signal:AbortSignal.timeout(2500)});
+  return {status:r.status,body:await r.json()};
+}
+async function openWatch(f,path,user,query,cursor,expected=200){
+  const c=ctrl();callbacks.push(()=>c.abort());
+  const response=await fetch(f.base+'/subscriptions/'+path,{method:'POST',headers:headers(user.token),
+    signal:AbortSignal.any([c.signal,AbortSignal.timeout(45000)]),body:JSON.stringify({query,...(cursor?{cursor}:{})})});
+  if(response.status!==expected){const detail=response.status!==200?await response.text():'';c.abort();assert.fail('Subscription returned '+response.status+' expected '+expected+' '+detail);}
+  if(expected!==200){const result=await response.json();c.abort();return result;}
+  let carry='';
+  const frames=[];
+  const loop=(async()=>{try{
+    for await(const bytes of response.body.pipeThrough(new TextDecoderStream())){
+      carry+=bytes;let i;
+      while((i=carry.indexOf('\n\n'))>=0){
+        const raw=carry.slice(0,i);carry=carry.slice(i+2);
+        if(raw.startsWith(':'))continue;
+        const id=raw.match(/^id: (.+)$/m)?.[1],event=raw.match(/^event: (.+)$/m)?.[1],data=JSON.parse(raw.match(/^data: (.+)$/m)[1]);
+        frames.push({id,event,...data});
+      }
+    }
+  }catch{}})();
+  return {frames,first:()=>until(()=>frames[0]),close:async()=>{c.abort();await loop;}};
+}
+const {chromium}=await import(process.env.PAC_PLAYWRIGHT?pathToFileURL(process.env.PAC_PLAYWRIGHT):'playwright-core');
+const browser=await chromium.launch({executablePath:process.env.PAC_CHROME,args:['--disable-background-networking','--disable-gpu']});
+async function page(f,user,path,label,width){
+  const ctx=await browser.newContext({viewport:{width,height:width<500?844:920},reducedMotion:'reduce'});
+  const outside=[],errors=[],requests=[];
+  await ctx.route('**/*',route=>{const url=route.request().url();if(url.startsWith(f.base+'/'))return route.continue();outside.push(url);return route.abort();});
+  const p=await ctx.newPage();p.setDefaultTimeout(9000);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('request',r=>{if(r.url().includes('/subscriptions/'))requests.push({path:new URL(r.url()).pathname,hasCursor:!!r.postDataJSON()?.cursor});});
+  await p.goto(f.base+path,{waitUntil:'domcontentloaded'});
+  await p.getByLabel('Workspace access key').fill(user.token);
+  await p.getByRole('button',{name:label,exact:true}).click();
+  await p.getByText('Live updates on',{exact:true}).first().waitFor();
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),width);
+  assert(!await p.evaluate(()=>localStorage.length||sessionStorage.length));
+  return {ctx,p,outside,errors,requests};
+}
+async function screen(p,name){if(evidenceFolder)await p.screenshot({path:join(evidenceFolder,name),animations:'disabled'});}
+async function keypress(locator,p){
+  await locator.focus();await p.keyboard.press('Enter');
+}
+const buyer=r=>r.p.getByRole('region',{name:'My order requests',exact:true});
+const row=(r,id)=>r.p.getByRole('row').filter({hasText:id});
+const orderHistory=(r,id)=>buyer(r).getByRole('listitem').filter({hasText:id});
+async function create(f,r){
+  const selection=r.p.getByRole('button',{name:'Inspect Summit Field Jacket',exact:true});
+  await keypress(selection,r.p);
+  await r.p.waitForFunction(()=>document.activeElement.id==='detail-heading');
+  const committed=r.p.waitForResponse(x=>x.url()===f.base+'/commands/create_stock_order');
+  await keypress(r.p.getByRole('button',{name:'Create order request',exact:true}),r.p);
+  const response=await committed;assert.equal(response.status(),202);
+  const order=await response.json();
+  await orderHistory(r,order.records.created.id).locator('.tracked-pill').filter({hasText:'Pending confirmation'}).waitFor();
+  return order;
+}
+async function settle(f,order){
+  const result=await post(f,'/commands/create_stock_order/resolve',f.users[2],{id:order.job.id,decision:'confirm'});
+  assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.state,'paid');
+  return result;
+}
+async function ship(f,r,id){
+  await keypress(row(r,id).getByRole('button',{name:'Inspect Summit Field Jacket',exact:true}),r.p);
+  const result=r.p.waitForResponse(x=>x.url()===f.base+'/commands/advance_paid_order');
+  await keypress(r.p.getByRole('button',{name:'Mark shipped',exact:true}),r.p);
+  const response=await result;assert.equal(response.status(),200);
+  return {receipt:await response.json(),input:response.request().postDataJSON()};
+}
+async function clean(...contexts){for(const r of contexts){assert.deepEqual(r.outside,[]);assert.deepEqual(r.errors,[]);await r.ctx.close();}}
+async function shopRun(f){
+  const [client,worker,,other,cross,wrongDesk,wrongTenant]=f.users;
+  const patients=await page(f,client,'/','Open trail catalog',390);
+  const staff=await page(f,worker,'/views/fulfillment','Open fulfillment desk',1365);
+  const ownerWatch=await openWatch(f,'buyer_order_live',other,{limit:8});
+  const tenantWatch=await openWatch(f,'buyer_order_live',cross,{limit:8});
+  const realWatch=await openWatch(f,'buyer_order_live',client,{limit:8});
+  const snapshot=await realWatch.first();
+  assert.deepEqual((await ownerWatch.first()).data.items,[]);assert.deepEqual((await tenantWatch.first()).data.items,[]);
+  assert.equal((await openWatch(f,'buyer_order_live',other,{limit:8},snapshot.id,400)).code,'SUBSCRIPTION_CURSOR');
+  assert.equal((await openWatch(f,'buyer_order_live',client,{limit:4},snapshot.id,400)).code,'SUBSCRIPTION_CURSOR');
+  assert.equal((await openWatch(f,'buyer_order_live',worker,{limit:8},undefined,403)).code,'SUBSCRIPTION_DENIED');
+  const first=await create(f,patients),id=first.records.created.id;
+  await row(staff,id).getByText('Awaiting decision',{exact:true}).waitFor();
+  const before=watermark(f);
+  const forged={id,revision:0,key:'before_payment',input:{}};
+  assert.equal((await post(f,'/commands/advance_paid_order',worker,forged)).body.code,'RULE_TRANSITION_STATE');
+  for(const denied of [client,wrongDesk,wrongTenant])
+    assert.equal((await post(f,'/commands/advance_paid_order',denied,forged)).body.code,'COMMAND_DENIED');
+  assert.equal(watermark(f).head,before.head);assert.equal(watermark(f).receipts,before.receipts);
+  await settle(f,first);
+  await row(staff,id).getByText('Paid',{exact:true}).waitFor();
+  await orderHistory(patients,id).locator('.tracked-pill').filter({hasText:'Ready for fulfillment'}).waitFor();
+  const sent=Date.now(),result=await ship(f,staff,id);
+  assert.equal(result.receipt.record.status,'shipped');assert.equal(result.receipt.revision,2);
+  await staff.p.getByRole('status',{name:'Shipment status recorded'}).waitFor();
+  await orderHistory(patients,id).locator('.tracked-pill').filter({hasText:'Shipped'}).waitFor();
+  assert.equal(await patients.p.getByRole('button',{name:'Check order status',exact:true}).count(),0);
+  const liveMilliseconds=Date.now()-sent;
+  await screen(patients.p,'eshop-buyer-live-390.png');await screen(staff.p,'eshop-fulfillment-1365.png');
+  const ack=await until(()=>{const v=watermark(f);return v.head===v.published&&v;});
+  const retry=await post(f,'/commands/advance_paid_order',worker,result.input);
+  assert.deepEqual(retry.body,result.receipt);assert.equal(watermark(f).head,ack.head);assert.equal(watermark(f).receipts,ack.receipts);
+  const delivered=await until(()=>realWatch.frames.findLast(x=>x.data?.items.some(y=>y.id===id&&y.status==='shipped')));
+  const atLatest=realWatch.frames.length;
+  if(mode==='dapr'){
+    const old=await daprState(ack.epoch);
+    assert.equal(old.state.head,ack.head);assert(old.daprDeliveries>=3);
+    await injectHint(ack.epoch,ack.head);
+    await injectHint(ack.epoch,ack.head-1);
+    await until(async()=>{const s=await daprState(ack.epoch);return s.daprDeliveries>=old.daprDeliveries+2;});
+    assert.equal(realWatch.frames.length,atLatest);
+  }
+  assert.equal(ownerWatch.frames.length,1);assert.equal(tenantWatch.frames.length,1);
+  assert.deepEqual(Object.keys(delivered.data.items[0]).sort(),['id','product','quantity','status']);
+  const second=await create(f,patients),secondId=second.records.created.id;
+  await settle(f,second);
+  await row(staff,secondId).getByText('Paid',{exact:true}).waitFor();
+  await orderHistory(patients,secondId).locator('.tracked-pill').filter({hasText:'Ready for fulfillment'}).waitFor();
+  await patients.ctx.setOffline(true);
+  await patients.p.getByText('Reconnecting. Showing the last confirmed view.',{exact:true}).first().waitFor();
+  const secondResult=await ship(f,staff,secondId);
+  assert.equal(secondResult.receipt.record.status,'shipped');
+  assert.equal(await orderHistory(patients,secondId).locator('.tracked-pill').filter({hasText:'Shipped'}).count(),0);
+  await patients.ctx.setOffline(false);
+  await orderHistory(patients,secondId).locator('.tracked-pill').filter({hasText:'Shipped'}).waitFor();
+  assert(patients.requests.some(r=>r.path==='/subscriptions/buyer_order_live'&&r.hasCursor));
+  assert(await patients.p.evaluate(()=>performance.getEntriesByType('navigation').length===1));
+  const third=await create(f,patients), thirdId=third.records.created.id;
+  await settle(f,third);
+  await row(staff,thirdId).getByText('Paid',{exact:true}).waitFor();
+  await orderHistory(patients,thirdId).locator('.tracked-pill').filter({hasText:'Ready for fulfillment'}).waitFor();
+  let recovery;
+  if(mode==='dapr')await stop(dapr.child);
+  const recoveredInput={id:thirdId,revision:1,key:'recovery_third',input:{}};
+  const thirdResult=await post(f,'/commands/advance_paid_order',worker,recoveredInput);
+  assert.equal(thirdResult.status,200);assert.equal(thirdResult.body.record.status,'shipped');
+  if(mode==='dapr'){
+    const crash=watermark(f);assert(crash.head>crash.published);
+    await stop(f.child);
+    await startDapr();await host(f);
+    recovery=await until(async()=>{const v=watermark(f);const s=await daprState(v.epoch);
+      return v.head===v.published&&s.state.head===v.head&&s.daprDeliveries>=1&&{state:true,notification:true,recoveredWithoutOriginalProcess:true};});
+  }else{
+    await stop(f.child);await host(f);recovery={recoveredWithoutOriginalProcess:true};
+  }
+  assert.deepEqual((await post(f,'/commands/advance_paid_order',worker,recoveredInput)).body,thirdResult.body);
+  await orderHistory(patients,thirdId).locator('.tracked-pill').filter({hasText:'Shipped'}).waitFor();
+  const retained=await openWatch(f,'buyer_order_live',client,{limit:8},delivered.id);
+  const resumed=await retained.first();
+  assert(resumed.data.items.some(o=>o.id===thirdId&&o.status==='shipped'));
+  assert(['resume','reset'].includes(resumed.mode));
+  const fresh=await openWatch(f,'buyer_order_live',client,{limit:8},snapshot.id);
+  assert.equal((await fresh.first()).mode,'reset');
+  writeFileSync(f.revocations,JSON.stringify([createHash('sha256').update(Buffer.from(client.token,'hex')).digest('hex')]));
+  await patients.p.getByRole('alert').getByText('Your access ended. Reconnect with an active workspace key.').waitFor();
+  assert.equal(await buyer(patients).count(),0);
+  await until(()=>retained.frames.some(x=>x.event==='revoked'));
+  assert.equal((await openWatch(f,'buyer_order_live',client,{limit:8},undefined,401)).code,'AUTH_REQUIRED');
+  assert.equal(retained.frames.filter(x=>x.event==='projection').length,1);
+  await Promise.all([retained,ownerWatch,tenantWatch,realWatch,fresh].map(x=>x.close()));
+  await clean(patients,staff);
+  return {actualCreatedOrders:3,staffGuardedUi:true,staffBrowserAdvancedWhileBuyerDisconnected:true,liveMilliseconds,scopedOwners:true,wrongDesk:true,
+    crossTenant:true,cursorReplayAndReset:true,noNavigationRefresh:true,duplicatesAndOutOfOrder:mode==='dapr',
+    revokedClearedWithoutProjection:true,exactReceiptRetry:true,revision:2,recovery,
+    buyerWidth:390,staffWidth:1365,freshCursorMode:resumed.mode};
+}
+async function appointmentRun(f){
+  const patient=await page(f,f.users[0],'/','Open appointment availability',390);
+  const desk=await page(f,f.users[1],'/views/scheduling','Open clinic scheduling',1365);
+  const tenant=await page(f,f.users[2],'/','Open appointment availability',1365);
+  const choice=patient.p.getByRole('button',{name:'Inspect Monday morning',exact:true});
+  await choice.getByText('Yes',{exact:true}).waitFor();
+  await keypress(choice,patient.p);
+  await keypress(desk.p.getByRole('button',{name:'Inspect Monday morning',exact:true}),desk.p);
+  const begin=Date.now();
+  await keypress(desk.p.getByRole('button',{name:'Close intake',exact:true}),desk.p);
+  await desk.p.getByRole('status',{name:'Session closed to new requests'}).waitFor();
+  await choice.getByText('No',{exact:true}).waitFor();
+  assert(await patient.p.getByRole('button',{name:'Send visit request',exact:true}).isDisabled());
+  await tenant.p.getByRole('button',{name:'Inspect Different clinic',exact:true}).getByText('Yes',{exact:true}).waitFor();
+  await screen(patient.p,'clinic-patient-live-390.png');await screen(desk.p,'clinic-scheduler-1365.png');
+  const duration=Date.now()-begin;
+  await clean(patient,desk,tenant);
+  return {staffChangedAvailability:true,patientSawWithoutRefresh:true,closedSlotBlocksRequest:true,sameIdDifferentTenantUnchanged:true,duration};
+}
+try{
+  evidence.browser.chromium=browser.version();evidence.profile=mode;
+  await startDapr();
+  const shop=compile('shop'),app=compile('appointment');await init(shop);await init(app);
+  assert.deepEqual(evidence.contracts.shop.compiled,evidence.contracts.appointment.compiled);
+  evidence.compiledImplementationsIdentical=true;
+  await host(shop);await host(app);
+  evidence.browser.shop=await shopRun(shop);
+  evidence.browser.appointment=await appointmentRun(app);
+  capture(mode+'-qualification.json',evidence);
+  console.log(JSON.stringify(evidence,null,2));
+}catch(error){
+  if(dapr)console.error(dapr.readLog());
+  console.error('Failed work directory:',work);
+  throw error;
+}finally{
+  for(const cb of callbacks)cb();
+  await browser.close();
+  await Promise.all([...children].map(stop));
+}

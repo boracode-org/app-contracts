@@ -1,0 +1,37 @@
+{
+  "slot": [
+    {
+      "id": "h1",
+      "clinic": "willow",
+      "desk": "clinic_fixture",
+      "label": "Monday morning",
+      "capacity": 3,
+      "open": true
+    },
+    {
+      "id": "h2",
+      "clinic": "willow",
+      "desk": "clinic_fixture",
+      "label": "Wednesday afternoon",
+      "capacity": 4,
+      "open": true
+    },
+    {
+      "id": "h1",
+      "clinic": "other",
+      "desk": "clinic_fixture",
+      "label": "Different clinic",
+      "capacity": 2,
+      "open": true
+    },
+    {
+      "id": "u1",
+      "clinic": "willow",
+      "desk": "other_desk",
+      "label": "Assigned elsewhere",
+      "capacity": 2,
+      "open": true
+    }
+  ],
+  "request": []
+}

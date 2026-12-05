@@ -1,0 +1,90 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "scheduling",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "clinic_staff"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 820
+  },
+  "labels": {
+    "brand": "Willow Clinic",
+    "eyebrow": "OPERATIONS / LIVE WORKSPACE",
+    "title": "Clinic scheduling",
+    "intro": "Manage the intake status for sessions assigned to this scheduling desk.",
+    "collection": "Assigned visit sessions",
+    "detail": "SESSION CONTROLS",
+    "detailEmpty": "Choose a session",
+    "search": "Find a clinic session",
+    "loading": "Checking sessions…",
+    "empty": "No sessions match the view.",
+    "error": "Sessions could not load.",
+    "access": "Connect to clinic scheduling",
+    "accessHint": "Use an authorized workspace key. You only see records assigned to this workspace.",
+    "continue": "Open clinic scheduling",
+    "disconnect": "Disconnect",
+    "footer": "Clinic operations"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "collection": {
+    "query": "desk_appointments",
+    "id": "id",
+    "title": "label",
+    "search": "label",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "seats",
+        "label": "Capacity",
+        "format": "number"
+      },
+      {
+        "alias": "available",
+        "label": "Open for requests",
+        "format": "boolean"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "seats",
+        "label": "Capacity",
+        "format": "number"
+      },
+      {
+        "alias": "available",
+        "label": "Open for requests",
+        "format": "boolean"
+      }
+    ],
+    "subscription": "clinic_desk"
+  },
+  "action": {
+    "command": "close_slot",
+    "label": "Close intake",
+    "heading": "Close this session to requests",
+    "copy": "Patients will see that this session no longer takes new requests.",
+    "success": "Session closed to new requests",
+    "empty": "Choose a session to manage intake.",
+    "records": {
+      "record": {
+        "selection": true
+      }
+    },
+    "input": {},
+    "unavailable": "This session is already closed.",
+    "availability": [
+      {
+        "record": "record",
+        "field": "available",
+        "equals": true
+      }
+    ]
+  }
+}

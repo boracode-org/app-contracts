@@ -1,0 +1,112 @@
+{
+  "schema": "pac.command-profile/v1",
+  "id": "availability_writes",
+  "commands": {
+    "request_visit": {
+      "roles": [
+        "patient"
+      ],
+      "input": {
+        "reason": {
+          "type": "text",
+          "maxLength": 60
+        }
+      },
+      "records": {
+        "slot": {
+          "entity": "slot",
+          "scope": {
+            "kind": "tenant"
+          }
+        }
+      },
+      "before": [
+        {
+          "field": "open",
+          "op": "eq",
+          "rhs": {
+            "value": true
+          },
+          "code": "RULE_SLOT_CLOSED"
+        },
+        {
+          "field": "capacity",
+          "op": "gt",
+          "rhs": {
+            "value": 0
+          },
+          "code": "RULE_NO_CAPACITY"
+        }
+      ],
+      "create": {
+        "entity": "request",
+        "owner": "owner",
+        "fields": {
+          "slot_id": {
+            "record": "slot",
+            "field": "id"
+          },
+          "reason": {
+            "arg": "reason"
+          }
+        },
+        "nonblank": [
+          "reason"
+        ]
+      },
+      "set": {
+        "slot": {
+          "capacity": {
+            "op": "sub",
+            "rhs": {
+              "value": 1
+            }
+          }
+        }
+      },
+      "returns": {
+        "slot": [
+          "id",
+          "capacity"
+        ],
+        "created": [
+          "id",
+          "reason"
+        ]
+      }
+    },
+    "close_slot": {
+      "entity": "slot",
+      "roles": [
+        "clinic_staff"
+      ],
+      "scope": {
+        "kind": "tenant"
+      },
+      "input": {},
+      "before": [
+        {
+          "field": "open",
+          "op": "eq",
+          "rhs": {
+            "value": true
+          },
+          "code": "RULE_SLOT_CLOSED"
+        }
+      ],
+      "after": [],
+      "set": {
+        "open": {
+          "op": "assign",
+          "rhs": {
+            "value": false
+          }
+        }
+      },
+      "returns": [
+        "id",
+        "open"
+      ]
+    }
+  }
+}

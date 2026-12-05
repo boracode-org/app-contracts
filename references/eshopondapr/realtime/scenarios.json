@@ -1,0 +1,106 @@
+[
+  {
+    "name": "paid order ships",
+    "steps": [
+      [
+        "buyer",
+        "submit_order",
+        {
+          "subtotal_minor": 6200
+        }
+      ],
+      [
+        "clock_service",
+        "expire_grace_period"
+      ],
+      [
+        "catalog_service",
+        "stock_confirmed"
+      ],
+      [
+        "payment_service",
+        "payment_succeeded"
+      ],
+      [
+        "fulfillment_operator",
+        "ship_order"
+      ]
+    ],
+    "state": "shipped",
+    "fields": {
+      "subtotal_minor": 6200
+    }
+  },
+  {
+    "name": "payment failure never advances to paid",
+    "steps": [
+      [
+        "buyer",
+        "submit_order",
+        {
+          "subtotal_minor": 6200
+        }
+      ],
+      [
+        "clock_service",
+        "expire_grace_period"
+      ],
+      [
+        "catalog_service",
+        "stock_confirmed"
+      ],
+      [
+        "payment_service",
+        "payment_failed"
+      ]
+    ],
+    "state": "cancelled",
+    "fields": {
+      "subtotal_minor": 6200
+    }
+  },
+  {
+    "name": "stock rejection skips payment",
+    "steps": [
+      [
+        "buyer",
+        "submit_order",
+        {
+          "subtotal_minor": 6200
+        }
+      ],
+      [
+        "clock_service",
+        "expire_grace_period"
+      ],
+      [
+        "catalog_service",
+        "stock_rejected"
+      ]
+    ],
+    "state": "cancelled",
+    "fields": {
+      "subtotal_minor": 6200
+    }
+  },
+  {
+    "name": "buyer cancels during submission grace",
+    "steps": [
+      [
+        "buyer",
+        "submit_order",
+        {
+          "subtotal_minor": 1300
+        }
+      ],
+      [
+        "buyer",
+        "buyer_cancel"
+      ]
+    ],
+    "state": "cancelled",
+    "fields": {
+      "subtotal_minor": 1300
+    }
+  }
+]

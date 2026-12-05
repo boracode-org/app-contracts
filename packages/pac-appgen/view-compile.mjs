@@ -14,7 +14,7 @@ const same=(a,b)=>a?.type===b?.type&&a?.currency===b?.currency;
 const unique=xs=>new Set(xs).size===xs.length;
 const labels=['brand','eyebrow','title','intro','collection','detail','detailEmpty','search','loading','empty','error','access','accessHint','continue','disconnect','footer'];
 
-export async function compileView(leaves,designs,query,command,legacySurface) {
+export async function compileView(leaves,designs,query,command,legacySurface,subscriptions) {
   if(!leaves?.length){
     need(!designs?.length,'unused DESIGN.md import');
     return null;
@@ -27,6 +27,13 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   need(source.design===design.path,'unresolved DESIGN.md pin');
   const qpos=name=>query.plan.queries.find(value=>value.name===name);
   const allowed=q=>q&&source.roles.every(role=>q.roles.includes(role));
+  function watch(spec,query,size){
+    if(!own(spec,'subscription'))return {};
+    const bound=subscriptions?.plan.subscriptions.find(s=>s.name===spec.subscription);
+    need(bound&&bound.query===query.name&&size<=bound.maxPage&&source.roles.every(role=>bound.roles.includes(role)),
+      'subscription must bind the exact typed query, view roles and page size');
+    return {watch:'/subscriptions/'+bound.name};
+  }
   need(list(source.roles,16)&&source.roles.length&&unique(source.roles)&&source.roles.every(ident),'roles');
   const layout=source.layout;
   need(count(layout?.breakpoint,560,1120)&&(
@@ -37,7 +44,7 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription']),'collection');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
   const asked=(query,alias)=>query.select.find(field=>field.alias===alias);
@@ -85,10 +92,12 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   need(shape(action,['command','label','heading','copy','success','empty','records','input'],['availability','unavailable','followup'])&&
     ['label','heading','copy','success','empty'].every(key=>text(action[key])),'command controls');
   const act=command.plan.commands.find(x=>x.name===action.command);
-  need((act?.atomic||act?.creation)&&source.roles.every(role=>act.roles.includes(role)),'requires an authorized atomic command');
-  need(shape(action.records,act.records.map(x=>x.alias))&&shape(action.input,act.input.map(x=>x.name)),'command binding coverage');
+  need(act&&source.roles.every(role=>act.roles.includes(role)),'requires an authorized atomic command or scoped single-record command');
+  const single=!act.atomic&&!act.creation;
+  const records=single?[{alias:'record',entity:act.entity}]:act.records;
+  need(shape(action.records,records.map(x=>x.alias))&&shape(action.input,act.input.map(x=>x.name)),'command binding coverage');
   let selectionCount=0;
-  const bindings=act.records.map(rec=>{
+  const bindings=records.map(rec=>{
     const binding=action.records[rec.alias],p='action.records.'+rec.alias;
     if(shape(binding,['selection'])&&binding.selection===true) {
       need(q.entity===rec.entity,p+' selected record entity mismatch');
@@ -102,20 +111,26 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
     return {alias:rec.alias,mode:'related',query:related,id:binding.id,match:binding.match,
       label:binding.label,title:binding.title};
   });
-  need(selectionCount===1&&(act.creation||bindings.some(rec=>rec.mode==='related')),'one selected record and any required scoped related picker');
+  need(selectionCount===1&&(single||act.creation||bindings.some(rec=>rec.mode==='related')),'one selected record and any required scoped related picker');
   let followup;
   if(act.creation){
     const spec=action.followup;
-    need(shape(spec,['query','id','title','label','fields'],['tracking'])&&text(spec.label,72),'create result readback is required');
+    need(shape(spec,['query','id','title','label','fields'],['tracking','subscription'])&&text(spec.label,72),'create result readback is required');
     const follow=qpos(spec.query);
     need(allowed(follow)&&follow.entity===act.create.entity&&primary(follow,spec.id)&&
       asked(follow,spec.id).ops.includes('eq')&&['id','text'].includes(asked(follow,spec.title)?.field.type),
       'create result readback requires scoped primary ID equality');
-    const tracking=own(spec,'tracking')?compileTracking(spec.tracking,act,follow,asked,query.plan.entities[follow.entity],text,need):null;
+    const tracking=own(spec,'tracking')?compileTracking(spec.tracking,act,follow,asked,query.plan.entities[follow.entity],text,need,command.plan.commands):null;
     followup={route:'/queries/'+follow.name,id:spec.id,title:spec.title,label:spec.label,
-      fields:fields(spec.fields,'create result fields',follow),...(tracking?{tracking}:{})};
+      fields:fields(spec.fields,'create result fields',follow),...watch(spec,follow,tracking?.history.pageSize??1),...(tracking?{tracking}:{})};
   }else need(!own(action,'followup'),'create result readback is only available for creation');
-  const availability=own(action,'availability')?action.availability:[];
+  const availability=own(action,'availability')?[...action.availability]:[];
+  if(act.lifecycle){
+    const fieldIndex=query.plan.entities[q.entity].fields.findIndex(f=>f.name===act.lifecycle.field);
+    const field=q.select.find(f=>f.relation===null&&f.index===fieldIndex);
+    need(field&&text(action.unavailable),'lifecycle availability requires state projection and feedback');
+    availability.push({record:'record',field:field.alias,equals:act.lifecycle.from});
+  }
   need(list(availability,6)&&(availability.length>0?text(action.unavailable):!own(action,'unavailable')),'availability feedback');
   for(const capability of availability){
     need(shape(capability,['record','field','equals']),'availability shape');
@@ -146,9 +161,9 @@ export async function compileView(leaves,designs,query,command,legacySurface) {
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
-      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...(media?{media}:{})},
+      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{})},
     action:{label:action.label,heading:action.heading,copy:action.copy,success:action.success,empty:action.empty,
-      route:'/commands/'+act.name,...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
+      route:'/commands/'+act.name,...(single?{single:true}:{}),...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
         ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls}
   };
   const bytes=json(plan),style=themeCss(theme,layout);

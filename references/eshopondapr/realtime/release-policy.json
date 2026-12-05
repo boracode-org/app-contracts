@@ -1,0 +1,131 @@
+{
+  "profile": "synthetic_only",
+  "agentExecution": "off",
+  "effects": {
+    "submit_order": {
+      "service": "ordering",
+      "roles": [
+        "buyer"
+      ],
+      "data": "synthetic"
+    },
+    "expire_grace_period": {
+      "service": "clock",
+      "roles": [
+        "clock_service"
+      ],
+      "data": "synthetic"
+    },
+    "buyer_cancel": {
+      "service": "ordering",
+      "roles": [
+        "buyer"
+      ],
+      "data": "synthetic"
+    },
+    "stock_confirmed": {
+      "service": "catalog",
+      "roles": [
+        "catalog_service"
+      ],
+      "data": "synthetic"
+    },
+    "stock_rejected": {
+      "service": "catalog",
+      "roles": [
+        "catalog_service"
+      ],
+      "data": "synthetic"
+    },
+    "payment_succeeded": {
+      "service": "payment",
+      "roles": [
+        "payment_service"
+      ],
+      "data": "synthetic"
+    },
+    "payment_failed": {
+      "service": "payment",
+      "roles": [
+        "payment_service"
+      ],
+      "data": "synthetic"
+    },
+    "ship_order": {
+      "service": "fulfillment",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "data": "synthetic"
+    }
+  },
+  "commandEffects": {
+    "create_stock_order": {
+      "roles": [
+        "buyer"
+      ],
+      "records": {
+        "item": {
+          "entity": "product",
+          "scope": {
+            "kind": "tenant"
+          },
+          "fields": [
+            "on_hand"
+          ]
+        }
+      },
+      "create": {
+        "entity": "purchase_order",
+        "owner": "buyer_id",
+        "fields": [
+          "item_id",
+          "status",
+          "units",
+          "decision_desk",
+          "fulfillment_desk"
+        ]
+      },
+      "links": [
+        {
+          "field": "item_id",
+          "record": "item",
+          "key": "sku"
+        }
+      ],
+      "data": "synthetic",
+      "defer": {
+        "field": "status",
+        "pending": "awaiting_decision",
+        "roles": [
+          "payment_service"
+        ],
+        "decisions": {
+          "confirm": "paid",
+          "decline": "declined"
+        },
+        "reverse": {
+          "decision": "decline",
+          "field": "on_hand",
+          "entity": "product",
+          "scope": "tenant"
+        }
+      }
+    },
+    "advance_paid_order": {
+      "entity": "purchase_order",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "scope": {
+        "kind": "tenant"
+      },
+      "data": "synthetic",
+      "lifecycle": {
+        "decisionOf": "create_stock_order",
+        "decision": "confirm",
+        "action": "ship_order"
+      }
+    }
+  }
+}

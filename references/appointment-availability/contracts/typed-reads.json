@@ -1,0 +1,160 @@
+{
+  "schema": "pac.query-profile/v1",
+  "id": "availability_read",
+  "roles": [
+    "patient",
+    "clinic_staff"
+  ],
+  "entities": {
+    "slot": {
+      "id": "id",
+      "tenant": "clinic",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "clinic": {
+          "type": "id"
+        },
+        "desk": {
+          "type": "id"
+        },
+        "label": {
+          "type": "text",
+          "maxLength": 60
+        },
+        "capacity": {
+          "type": "int",
+          "min": 0,
+          "max": 8
+        },
+        "open": {
+          "type": "bool"
+        }
+      },
+      "access": {
+        "patient": {
+          "read": [
+            "id",
+            "label",
+            "capacity",
+            "open"
+          ],
+          "where": []
+        },
+        "clinic_staff": {
+          "read": [
+            "id",
+            "label",
+            "capacity",
+            "open"
+          ],
+          "where": [
+            {
+              "field": "desk",
+              "actor": "id"
+            }
+          ]
+        }
+      }
+    },
+    "request": {
+      "id": "id",
+      "tenant": "clinic",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "clinic": {
+          "type": "id"
+        },
+        "owner": {
+          "type": "id"
+        },
+        "slot_id": {
+          "type": "id"
+        },
+        "reason": {
+          "type": "text",
+          "maxLength": 60
+        }
+      },
+      "access": {
+        "patient": {
+          "read": [
+            "id",
+            "slot_id",
+            "reason"
+          ],
+          "where": [
+            {
+              "field": "owner",
+              "actor": "id"
+            }
+          ]
+        }
+      },
+      "relations": {
+        "slot": {
+          "entity": "slot",
+          "using": "slot_id"
+        }
+      }
+    }
+  },
+  "queries": {
+    "visible_appointments": {
+      "entity": "slot",
+      "roles": [
+        "patient"
+      ],
+      "select": {
+        "id": "id",
+        "label": "label",
+        "seats": "capacity",
+        "available": "open"
+      },
+      "filter": {
+        "label": [
+          "prefix"
+        ]
+      },
+      "maxPage": 8
+    },
+    "desk_appointments": {
+      "entity": "slot",
+      "roles": [
+        "clinic_staff"
+      ],
+      "select": {
+        "id": "id",
+        "label": "label",
+        "seats": "capacity",
+        "available": "open"
+      },
+      "filter": {
+        "label": [
+          "prefix"
+        ]
+      },
+      "maxPage": 8
+    },
+    "my_appointment_request": {
+      "entity": "request",
+      "roles": [
+        "patient"
+      ],
+      "select": {
+        "id": "id",
+        "slot": "slot.label",
+        "reason": "reason"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ]
+      },
+      "maxPage": 8
+    }
+  }
+}

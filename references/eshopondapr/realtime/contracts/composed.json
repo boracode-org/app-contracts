@@ -1,0 +1,33 @@
+{
+  "schema": "pac.fragment/v1",
+  "imports": [
+    {
+      "path": "read.json",
+      "sha256": "f7e256eb6cee60c923f79fa85f834cbd4e67122c150842ce5221714086dddebb"
+    },
+    {
+      "path": "create.json",
+      "sha256": "e8a1255b1de553205a9d11542b5c3fca95b9394e98f174faacce7c163b56c83d"
+    },
+    {
+      "path": "view.json",
+      "sha256": "18dccc480de0438af90e655610162a10cc9c7ab11e2cfb54e105e27de4f940ed"
+    },
+    {
+      "path": "DESIGN.md",
+      "sha256": "34519685e52cb0c050e1e058723cff85c6380ed11c9430dea1777168e558109c"
+    },
+    {
+      "path": "fulfillment.view.json",
+      "sha256": "7f704ea374fbe27689bdc5d5a20b2ff10eb04b0fae8d59c8e1c00604b85eb26b"
+    },
+    {
+      "path": "subscriptions.json",
+      "sha256": "9864ca904a1ab2a07685a6f31982b6b2b5b765eba92c679373ce7cbd17f59d24"
+    }
+  ],
+  "roles": {
+    "operator": "Inventory operator",
+    "visitor": "Visitor"
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "brand": [
+    {
+      "id": "trail",
+      "store": "north",
+      "name": "Trailworks",
+      "visible": true
+    },
+    {
+      "id": "atelier",
+      "store": "north",
+      "name": "Private release label",
+      "visible": false
+    },
+    {
+      "id": "trail",
+      "store": "south",
+      "name": "South Outlet",
+      "visible": true
+    }
+  ],
+  "product": [
+    {
+      "sku": "b",
+      "store": "north",
+      "name": "Ridgeline Merino Cap",
+      "brand_id": "trail",
+      "price": 1500,
+      "published": true,
+      "on_hand": 2
+    },
+    {
+      "sku": "a",
+      "store": "north",
+      "name": "Alpine Trail Cap",
+      "brand_id": "trail",
+      "price": 1000,
+      "published": true,
+      "on_hand": 1
+    },
+    {
+      "sku": "h",
+      "store": "north",
+      "name": "Summit Field Jacket",
+      "brand_id": "atelier",
+      "price": 14500,
+      "published": true,
+      "on_hand": 3
+    },
+    {
+      "sku": "s",
+      "store": "north",
+      "name": "Boulder Sleep Mat",
+      "brand_id": "trail",
+      "price": 2100,
+      "published": true,
+      "on_hand": 3
+    },
+    {
+      "sku": "draft",
+      "store": "north",
+      "name": "Cap",
+      "brand_id": "trail",
+      "price": 10,
+      "published": false,
+      "on_hand": 0
+    },
+    {
+      "sku": "a",
+      "store": "south",
+      "name": "Cap",
+      "brand_id": "trail",
+      "price": 99,
+      "published": true,
+      "on_hand": 8
+    }
+  ],
+  "purchase_order": []
+}

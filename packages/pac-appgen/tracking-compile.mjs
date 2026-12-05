@@ -1,13 +1,13 @@
 import {shape,validValue} from '../pac-compiler/query-runtime.mjs';
 
-export function compileTracking(source,command,projection,asked,entity,text,need) {
+export function compileTracking(source,command,projection,asked,entity,text,need,commands=[]) {
   need(command.defer&&shape(source,['state','states','history']),'tracking requires a deferred create');
   const projected=asked(projection,source.state);
   const stateField=entity.fields[command.defer.at];
   need(projected?.relation===null&&projected.index===command.defer.at&&stateField.type==='text',
     'tracking state must project the exact deferred field');
   const pending=command.defer.pending, outcomes=Object.values(command.defer.decisions);
-  const values=[pending,...outcomes];
+  const values=[pending,...new Set([...outcomes,...commands.filter(c=>c.lifecycle?.decisionOf===command.name).map(c=>c.lifecycle.to)])];
   need(shape(source.states,values),'tracking must describe all pending and terminal states with no extras');
   for(const state of values){
     const u=source.states[state];

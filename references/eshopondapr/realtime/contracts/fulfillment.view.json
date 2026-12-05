@@ -1,0 +1,93 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "fulfillment",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "fulfillment_operator"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 820
+  },
+  "labels": {
+    "brand": "Ridgeline Outfitters",
+    "eyebrow": "OPERATIONS / LIVE WORKSPACE",
+    "title": "Fulfillment desk",
+    "intro": "Check orders assigned to this desk and advance paid orders. This workspace never contacts a carrier.",
+    "collection": "Assigned orders",
+    "detail": "ORDER FULFILLMENT",
+    "detailEmpty": "Choose an assigned order",
+    "search": "Find an order by product",
+    "loading": "Checking assigned orders…",
+    "empty": "No orders match this view.",
+    "error": "Assigned orders could not load.",
+    "access": "Connect to fulfillment desk",
+    "accessHint": "Use an authorized workspace key. You only see records assigned to this workspace.",
+    "continue": "Open fulfillment desk",
+    "disconnect": "Disconnect",
+    "footer": "Fulfillment operations"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "collection": {
+    "query": "fulfillment_queue",
+    "id": "id",
+    "title": "product",
+    "search": "product",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "id",
+        "label": "Order ID",
+        "format": "text"
+      },
+      {
+        "alias": "quantity",
+        "label": "Units",
+        "format": "number"
+      },
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "id",
+        "label": "Order ID",
+        "format": "text"
+      },
+      {
+        "alias": "quantity",
+        "label": "Units",
+        "format": "number"
+      },
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      }
+    ],
+    "subscription": "fulfillment_queue_live"
+  },
+  "action": {
+    "command": "advance_paid_order",
+    "label": "Mark shipped",
+    "heading": "Confirm handoff",
+    "copy": "Only a paid order assigned to your desk can move to shipped. No label or carrier booking is created.",
+    "success": "Shipment status recorded",
+    "empty": "Select an order to see its fulfillment options.",
+    "records": {
+      "record": {
+        "selection": true
+      }
+    },
+    "input": {},
+    "unavailable": "The order must be paid and not already shipped."
+  }
+}

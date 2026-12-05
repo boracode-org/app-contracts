@@ -1,0 +1,30 @@
+{
+  "schema": "pac.subscription-profile/v1",
+  "id": "order_streams",
+  "subscriptions": {
+    "buyer_order_live": {
+      "query": "my_created_order",
+      "roles": [
+        "buyer"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    },
+    "buyer_catalog_live": {
+      "query": "buyer_catalog",
+      "roles": [
+        "buyer"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    },
+    "fulfillment_queue_live": {
+      "query": "fulfillment_queue",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    }
+  }
+}

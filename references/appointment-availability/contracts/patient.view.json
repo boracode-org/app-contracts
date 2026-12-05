@@ -1,0 +1,113 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "appointments",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "patient"
+  ],
+  "layout": {
+    "kind": "cards",
+    "columns": 2,
+    "breakpoint": 820
+  },
+  "labels": {
+    "brand": "Willow Clinic",
+    "eyebrow": "PATIENT ACCESS / BOOKING",
+    "title": "Plan your next visit.",
+    "intro": "See which sessions are open and send a request to your clinic. A request is not a confirmed appointment.",
+    "collection": "Visit availability",
+    "detail": "VISIT DETAILS",
+    "detailEmpty": "Choose a session",
+    "search": "Find a session",
+    "loading": "Checking availability…",
+    "empty": "No matching sessions.",
+    "error": "Availability could not be loaded.",
+    "access": "Connect to Willow Clinic",
+    "accessHint": "Sign in with your fixture workspace key to check appointment availability.",
+    "continue": "Open appointment availability",
+    "disconnect": "Disconnect",
+    "footer": "Outpatient booking"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "collection": {
+    "query": "visible_appointments",
+    "id": "id",
+    "title": "label",
+    "search": "label",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "seats",
+        "label": "Capacity",
+        "format": "number"
+      },
+      {
+        "alias": "available",
+        "label": "Open for requests",
+        "format": "boolean"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "seats",
+        "label": "Capacity",
+        "format": "number"
+      },
+      {
+        "alias": "available",
+        "label": "Open for requests",
+        "format": "boolean"
+      }
+    ],
+    "subscription": "available_visits"
+  },
+  "action": {
+    "command": "request_visit",
+    "label": "Send visit request",
+    "heading": "Request this session",
+    "copy": "Tell the clinic why you want to meet.",
+    "success": "Visit requested",
+    "empty": "Select a session before requesting a visit.",
+    "records": {
+      "slot": {
+        "selection": true
+      }
+    },
+    "input": {
+      "reason": {
+        "label": "Reason",
+        "placeholder": "Brief reason for your visit"
+      }
+    },
+    "availability": [
+      {
+        "record": "slot",
+        "field": "available",
+        "equals": true
+      }
+    ],
+    "unavailable": "This session is not accepting new requests.",
+    "followup": {
+      "query": "my_appointment_request",
+      "id": "id",
+      "title": "slot",
+      "label": "Your appointment request",
+      "fields": [
+        {
+          "alias": "id",
+          "label": "Request ID",
+          "format": "text"
+        },
+        {
+          "alias": "reason",
+          "label": "Reason",
+          "format": "text"
+        }
+      ]
+    }
+  }
+}

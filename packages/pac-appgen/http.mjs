@@ -8,7 +8,7 @@ import {createApp} from './runtime.mjs'
 const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.url),'utf8'))
 const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
 const compiledManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')):{}
-const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest}=compiledManifest
+const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest,additionalViews=[],subscriptionProfile}=compiledManifest
 const viewContent=new Map()
 if(viewManifest){
  if(viewManifest.schema!=='pac.view-plan/v1'||!queryManifest||!commandManifest||
@@ -19,13 +19,20 @@ if(viewManifest){
   ['/pac-view.css','pac-view.css','text/css'], ['/pac.view-theme.css','pac.view-theme.css','text/css',viewManifest.themeSha256],
   ['/pac.view.json','pac.view.json','application/json',viewManifest.sha256]
  ]
+ for(const {id,...extra} of additionalViews){
+  if(!/^[a-z][a-z0-9_]{0,31}$/.test(id)||extra.schema!==viewManifest.schema||
+    extra.queryPlanSha256!==queryManifest.sha256||extra.commandPlanSha256!==commandManifest.sha256||
+    ![extra.sha256,extra.themeSha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))throw Error('Invalid generated secondary view binding')
+  staticFiles.push(['/views/'+id,id+'.html','text/html'],['/views/'+id+'/pac.view-theme.css',id+'.pac.view-theme.css','text/css',extra.themeSha256],
+   ['/views/'+id+'/pac.view.json',id+'.pac.view.json','application/json',extra.sha256])
+ }
  for(const [url,name,type,hash] of staticFiles){
   const data=readFileSync(new URL('./'+name,import.meta.url))
   if(hash!==undefined&&createHash('sha256').update(data).digest('hex')!==hash)throw Error('Generated view artifact integrity mismatch')
   viewContent.set(url,{type,data})
  }
 }
-const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals,PAC_ENABLE_ENTITY_COMMANDS:enableCommands}=process.env
+const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals,PAC_ENABLE_ENTITY_COMMANDS:enableCommands,PAC_SUBSCRIPTION_PROFILE:subscriptionMode}=process.env
 if(commandManifest&&(!queryManifest||commandManifest.readPlanSha256!==queryManifest.sha256))
  throw Error('Entity command manifest requires the exact merged read plan')
 if(enableCommands!==undefined&&(enableCommands!=='synthetic'||!commandManifest||!queryDb||!queryPrincipals))
@@ -38,7 +45,20 @@ if(queryManifest){
  const queryPlan=loadQueryPlan(new URL('./query-plan.json',import.meta.url),queryManifest)
  const commandPlan=commandManifest?loadQueryPlan(new URL('./command-plan.json',import.meta.url),commandManifest,true):null
  if(commandPlan&&commandPlan.readPlanSha256!==queryManifest.sha256)throw Error('Entity command/read-plan integrity mismatch')
- if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null)
+ let subscriptionPlan
+ if(subscriptionProfile){
+  if(subscriptionProfile.schema!=='pac.subscription-plan/v1'||subscriptionProfile.queryPlanSha256!==queryManifest.sha256)
+   throw Error('Invalid subscription manifest')
+  const bytes=readFileSync(new URL('./subscription-plan.json',import.meta.url))
+  if(createHash('sha256').update(bytes).digest('hex')!==subscriptionProfile.sha256)throw Error('Subscription plan integrity mismatch')
+  subscriptionPlan=JSON.parse(bytes)
+ }
+ if(subscriptionMode&&(!subscriptionPlan||!queryDb||!['local','dapr'].includes(subscriptionMode)))throw Error('Invalid subscription host profile')
+ if(subscriptionMode==='dapr'&&!process.env.PAC_DAPR_BROKER)throw Error('Missing Dapr broker address')
+ if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null,{
+  subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
+  ...(subscriptionMode==='dapr'?{broker:process.env.PAC_DAPR_BROKER,brokerToken:process.env.PAC_DAPR_BROKER_TOKEN}:{})
+ })
 }
 const dbPath=process.env.PAC_APP_DB
 const app=dbPath?sqliteApp(plan,dbPath,createHash('sha256').update(JSON.stringify(plan)).digest('hex')):createApp(plan)
@@ -78,6 +98,10 @@ const server=createServer(async(req,res)=>{
  }
  if(commandManifest&&req.url?.startsWith('/commands/')){
   if(!queryHost||!enableCommands)return json(503,{ok:false,code:'COMMAND_UNAVAILABLE'})
+  return queryHost.respond(req,res,host)
+ }
+ if(subscriptionProfile&&req.url?.startsWith('/subscriptions/')){
+  if(!queryHost||!subscriptionMode)return json(503,{ok:false,code:'SUBSCRIPTION_UNAVAILABLE'})
   return queryHost.respond(req,res,host)
  }
  if(queryManifest&&req.url?.startsWith('/queries/')){
@@ -129,5 +153,7 @@ const server=createServer(async(req,res)=>{
  }catch{return json(400,{ok:false,code:'INVALID_REQUEST'})}
 })
 server.once('close',()=>{app.close?.();retail?.close();queryHost?.close()})
-server.listen(0,'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail?{tokens}:{}),synthetic:true})))
-for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>server.close())
+const fixturePort=process.env.PAC_QUERY_LISTEN_PORT
+if(fixturePort&&(!queryHost||!/^[1-9][0-9]{3,4}$/.test(fixturePort)||Number(fixturePort)>65535))throw Error('Invalid bound fixture port')
+server.listen(Number(fixturePort??0),'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail?{tokens}:{}),synthetic:true})))
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{queryHost?.stopSubscriptions();server.close()})

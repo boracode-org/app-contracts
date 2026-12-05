@@ -1,0 +1,122 @@
+{
+  "schema": "pac.realtime-qualification/v1",
+  "sourceParent": "03b934f3f377e45125973bdda33f62ffd4ff912b",
+  "date": "2026-12-05",
+  "node": "24.22.3",
+  "daprEmbeddedDependencies": "1.17.2",
+  "sourcePackageSha256": "a42db1fc47d9e8d62d340b44323a9ecc99d63df4156c4c85004ce5487fb635f2",
+  "nativeBridgeSha256": "d182bd71b842fd598c68cfed035ac48a822a0d93187e31aa483078abe687cefc",
+  "regression": {
+    "tests": 82,
+    "passed": 82,
+    "failed": 0,
+    "skipped": 0
+  },
+  "independentBrowserRerun": {
+    "browser": {
+      "chromium": "151.0.7922.34",
+      "shop": {
+        "actualCreatedOrders": 3,
+        "staffGuardedUi": true,
+        "staffBrowserAdvancedWhileBuyerDisconnected": true,
+        "liveMilliseconds": 1498,
+        "scopedOwners": true,
+        "wrongDesk": true,
+        "crossTenant": true,
+        "cursorReplayAndReset": true,
+        "noNavigationRefresh": true,
+        "duplicatesAndOutOfOrder": true,
+        "revokedClearedWithoutProjection": true,
+        "exactReceiptRetry": true,
+        "revision": 2,
+        "recovery": {
+          "state": true,
+          "notification": true,
+          "recoveredWithoutOriginalProcess": true
+        },
+        "buyerWidth": 390,
+        "staffWidth": 1365,
+        "freshCursorMode": "reset"
+      },
+      "appointment": {
+        "staffChangedAvailability": true,
+        "patientSawWithoutRefresh": true,
+        "closedSlotBlocksRequest": true,
+        "sameIdDifferentTenantUnchanged": true,
+        "duration": 1532
+      }
+    },
+    "contracts": {
+      "shop": {
+        "root": "a5ab939eb74074f50b5aed6545a1ecd77554bf22e1d2861febaf8692c981f845",
+        "imports": 8,
+        "subscriptions": "82b4200307c3b58154dfb17307a4ab4c26887c7b20dbaa03267fe72530aad7a2",
+        "compiled": [
+          [
+            "pac-view.js",
+            "eb1a8ad30e12acdd2436b1d16d7a99e99b3d8542498b303fc65608ec8c032e7e"
+          ],
+          [
+            "query-host.mjs",
+            "aacf9a502c94743a6bc109d03bc499ee9c1bb4b77fda82dedfa7e1272e4fc599"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "32320ae9634a8e4d2436a2ec4a6a4f4abb00b820d8430f82709b4ea05e8be0f4"
+          ],
+          [
+            "command-sqlite.mjs",
+            "544fc99a0651f18afbdc1d18b609bf1e193ed771f4541bb9e548746e172efcc1"
+          ]
+        ]
+      },
+      "appointment": {
+        "root": "8e7b26bead2d6ebde064fbbfa9b1c99b744830a335b6c05355371ed1555e4c4f",
+        "imports": 7,
+        "subscriptions": "b3023d17a7cc3711cb62fd2e07f05cd64a37ddcc0783b2dcfd0abc002047f037",
+        "compiled": [
+          [
+            "pac-view.js",
+            "eb1a8ad30e12acdd2436b1d16d7a99e99b3d8542498b303fc65608ec8c032e7e"
+          ],
+          [
+            "query-host.mjs",
+            "aacf9a502c94743a6bc109d03bc499ee9c1bb4b77fda82dedfa7e1272e4fc599"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "32320ae9634a8e4d2436a2ec4a6a4f4abb00b820d8430f82709b4ea05e8be0f4"
+          ],
+          [
+            "command-sqlite.mjs",
+            "544fc99a0651f18afbdc1d18b609bf1e193ed771f4541bb9e548746e172efcc1"
+          ]
+        ]
+      }
+    },
+    "limits": {
+      "fixtures": "synthetic_only",
+      "componentReplay": "bounded latest-projection, not event-log replay"
+    },
+    "profile": "dapr",
+    "compiledImplementationsIdentical": true
+  },
+  "measurementScope": "Single loopback qualification, not p95 or production performance. Clinic elapsed time includes UI assertions and screen capture.",
+  "formalScope": "Finite TLC abstraction with planted invalid transitions, partial commits, future projections, stale projections and foreign owner disclosure. No Lean/Dafny refinement claim."
+}

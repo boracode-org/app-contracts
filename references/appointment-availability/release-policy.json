@@ -1,0 +1,57 @@
+{
+  "profile": "synthetic_only",
+  "agentExecution": "off",
+  "effects": {
+    "log_request": {
+      "service": "scheduling",
+      "roles": [
+        "patient"
+      ],
+      "data": "synthetic"
+    }
+  },
+  "commandEffects": {
+    "request_visit": {
+      "roles": [
+        "patient"
+      ],
+      "records": {
+        "slot": {
+          "entity": "slot",
+          "scope": {
+            "kind": "tenant"
+          },
+          "fields": [
+            "capacity"
+          ]
+        }
+      },
+      "create": {
+        "entity": "request",
+        "owner": "owner",
+        "fields": [
+          "slot_id",
+          "reason"
+        ]
+      },
+      "links": [
+        {
+          "field": "slot_id",
+          "record": "slot",
+          "key": "id"
+        }
+      ],
+      "data": "synthetic"
+    },
+    "close_slot": {
+      "entity": "slot",
+      "roles": [
+        "clinic_staff"
+      ],
+      "scope": {
+        "kind": "tenant"
+      },
+      "data": "synthetic"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema": "pac.subscription-profile/v1",
+  "id": "appointment_streams",
+  "subscriptions": {
+    "available_visits": {
+      "query": "visible_appointments",
+      "roles": [
+        "patient"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    },
+    "clinic_desk": {
+      "query": "desk_appointments",
+      "roles": [
+        "clinic_staff"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    }
+  }
+}

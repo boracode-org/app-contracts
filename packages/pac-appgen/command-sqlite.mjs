@@ -50,9 +50,9 @@ function canAct(entity,cmd,row,actor) {
 
 // This is a synthetic initialization tool, not the write command transport. All tables,
 // including the receipt ledger and its plan binding, are created in a new DB transaction.
-export function createSQLiteCommandFixture(readPlan,commandPlan,snapshot,path) {
+export function createSQLiteCommandFixture(readPlan,commandPlan,snapshot,path,subscriptions) {
   commandScope(readPlan,commandPlan);
-  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan),deferred:commandPlan.commands.some(c=>c.defer)});
+  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan),deferred:commandPlan.commands.some(c=>c.defer),subscriptions});
 }
 export function createSQLiteCommandEngine(readSource,commandSource,path) {
   commandScope(readSource,commandSource);

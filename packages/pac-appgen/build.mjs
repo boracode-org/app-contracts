@@ -10,6 +10,7 @@ import {validateProduct,validateOperations,validateFixtures} from './product-con
 import {compileApp} from './compile.mjs'
 import {composeQueryProfiles, mergeQueryOpenAPI} from './query-composition.mjs'
 import {composeCommandProfiles, mergeCommandOpenAPI} from './command-compile.mjs'
+import {compileSubscriptions,mergeSubscriptionOpenAPI} from './subscription-compile.mjs'
 import {compileView} from './view-compile.mjs'
 const here=fileURLToPath(new URL('./',import.meta.url))
 const [source='examples/commerce-checkout/product.pac.json',scenario='examples/commerce-checkout/scenarios.json',output='dist/shop']=process.argv.slice(2)
@@ -27,7 +28,21 @@ const security=verifyProfile(plan,policy)
 const command=composeCommandProfiles(composition.commandProfiles,query,plan,policy)
 const orderEffects=verifyOrderEffects(ops?.plan,policy.orderEffects)
 if(!security.ok||orderEffects.length)throw Error(JSON.stringify({security,orderEffects}))
-const view=await compileView(composition.viewProfiles,composition.designs,query,command,surface)
+const subscriptions=compileSubscriptions(composition.subscriptionProfiles,query)
+if(subscriptions){
+ artifacts['subscription-plan.json']=subscriptions.bytes
+ composition.provenance.subscriptionProfiles=subscriptions.profiles
+}
+const allView=[]
+for(const leaf of composition.viewProfiles??[]){
+ const design=composition.designs.find(d=>d.path===leaf.source.design)
+ if(!design)throw Error('Invalid product view: unresolved DESIGN.md pin')
+ allView.push(await compileView([leaf],[design],query,command,surface,subscriptions))
+}
+if(new Set(allView.map(x=>x.plan.id)).size!==allView.length||allView.length>8||
+   new Set(allView.map(x=>x.provenance.design.path)).size!==(composition.designs?.length??0))
+ throw Error('Duplicate view IDs, view limit, or unused DESIGN.md import')
+const [view,...additionalViews]=allView
 const out=resolve(output)
 if(surface){
  const api=JSON.parse(artifacts['openapi.json'])
@@ -51,8 +66,11 @@ if(command){
  Object.assign(artifacts,command.artifacts)
  composition.provenance.commandProfiles=command.profiles
 }
+if(subscriptions)artifacts['openapi.json']=mergeSubscriptionOpenAPI(artifacts['openapi.json'],subscriptions)
 if(view){Object.assign(artifacts,view.files);composition.provenance.viewProfile=view.provenance}
 await mkdir(out,{recursive:true})
+if(subscriptions)for(const name of ['subscription-host.mjs','subscription-sqlite.mjs'])
+ await copyFile(join(here,name),join(out,name))
 if(command)await copyFile(join(here,'command-sqlite.mjs'),join(out,'command-sqlite.mjs'))
 if(query){
  for(const name of ['query-runtime.mjs','query-http.mjs'])await copyFile(join(here,'../pac-compiler',name),join(out,name))
@@ -85,7 +103,11 @@ const esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&g
 await writeFile(join(out,surface||view?'debug.html':'index.html'),'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(plan.title)+'</title><link rel="stylesheet" href="./app.css"><div id="root"></div><script type="module" src="./app.js"></script></html>\n')
 await build({entryPoints:[join(here,'browser.jsx')],outfile:join(out,'app.js'),bundle:true,minify:true,define:{__PAC_PLAN__:JSON.stringify(plan),'process.env.NODE_ENV':'"production"'}})
 if(view){
- await writeFile(join(out,'index.html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(view.plan.labels.title)+'</title><link rel="stylesheet" href="/pac-view.css"><link rel="stylesheet" href="/pac.view-theme.css"></head><body><div id="root"></div><script type="module" src="/pac-view.js"></script></body></html>')
+ for(const target of allView){
+  const primary=target===view, path=primary?'':'/views/'+target.plan.id, prefix=primary?'':target.plan.id+'.';
+  await writeFile(join(out,primary?'index.html':prefix+'html'),'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(target.plan.labels.title)+'</title><link rel="stylesheet" href="/pac-view.css"><link rel="stylesheet" href="'+path+'/pac.view-theme.css"></head><body><div id="root" data-view="'+path+'"></div><script type="module" src="/pac-view.js"></script></body></html>')
+  if(!primary)for(const [file,data] of Object.entries(target.files))await writeFile(join(out,prefix+file),data);
+ }
  await copyFile(join(here,'product-view.css'),join(out,'pac-view.css'))
  await build({entryPoints:[join(here,'product-view.jsx')],outfile:join(out,'pac-view.js'),bundle:true,minify:true,
   define:{'process.env.NODE_ENV':'"production"'}})
@@ -116,4 +138,4 @@ for(const [id,role] of ${JSON.stringify(roleChecks)})test('role denied: '+role+'
  assert.equal(app.dispatch({id:role,role},id,{key:'fixture_000',revision:0,input:{}}).code,'ROLE_DENIED');
  assert.deepEqual(app.read(),before);
 });\n`)
-await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')
+await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),...(additionalViews.length?{additionalViews:additionalViews.map(v=>({id:v.plan.id,...v.manifest}))}:{}),...(subscriptions?{subscriptionProfile:subscriptions.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(subscriptions?['subscription-plan.json','subscription-host.mjs','subscription-sqlite.mjs']:[]),...additionalViews.flatMap(v=>[v.plan.id+'.html',...Object.keys(v.files).map(f=>v.plan.id+'.'+f)]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')
