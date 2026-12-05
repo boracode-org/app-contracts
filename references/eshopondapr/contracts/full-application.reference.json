@@ -1,0 +1,117 @@
+{
+  "schema": "pac.proposal.application-target/v1",
+  "id": "eshopondapr-reference",
+  "sourceRevision": "ad9a07b4d2b4aa564c53bcefcca25744642dc243",
+  "status": "authored-target-not-runtime-qualification",
+  "imports": {
+    "catalogBasket": "catalog.reference.json",
+    "experience": "experience.reference.json",
+    "ordering": "../ordering.pac.json",
+    "effects": "integration.reference.json",
+    "fixtures": "../fixtures.reference.json",
+    "design": "../realtime/contracts/DESIGN.md",
+    "release": "../realtime/release-policy.json"
+  },
+  "profiles": {
+    "reference": {
+      "composition": "all upstream journeys plus explicit PAC safety corrections",
+      "authority": "server",
+      "adapters": {"state": "transactional-store", "events": "Dapr pub/sub with durable outbox and consumer dedup", "statusDelivery": "authenticated resumable stream", "identity": "OIDC adapter with synthetic identity in qualification", "payment": "synthetic decision adapter", "clock": "durable deadline and deterministic test clock"},
+      "targets": ["responsive-browser", "headless-contract-runner"]
+    },
+    "standalone": {
+      "composition": "same logical application and policies",
+      "authority": "single local node with private process/storage boundary",
+      "adapters": {"state": "embedded transactional store", "events": "embedded durable queue", "identity": "local principal adapter", "payment": "synthetic decision adapter", "clock": "persisted clock"},
+      "targets": ["desktop", "browser-worker"],
+      "serverOnlyCapabilities": "unavailable; no secrets, remote payment, or trusted cross-user outcomes in the browser"
+    },
+    "distributed": {
+      "composition": "same logical application and policies",
+      "authority": "server is canonical for orders, stock and provider callbacks",
+      "adapters": {"state": "Postgres transactional store", "events": "Dapr-compatible durable broker", "statusDelivery": "resumable per-audience stream", "identity": "OIDC adapter", "payment": "synthetic decision adapter"},
+      "targets": ["responsive-browser", "desktop"],
+      "disconnected": "cached permitted reads and queued drafts only; checkout visibly pending until authority ACK; revocation purges protected cached views"
+    }
+  },
+  "authorities": {
+    "identity": {"principalScope": ["tenant", "subject", "roles"], "default": "deny", "public": ["catalog projection"], "buyer": "own basket, order, receipt and stream only", "operator": "tenant- and work-queue-scoped fulfillment only", "services": "individual effect-specific identities", "agent": "acts only with a delegated principal; no direct storage or provider credentials"},
+    "catalog": {"writer": "stock service", "states": ["available", "held", "sold"], "invariant": "available >= 0; every held quantity belongs to exactly one order; each reservation is committed or released at most once"},
+    "basket": {"key": ["tenant", "buyer"], "lineKey": "productId", "revision": "compare-and-swap", "merge": "same SKU increments quantity using authoritative catalog price; exact request replay does not increment; remove affects just that line"},
+    "order": {"key": ["tenant", "buyer", "requestId"], "immutable": ["line item IDs", "names", "quantities", "unit prices", "currency", "total", "safe shipping address"], "stateOwner": "order service", "transport": "at least once with an atomic durable receipt/outbox and idempotent consumers"}
+  },
+  "workflow": {
+    "checkout": {
+      "actor": "buyer",
+      "input": ["expectedBasketRevision", "requestId", "validatedShippingAddress", "syntheticPaymentCase"],
+      "guards": ["nonempty basket", "basket revision equals reviewed revision", "tenant and buyer from authenticated principal"],
+      "commitAsOne": ["derive immutable lines and exact total from the authoritative reviewed basket", "save Submitted order", "persist receipt, grace deadline and outbox", "clear only the submitted basket revision"],
+      "response": "202 submitted, never payment confirmed; identical replay returns receipt even after restart; changed body with same key rejects",
+      "uncommitted": "leave basket, order, stock and effects unchanged; return conflict, bounded retry or validation error"
+    },
+    "order": [
+      {"from": "submitted", "on": "owner_cancel", "to": "cancelled", "effects": ["invalidate deadline", "publish scoped status"]},
+      {"from": "submitted", "on": "grace_expired", "to": "awaiting_stock_validation", "effects": ["queue stock decision"]},
+      {"from": "awaiting_stock_validation", "on": "all_lines_reserved", "to": "validated", "effects": ["hold all SKUs atomically", "queue one payment decision"]},
+      {"from": "awaiting_stock_validation", "on": "any_line_short", "to": "cancelled", "effects": ["hold no SKUs", "publish insufficient stock", "never call payment"]},
+      {"from": "validated", "on": "payment_approved", "to": "paid", "effects": ["commit held stock once", "record one payment outcome", "publish scoped status"]},
+      {"from": "validated", "on": "payment_declined", "to": "cancelled", "effects": ["release all held stock once", "record one payment outcome", "publish scoped status"]},
+      {"from": "paid", "on": "authorized_ship", "to": "shipped", "effects": ["append shipment once", "publish scoped status"]}
+    ],
+    "recovery": {"timer": "restart preserves deadline; cancellation and timer compete on expected revision", "provider": "timeout stays pending; reuse effect key on retry; a late or conflicting callback cannot move a terminal order", "projection": "apply only committed revisions, ignore duplicates and stale arrivals, refetch authoritative snapshot after gap or cursor expiry", "outbox": "crash before commit gives no work; crash after commit replays once logically; do not promise exactly-once transport"}
+  },
+  "experience": {
+    "requiredRoutes": ["/", "/authentication/{action}", "/basket", "/checkout", "/orders", "/orders/{orderNumber}"],
+    "journey": "catalog → sign in and return to intended path → add/increment → review/edit/remove → checkout → receipt and history → order details",
+    "navigation": "single responsive shell, persistent authoritative bag count, work-safe browser back and deep links, private routes recheck identity",
+    "failureStates": ["empty", "loading", "invalid", "denied", "offline", "reconnecting", "conflict", "unavailable", "retryable", "terminal"],
+    "interaction": {"submit": "disable while pending, preserve safe draft on recoverable errors, focus invalid field or receipt heading", "basket": "keep focus on quantity update; on deletion move to next visible line or empty-state action", "status": "announce committed changes without moving focus; never represent optimistically as paid", "motion": "160 ms local transitions; reduced-motion disables movement; no animation blocks input", "layout": "360–1440px contract checks; no horizontal overflow at phone width; verify keyboard-only navigation and screen-reader status"}
+  },
+  "generatedSurfaces": {
+    "web": "role-aware route hierarchy, forms, fixtures, accessibility, focus, loading/recovery, responsive layouts and design tokens",
+    "api": "typed operations from domain commands/queries with status, ownership, stable request IDs and revision semantics",
+    "mcp": "same allowlisted operations and diagnostics, same auth and effects; no hidden privilege or bypass",
+    "events": "versioned schema, audience, revision, correlation and durable retry metadata",
+    "telemetry": "order/request correlation, outbox lag, retry count, CAS conflict and stream gap metrics; redact shipping address, session and provider details",
+    "verification": ["generated fixtures and executable conformance tests", "bounded TLA+ interleavings", "Lean amount and conservation invariants", "Dafny write sets and failure atomicity", "independent acceptance and seeded faults"]
+  },
+  "traceability": {
+    "catalog_browse": {"owner": "catalogBasket", "checks": ["catalog_filters", "experience"]},
+    "catalog_lookup": {"owner": "catalogBasket", "checks": ["catalog_filters", "scope"]},
+    "catalog_text_search": {"excluded": "not present in pinned upstream"},
+    "catalog_admin": {"excluded": "not present in pinned upstream"},
+    "identity": {"owner": "identity", "checks": ["scope", "experience"]},
+    "add_to_basket": {"owner": "basket", "checks": ["basket_merge", "scope"]},
+    "edit_basket": {"owner": "basket", "checks": ["basket_merge", "experience"]},
+    "submit_checkout": {"owner": "checkout", "checks": ["checkout_snapshot", "restart"]},
+    "submit_projection": {"owner": "checkout", "checks": ["checkout_snapshot", "reconnect"]},
+    "grace_then_stock": {"owner": "order", "checks": ["stock_contention", "cancel_race"]},
+    "payment_and_inventory": {"owner": "order", "checks": ["payment_outcome", "stock_contention", "restart"]},
+    "order_history_and_detail": {"owner": "experience", "checks": ["scope", "reconnect", "experience"]},
+    "customer_cancel": {"owner": "order", "checks": ["cancel_race", "scope"]},
+    "ship_api": {"owner": "order", "checks": ["payment_outcome", "scope"]},
+    "status_callbacks": {"owner": "recovery", "checks": ["reconnect", "scope"]},
+    "ui_states": {"owner": "experience", "checks": ["experience"]},
+    "deployment_modes": {"owner": "profiles", "checks": ["placement", "performance"]},
+    "production_delta": {"owner": "extensions", "checks": ["supplemental_commerce"]}
+  },
+  "checks": {
+    "catalog_filters": {"given": ["multiple brands/types", "equal sort names", "more than one page"], "assert": ["AND filters work in both orders", "page resets", "stable pagination", "no private stock or identity data"]},
+    "basket_merge": {"given": ["same SKU twice with distinct keys", "second SKU", "stale and repeated requests"], "assert": ["one line per SKU", "quantity and server price correct", "exact repeat has no effect", "stock untouched", "restart retains active basket"]},
+    "checkout_snapshot": {"given": ["two SKUs", "concurrent basket edit", "same-key exact and mutated retry", "forged price"], "assert": ["whole one-revision snapshot and exact total or no writes", "no partial clear", "only authoritative prices", "202 distinct from paid", "one order and outbox record"]},
+    "stock_contention": {"given": ["two overlapping baskets with one scarce SKU", "both iteration orders", "crash before and after commit"], "assert": ["at most one winner", "loser holds nothing including its available SKU", "no negative stock", "no payment for loser"]},
+    "cancel_race": {"given": ["owner cancel and durable timer at same revision", "forged other buyer", "server restart"], "assert": ["only one revision wins", "late timer does not resurrect cancelled state", "other buyer sees no data and cannot mutate"]},
+    "payment_outcome": {"given": ["approve", "decline", "below/equal/above configured threshold", "duplicate opposite callback", "ship before and after payment"], "assert": ["safe synthetic only", "success commits once", "failure releases once and projects cancelled", "only paid ships with operator scope", "no card secrets in artifacts"]},
+    "scope": {"given": ["buyer A", "buyer B", "same subject in other tenant", "revoked buyer", "staff wrong scope", "narrow agent grant"], "assert": ["API, UI, agent, stream and cache agree on denial", "no private data in payloads or logs", "denied writes leave state, revision and outbox unchanged"]},
+    "restart": {"given": ["restart at each commit or effect boundary", "lost receipt", "lost broker ACK"], "assert": ["one logical effect after retry", "retains timer and reservation", "terminal outcome remains consistent with stock and projection"]},
+    "reconnect": {"given": ["disconnect before status update", "duplicate/reordered event", "expired cursor", "revoke while offline"], "assert": ["recover correct version without refresh or duplicates", "refetch snapshot on gap", "recheck scope before delivery", "clear prior private projection after revocation"]},
+    "experience": {"given": ["390 and 1365px", "keyboard and reduced motion", "empty and slow states", "invalid fields and conflicts"], "assert": ["generated buyer can traverse all routes without typing URLs", "stable useful focus", "readable status and no clipping", "standalone debug controls absent from buyer UI"]},
+    "placement": {"given": ["same contract/fixtures under headless, native embedded and claimed distributed targets"], "assert": ["same outcome and policy across available bindings", "missing capability fails closed", "full browser WASM implementation and native UX require distinct runs"]},
+    "performance": {"given": ["pinned target and build", "1000 synthetic SKUs", "32 concurrent sessions", "10 warm-up and 100 measured attempts per path"], "assert": ["p95 warm catalog <=500ms", "p95 checkout durable ACK <=1000ms excluding grace/payment", "p95 committed transition to buyer projection <=2000ms", "p95 reconnect snapshot <=2000ms", "report failures and deployment topology; thresholds are targets not measurements"]},
+    "supplemental_commerce": {"given": ["synthetic shipped order", "duplicate refund", "partial return", "reconciliation mismatch"], "assert": ["no overselling after restock", "no refund above captured amount", "duplicate changes nothing", "reconciliation exposes first divergence"], "releaseBoundary": "separate optional module, not a requirement for upstream parity"}
+  },
+  "extensions": {
+    "returnsReconciliation": {"classification": "PAC-only synthetic extension", "workflow": ["requested", "authorized", "received", "refunded-or-rejected", "reconciled"], "effects": ["item-level disposition", "at-most-once bounded refund", "scoped reconciliation exception and audit"], "excludes": ["real payment activation", "catalog authoring"]},
+    "fulfillmentConsole": {"classification": "PAC-only view over upstream ship API", "workflow": ["observe scoped paid queue", "inspect details", "confirm shipment", "show committed receipt"], "samePolicies": true}
+  }
+}

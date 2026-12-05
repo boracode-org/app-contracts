@@ -2,6 +2,14 @@
 
 **Readiness: contract and evidence only.** Upstream: [eShopOnDapr](https://github.com/dotnet-architecture/eShopOnDapr/tree/ad9a07b4d2b4aa564c53bcefcca25744642dc243), final main snapshot used here. PAC source: [5c6e2cd](https://github.com/boracode-org/app-contracts/tree/5c6e2cdacc1eebf8403031aab72390bb9f58614a). No upstream launch, networked App Contracts generation, integrated browser demo or native release. No edits to compiler, renderer, adapters, or the paused merchant prototype.
 
+## Full application target comes before implementation
+
+The [full application target](contracts/full-application.reference.json) composes the reference inputs and maps each item in the upstream source inventory to a requirement and acceptance scenario, or an explicit exclusion. Author against that complete scope, not against what today's generators can lower. A missing primitive is a compiler/runtime backlog item, not a reason to leave the behavior out or handwrite it in the generated application.
+
+Checkout has **two** commit boundaries: first accept one immutable reviewed basket revision and return a durable Submitted receipt; after the grace period, reserve every SKU or none before requesting the simulated payment decision. This keeps the upstream Submitted/cancel UX while fixing the non-atomic stock behavior. Live payment, refunds, and merchant authoring are not upstream release requirements; the optional returns/reconciliation extension is synthetic and separate.
+
+The root is intentionally a proposal; `node --test references/eshopondapr/full-application.test.mjs` checks authoring coverage, links, pins, and negative controls, not deployed behavior. The existing [basket evidence](realtime/basket-qualification.json) remains evidence for its tested slice only. Generation, executable acceptance, native/browser-WASM parity, performance and formal evidence are separate gates.
+
 ## What came from the source
 
 - First journey: [Catalog](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Web/BlazorClient/Pages/Catalog.razor#L16-L81) provides brand/type facets, responsive grid, pagination, and a buyer-only add action. The [controller](https://github.com/dotnet-architecture/eShopOnDapr/blob/ad9a07b4d2b4aa564c53bcefcca25744642dc243/src/Services/Catalog/Catalog.API/Controllers/CatalogController.cs#L15-L89) exposes lookup GETs, not keyword search or a merchant catalog editor. An administrator's product authoring is a new product requirement, not something reverse-engineered from this reference.

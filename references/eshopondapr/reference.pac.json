@@ -4,6 +4,21 @@
   "sourceRevision": "ad9a07b4d2b4aa564c53bcefcca25744642dc243",
   "imports": [
     {
+      "path": "realtime/release-policy.json",
+      "sha256": "80b05dc97a4e69094165c1938edeea0f3e4cda09d45699f8e3e7c5d071b245cf",
+      "support": "source-evidence"
+    },
+    {
+      "path": "realtime/contracts/DESIGN.md",
+      "sha256": "34519685e52cb0c050e1e058723cff85c6380ed11c9430dea1777168e558109c",
+      "support": "source-evidence"
+    },
+    {
+      "path": "contracts/full-application.reference.json",
+      "sha256": "d4550330e927626b3bcfa22f6bd86ddc3fe5e50ead4a24f19f9f67486debd18a",
+      "support": "not-lowered"
+    },
+    {
       "path": "ordering.pac.json",
       "sha256": "cb64da2498a317c9019237b761c5eac5d5436259737a9479f4a14e29b7d006a6",
       "support": "current-pac"
