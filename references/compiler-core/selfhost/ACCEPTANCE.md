@@ -13,3 +13,19 @@ The [release App Contract](app.pac.json) defines the passing state. Its inputs a
 5. **Qualify and ship.** Run a sealed held-out corpus with preserved diagnostics and artifact baselines, property/negative tests, and predeclared resource budgets. Require a freshly generated build of Studio from CLI and real Chromium plus distinct app references. Use bounded model checks on critical workflow claims; do not infer compiler correctness from one bounded proof. Keep the independent qualifier and provenance attached to the release.
 
 Run the gate for current status with `node references/compiler-core/selfhost/status.mjs`; append `--require-self-hosted` for a rejecting exit code until the independent stage receipts can be produced. There is intentionally no flag or fixture that can declare the current toolchain ready. The next implementation slice is the shared semantic IR and one stage-one executable that can lower its own semantic contracts, with the trusted host boundary enumerated before code migration.
+
+### First profile-level qualification: Jellyfin query emission
+
+Run `node references/compiler-core/selfhost/query-receipt.mjs` from a Git checkout.
+The local runner composes pinned imports, compiles and fingerprints both emitted
+query artifacts, then runs the independent query cutover suite and checks the
+same evidence again. The receipt binds Git HEAD and compiler source bytes
+separately (including on a dirty tree), app root and imports, test inputs, suite,
+runner, Node executable and results. It rejects skips, todo, stale or mismatched
+evidence; the nine negative controls live in `query-receipt.test.mjs`.
+
+This is a local qualification runner, not a signed attestation or authorization
+for publication. A submitted receipt is not trusted: rerun from the candidate
+checkout in the verifier's environment. Installed dependencies are not fully
+attested and the run is not hermetic. This covers the query profile only and
+does not advance or bypass any of the whole-compiler self-hosting criteria.
