@@ -78,7 +78,7 @@ test('frozen sparse brand/type oracle agrees with generated SQLite and portable 
       product('a1','a','x',100),product('a2','a','x',100),product('a3','a','y',110),product('b1','b','x',90),
       product('unpublished','a','x',80,'north',false),product('hidden_type','a','hidden',80),
       product('hidden_brand','hidden','x',80),product('remote','a','x',80,'south')
-    ],purchase_order:[]
+    ],purchase_order:[],basket_line:[]
   };
   const path=join(work,'oracle.sqlite');createSQLiteQueryFixture(plan,data,path);
   const sql=createSQLiteQueryEngine(plan,path), portable=createQueryEngine(plan,data);
@@ -99,4 +99,17 @@ test('frozen sparse brand/type oracle agrees with generated SQLite and portable 
       assert.equal(result.nextOffset,offset+1<want.length?offset+1:null);
     }
   }finally{sql.close();}
+});
+
+test('basket activity predicate is compiled into the view and must be an allowed query filter',()=>{
+  const path=join(work,'basket_source'),out=join(work,'basket_plan');
+  cpSync(source,path,{recursive:true});
+  const ok=build(path,out);assert.equal(ok.status,0,ok.stderr);
+  assert.deepEqual(read(join(out,'basket.pac.view.json')).collection.predicates,[{field:'quantity',op:'gt',value:0}]);
+  const file=join(path,'contracts/basket.view.json'),v=read(file);
+  v.collection.predicates[0].op='lt';write(file,v);
+  const p=join(path,'contracts/composed.json'),c=read(p);
+  c.imports.find(x=>x.path==='basket.view.json').sha256=hash(file);write(p,c);pins(path);
+  const failed=build(path,join(work,'bad_basket'));
+  assert.notEqual(failed.status,0);assert.match(failed.stderr,/collection predicates require distinct typed query filters/);
 });

@@ -1,0 +1,92 @@
+{
+  "schema": "pac.command-profile/v1",
+  "id": "buyer_basket_commands",
+  "commands": {
+    "basket_add_line": {
+      "roles": [
+        "buyer"
+      ],
+      "records": {
+        "item": {
+          "entity": "product",
+          "scope": {
+            "kind": "tenant"
+          }
+        }
+      },
+      "input": {
+        "quantity": {
+          "type": "int",
+          "min": 1,
+          "max": 20
+        }
+      },
+      "before": [],
+      "set": {
+        "item": {}
+      },
+      "create": {
+        "entity": "basket_line",
+        "owner": "buyer_id",
+        "fields": {
+          "item_id": {
+            "record": "item",
+            "field": "sku"
+          },
+          "units": {
+            "arg": "quantity"
+          }
+        }
+      },
+      "returns": {
+        "created": [
+          "id",
+          "units"
+        ],
+        "item": [
+          "sku"
+        ]
+      }
+    },
+    "basket_set_quantity": {
+      "entity": "basket_line",
+      "roles": [
+        "buyer"
+      ],
+      "scope": {
+        "kind": "owner",
+        "field": "buyer_id"
+      },
+      "input": {
+        "quantity": {
+          "type": "int",
+          "min": 0,
+          "max": 20
+        }
+      },
+      "before": [
+        {
+          "field": "units",
+          "op": "gt",
+          "rhs": {
+            "value": 0
+          },
+          "code": "RULE_LINE_REMOVED"
+        }
+      ],
+      "after": [],
+      "set": {
+        "units": {
+          "op": "assign",
+          "rhs": {
+            "arg": "quantity"
+          }
+        }
+      },
+      "returns": [
+        "id",
+        "units"
+      ]
+    }
+  }
+}

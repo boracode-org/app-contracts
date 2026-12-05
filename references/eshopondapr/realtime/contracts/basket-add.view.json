@@ -1,0 +1,175 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "basket_add",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "buyer"
+  ],
+  "layout": {
+    "kind": "cards",
+    "columns": 3,
+    "breakpoint": 860
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "labels": {
+    "brand": "Ridgeline Outfitters",
+    "eyebrow": "FIELD SUPPLY / BASKET",
+    "title": "Build your basket.",
+    "intro": "Choose gear to add without reserving stock or paying.",
+    "collection": "Trail catalog",
+    "detail": "ITEM & NEW ORDER",
+    "detailEmpty": "Choose an item",
+    "search": "Find trail gear",
+    "loading": "Checking available stock…",
+    "empty": "No gear matches that search.",
+    "error": "The trail catalog could not load.",
+    "access": "Connect to the order desk",
+    "accessHint": "Enter your authorized workspace access key to browse and create an order request.",
+    "continue": "Browse gear for basket",
+    "disconnect": "Disconnect",
+    "footer": "Basket items are not reserved"
+  },
+  "collection": {
+    "query": "buyer_catalog",
+    "id": "id",
+    "title": "name",
+    "search": "name",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "price",
+        "label": "Price",
+        "format": "money"
+      },
+      {
+        "alias": "stock",
+        "label": "Available",
+        "format": "number"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "id",
+        "label": "SKU",
+        "format": "text"
+      },
+      {
+        "alias": "price",
+        "label": "Price",
+        "format": "money"
+      },
+      {
+        "alias": "stock",
+        "label": "Available",
+        "format": "number"
+      }
+    ],
+    "media": {
+      "field": "id",
+      "assets": {
+        "a": [
+          "M18 56C20 34 33 24 53 24C71 24 84 38 85 52C96 54 105 60 106 64C103 70 88 72 70 67C56 62 46 57 34 57Z",
+          "M37 29C47 29 58 38 60 56M28 53C40 51 56 54 69 60M51 25L53 21"
+        ],
+        "b": [
+          "M16 56C17 37 29 26 48 24C70 23 86 33 89 52C98 54 105 58 107 63C106 68 93 72 73 68C54 65 45 56 33 56Z",
+          "M34 26C47 27 58 38 62 56M69 26C72 29 79 40 79 52M22 54C43 50 57 55 73 62"
+        ],
+        "s": [
+          "M17 59L53 26L106 26L70 60L19 61ZM69 61C76 61 80 66 76 72C74 76 68 77 62 77C52 77 50 73 55 69C58 67 64 67 67 68",
+          "M27 54L63 31M40 55L74 33M53 55L83 35M19 61L18 70L55 73"
+        ],
+        "draft": [
+          "M31 17H88L98 66C100 73 92 78 86 78H34C26 78 21 73 23 65ZM34 36L86 36M29 54L91 54M44 17L38 78M61 17L61 78M77 17L84 78",
+          "M36 21Q58 10 83 21"
+        ],
+        "h": [
+          "M49 13H70L92 21L106 59L94 66L81 47L80 76H40L39 47L26 66L14 59L27 21ZM49 13L59 30L70 13M59 30V76",
+          "M31 25L41 43M89 25L79 43M43 55H52L51 66L42 66ZM67 55H75L76 66L68 66Z"
+        ]
+      }
+    },
+    "subscription": "buyer_catalog_live",
+    "navigation": {
+      "query": "buyer_brands",
+      "id": "id",
+      "title": "name",
+      "match": "brand_key",
+      "pageSize": 16,
+      "labels": {
+        "heading": "Shop by brand",
+        "all": "All brands",
+        "sort": "Sort products",
+        "error": "Could not load brands. You can still browse all gear.",
+        "retry": "Reload brands"
+      },
+      "sorts": [
+        {
+          "label": "Name: A to Z",
+          "field": "name",
+          "direction": "asc"
+        },
+        {
+          "label": "Price: low to high",
+          "field": "price",
+          "direction": "asc"
+        },
+        {
+          "label": "Price: high to low",
+          "field": "price",
+          "direction": "desc"
+        }
+      ],
+      "additionalFacets": [
+        {
+          "query": "buyer_types",
+          "id": "id",
+          "title": "name",
+          "match": "type_key",
+          "pageSize": 16,
+          "labels": {
+            "heading": "Shop by product type",
+            "all": "All product types"
+          }
+        }
+      ]
+    }
+  },
+  "action": {
+    "command": "basket_add_line",
+    "label": "Add to basket",
+    "heading": "Add this gear",
+    "copy": "Items stay in your basket until you review them. Nothing is reserved or paid for.",
+    "success": "Added to your basket",
+    "empty": "Select a catalog item.",
+    "records": {
+      "item": {
+        "selection": true
+      }
+    },
+    "input": {
+      "quantity": {
+        "label": "Units to add",
+        "placeholder": "How many?",
+        "initial": 1
+      }
+    },
+    "followup": {
+      "query": "buyer_basket_lines",
+      "id": "id",
+      "title": "product",
+      "label": "Saved basket line",
+      "fields": [
+        {
+          "alias": "quantity",
+          "label": "Units",
+          "format": "number"
+        }
+      ]
+    }
+  }
+}

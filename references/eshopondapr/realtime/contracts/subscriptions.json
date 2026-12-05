@@ -25,6 +25,14 @@
       ],
       "maxPage": 8,
       "replayWindow": 3
+    },
+    "buyer_basket_live": {
+      "query": "buyer_basket_lines",
+      "roles": [
+        "buyer"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
     }
   }
 }

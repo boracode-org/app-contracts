@@ -171,7 +171,8 @@ function App({plan}) {
     if(!token)return;
     const ctrl=new AbortController();
     setLoading(true);setError('');
-    const filters=filter?[{field:collection.search,op:'prefix',value:filter}]:[];
+    const filters=[...(collection.predicates??[])];
+    if(filter)filters.push({field:collection.search,op:'prefix',value:filter});
     for(const facet of facets)if(sections[facet.match]!=null)filters.push({field:facet.match,op:'eq',value:sections[facet.match]});
     const order=nav?.sorts[sort];
     const requestBody={limit:collection.size,offset,filters,...(order?{sort:[{field:order.field,direction:order.direction}]}:{})};

@@ -126,6 +126,47 @@
         "decision": "confirm",
         "action": "ship_order"
       }
+    },
+    "basket_add_line": {
+      "roles": [
+        "buyer"
+      ],
+      "records": {
+        "item": {
+          "entity": "product",
+          "scope": {
+            "kind": "tenant"
+          },
+          "fields": []
+        }
+      },
+      "create": {
+        "entity": "basket_line",
+        "owner": "buyer_id",
+        "fields": [
+          "item_id",
+          "units"
+        ]
+      },
+      "links": [
+        {
+          "field": "item_id",
+          "record": "item",
+          "key": "sku"
+        }
+      ],
+      "data": "synthetic"
+    },
+    "basket_set_quantity": {
+      "entity": "basket_line",
+      "roles": [
+        "buyer"
+      ],
+      "scope": {
+        "kind": "owner",
+        "field": "buyer_id"
+      },
+      "data": "synthetic"
     }
   }
 }

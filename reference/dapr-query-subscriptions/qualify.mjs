@@ -207,6 +207,67 @@ async function ship(f,r,id){
   return {receipt:await response.json(),input:response.request().postDataJSON()};
 }
 async function clean(...contexts){for(const r of contexts){assert.deepEqual(r.outside,[]);assert.deepEqual(r.errors,[]);await r.ctx.close();}}
+async function basketRun(f){
+  const buyer=f.users[0], other=f.users[3], remote=f.users[4];
+  const add=await page(f,buyer,'/views/basket_add','Browse gear for basket',390);
+  const basket=await page(f,buyer,'/views/basket','Open my basket',390);
+  const quantityURL=f.base+'/commands/basket_set_quantity';
+  const lines=actor=>post(f,'/queries/buyer_basket_lines',actor,{filters:[{field:'quantity',op:'gt',value:0}]});
+  const stock=async()=> (await post(f,'/queries/buyer_catalog',buyer,{limit:8})).body.items.map(x=>[x.id,x.stock]);
+  const stockBefore=await stock();
+  const create=async(name,quantity)=>{
+    await keypress(add.p.getByRole('button',{name:'Inspect '+name,exact:true}),add.p);
+    await add.p.getByLabel('Units to add').fill(String(quantity));
+    const reply=add.p.waitForResponse(x=>x.url()===f.base+'/commands/basket_add_line');
+    await keypress(add.p.getByRole('button',{name:'Add to basket',exact:true}),add.p);
+    const response=await reply;assert.equal(response.status(),200);
+    const data=await response.json();
+    await add.p.getByRole('region',{name:'Saved basket line',exact:true}).waitFor();
+    return {created:data.records.created.id,request:response.request().postDataJSON(),data};
+  };
+  const first=await create('Alpine Trail Cap',2);
+  const second=await create('Boulder Sleep Mat',3);
+  const exact=(rows,want)=>assert.deepEqual(rows.map(x=>[x.id,x.quantity]),want);
+  const firstCard=basket.p.getByRole('button',{name:'Inspect Alpine Trail Cap',exact:true});
+  const secondCard=basket.p.getByRole('button',{name:'Inspect Boulder Sleep Mat',exact:true});
+  await firstCard.waitFor();await secondCard.waitFor();
+  exact((await lines(buyer)).body.items,[[first.created,2],[second.created,3]]);
+  for(const actor of [other,remote]){
+    exact((await lines(actor)).body.items,[]);
+    const result=await post(f,'/commands/basket_set_quantity',actor,{id:first.created,revision:0,key:'access_control',input:{quantity:7}});
+    assert.equal(result.body.code,'COMMAND_DENIED');
+  }
+  const set=async(locator,value)=>{
+    await keypress(locator,basket.p);
+    await basket.p.getByLabel('New quantity').fill(String(value));
+    const reply=basket.p.waitForResponse(x=>x.url()===quantityURL);
+    await keypress(basket.p.getByRole('button',{name:'Save quantity',exact:true}),basket.p);
+    const response=await reply;assert.equal(response.status(),200);
+    return {request:response.request().postDataJSON(),data:await response.json()};
+  };
+  const update=await set(firstCard,4);
+  exact((await lines(buyer)).body.items,[[first.created,4],[second.created,3]]);
+  const stale=await post(f,'/commands/basket_set_quantity',buyer,{...update.request,key:'stale_update',input:{quantity:9}});
+  assert.equal(stale.body.code,'COMMAND_STALE');
+  const remove=await set(secondCard,0);
+  await secondCard.waitFor({state:'hidden'});
+  exact((await lines(buyer)).body.items,[[first.created,4]]);
+  await screen(basket.p,'eshop-basket-390.png');
+  await clean(add,basket);
+  await stop(f.child);await host(f);
+  const reopened=await page(f,buyer,'/views/basket','Open my basket',390);
+  await reopened.p.getByRole('button',{name:'Inspect Alpine Trail Cap',exact:true}).waitFor();
+  assert.equal(await reopened.p.getByRole('button',{name:'Inspect Boulder Sleep Mat',exact:true}).count(),0);
+  exact((await lines(buyer)).body.items,[[first.created,4]]);
+  assert.deepEqual((await post(f,'/commands/basket_add_line',buyer,first.request)).body,first.data);
+  assert.deepEqual((await post(f,'/commands/basket_set_quantity',buyer,remove.request)).body,remove.data);
+  exact((await lines(buyer)).body.items,[[first.created,4]]);
+  assert.deepEqual(await stock(),stockBefore);
+  await clean(reopened);
+  return {addedTwoDistinctSkus:true,retainedFirstQuantity:4,removedSecondFromActiveView:true,
+    recoveredAfterHostRestart:true,exactCreateAndRemovalReplay:true,buyerAndTenantScope:true,
+    staleRevisionRejected:true,noStockReservation:true,phoneWidth:390};
+}
 async function shopRun(f){
   const [client,worker,,other,cross,wrongDesk,wrongTenant]=f.users;
   const patients=await page(f,client,'/','Open trail catalog',390);
@@ -397,6 +458,7 @@ try{
   assert.deepEqual(evidence.contracts.shop.compiled,evidence.contracts.appointment.compiled);
   evidence.compiledImplementationsIdentical=true;
   await host(shop);await host(app);
+  evidence.browser.basket=await basketRun(shop);
   evidence.browser.shop=await shopRun(shop);
   evidence.browser.appointment=await appointmentRun(app);
   capture(mode+'-qualification.json',evidence);

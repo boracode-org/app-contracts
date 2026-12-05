@@ -3,7 +3,7 @@
   "imports": [
     {
       "path": "read.json",
-      "sha256": "83c9846210ba8e25f2de45d04da09998b213a684a1c460b2910afe6b22f0c002"
+      "sha256": "932a984f059378a5c06ca5d98fd69ff0d5ef0b92d87b438b4ffcb8426753f556"
     },
     {
       "path": "create.json",
@@ -23,7 +23,19 @@
     },
     {
       "path": "subscriptions.json",
-      "sha256": "9864ca904a1ab2a07685a6f31982b6b2b5b765eba92c679373ce7cbd17f59d24"
+      "sha256": "f5173e7ba224063ac87153eac8e7f655baa2d909612330dd630946679489a85c"
+    },
+    {
+      "path": "basket.commands.json",
+      "sha256": "0646eecfe2b7c6e241d2c9fff08728c8d4a9958bc08740a0961dda25db1f2c88"
+    },
+    {
+      "path": "basket-add.view.json",
+      "sha256": "3cd007a8d672696dd94279f9f193687c0c1a3a70aa906e729bade75c6c0daf4f"
+    },
+    {
+      "path": "basket.view.json",
+      "sha256": "c7fde5a58f265dad8848de427089a4d5e8858154efc8b9428d1eac4c2ad47ef7"
     }
   ],
   "roles": {

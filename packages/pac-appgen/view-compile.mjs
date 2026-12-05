@@ -44,7 +44,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates']),'collection');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
   const asked=(query,alias)=>query.select.find(field=>field.alias===alias);
@@ -72,6 +72,16 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
     });
   }
   const display=fields(collection.fields,'collection'), detail=fields(collection.detail,'detail');
+  let predicates;
+  if(own(collection,'predicates')){
+    const xs=collection.predicates;
+    need(list(xs,4)&&xs.length>0&&xs.every(p=>{
+      if(!shape(p,['field','op','value'])||p.field===collection.search)return false;
+      const f=asked(q,p.field);
+      return f?.ops.includes(p.op)&&validValue(f.field,p.value);
+    })&&unique(xs.map(x=>x.field+':'+x.op)),'collection predicates require distinct typed query filters');
+    predicates=xs;
+  }
   let navigation;
   if(own(collection,'navigation')){
     const n=collection.navigation;
@@ -215,7 +225,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
-      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{})},
+      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{}),...(predicates?{predicates}:{})},
     ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{})
   };
   const bytes=json(plan),style=themeCss(theme,layout);

@@ -48,3 +48,22 @@ This remains a synthetic connected commerce reference, not full eShop parity,
 a production service, or a performance SLO. Multiselect and per-facet counts
 are not part of the pinned upstream journey. Existing workflow proofs do not
 establish facet correctness, native installation, or production assurance.
+
+### Durable buyer basket
+
+`/views/basket_add` adds quantities from the scoped catalog, and
+`/views/basket` shows active lines and lets the buyer change quantities.
+Saving zero removes the line from the active view without deleting its
+history. Both views, live readback and idempotent owner-scoped commands
+are authored in composed App Contracts, on the same SQLite/Dapr host.
+Adding a line does not reserve inventory. No payment or external call is made.
+The [basket receipt](basket-qualification.json) records tests through the generated
+browser and HTTP routes, including restarts, identical replay, a stale edit and
+tenant/owner isolation.
+
+This release uses explicit generated routes. It does not yet provide a unified
+catalog-to-basket navigation affordance, combine the same SKU added with
+distinct intents, or checkout a whole basket atomically. The single-item
+order and fulfillment tests above continue to be a separate qualified path.
+No new Lean/Dafny proof, production migration, or full-app qualification is
+claimed.

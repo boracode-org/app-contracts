@@ -264,6 +264,50 @@
           "where": []
         }
       }
+    },
+    "basket_line": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "item_id": {
+          "type": "id"
+        },
+        "units": {
+          "type": "int",
+          "min": 0,
+          "max": 20
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "item_id",
+            "units"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        }
+      },
+      "relations": {
+        "item": {
+          "using": "item_id",
+          "entity": "product"
+        }
+      }
     }
   },
   "queries": {
@@ -445,6 +489,40 @@
         }
       ],
       "maxPage": 16
+    },
+    "buyer_basket_lines": {
+      "entity": "basket_line",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "sku": "item_id",
+        "quantity": "units",
+        "product": "item.name",
+        "price": "item.price"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ],
+        "product": [
+          "prefix"
+        ],
+        "quantity": [
+          "gt"
+        ]
+      },
+      "sort": [
+        "product"
+      ],
+      "order": [
+        {
+          "field": "product",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 8
     }
   }
 }

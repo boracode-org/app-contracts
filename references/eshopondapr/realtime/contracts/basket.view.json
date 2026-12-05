@@ -1,0 +1,94 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "basket",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "buyer"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 860
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "labels": {
+    "brand": "Ridgeline Outfitters",
+    "eyebrow": "FIELD SUPPLY / BASKET",
+    "title": "Your basket",
+    "intro": "Review your items and quantities. Saving zero removes a line from this basket.",
+    "collection": "Basket items",
+    "detail": "BASKET ITEM",
+    "detailEmpty": "Choose a basket item",
+    "search": "Find a basket item",
+    "loading": "Checking your basket…",
+    "empty": "Your basket is empty or no items match.",
+    "error": "Could not load your basket.",
+    "access": "Connect to your basket",
+    "accessHint": "Enter your authorized workspace access key.",
+    "continue": "Open my basket",
+    "disconnect": "Disconnect",
+    "footer": "Basket items are not reserved"
+  },
+  "collection": {
+    "query": "buyer_basket_lines",
+    "id": "id",
+    "title": "product",
+    "search": "product",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "price",
+        "label": "Unit price",
+        "format": "money"
+      },
+      {
+        "alias": "quantity",
+        "label": "Units",
+        "format": "number"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "price",
+        "label": "Unit price",
+        "format": "money"
+      },
+      {
+        "alias": "quantity",
+        "label": "Units",
+        "format": "number"
+      }
+    ],
+    "predicates": [
+      {
+        "field": "quantity",
+        "op": "gt",
+        "value": 0
+      }
+    ],
+    "subscription": "buyer_basket_live"
+  },
+  "action": {
+    "command": "basket_set_quantity",
+    "label": "Save quantity",
+    "heading": "Change quantity",
+    "copy": "Enter a number from 1 to 20. Enter zero to remove this item.",
+    "success": "Basket updated",
+    "empty": "Choose an item to update.",
+    "records": {
+      "record": {
+        "selection": true
+      }
+    },
+    "input": {
+      "quantity": {
+        "label": "New quantity",
+        "placeholder": "0 to remove"
+      }
+    }
+  }
+}

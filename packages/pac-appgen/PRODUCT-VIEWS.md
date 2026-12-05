@@ -42,3 +42,14 @@ collection query. The renderer combines selected values with search in one
 typed request, resets paging when a choice changes, and retains a separate
 clear control for each facet. One selection per facet; no multi-select or
 facet counts. Single-navigation contracts keep the same generated plan shape.
+
+### Fixed collection predicates
+
+A view may declare one to four `collection.predicates` with
+`{field, op, value}`. The compiler checks each against its typed, explicitly
+allowed collection query, rejects repeated field/operator pairs and prevents a
+second definition of the view's text search. The renderer includes those
+predicates in every initial, paged, or live request, alongside interactive
+search and facets. This filters the view, not the actor's permissions.
+Enforce row visibility and write authority in the query/command contracts
+independently of these predicates.

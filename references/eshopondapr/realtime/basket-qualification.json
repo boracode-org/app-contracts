@@ -1,0 +1,78 @@
+{
+  "base": "a28a5349ccab09613220e8d65303c5cd54ce032d",
+  "scope": "Contract-generated synthetic buyer basket with create, modify and retain/remove active lines.",
+  "runtime": {
+    "node": "v24.22.3",
+    "chromium": "151.0.7922.34",
+    "mode": "dapr",
+    "storage": "SQLite"
+  },
+  "sourceSha256": {
+    "packages/pac-appgen/product-view.jsx": "2ce5167eb7659d1ca8addf3d050f4603b38722e30b9a53608d5df4b8dc307698",
+    "packages/pac-appgen/view-compile.mjs": "1fd8df1ab4d22632edd01818f7cfe0effbab9b128477c39b0e73a59a2887a345",
+    "reference/dapr-query-subscriptions/qualify.mjs": "bcab7575d7f0b5275935a5024a579518f18547d1a84ca9c4b357c9d3cac0a3c4",
+    "references/eshopondapr/realtime/app.pac.json": "bcb80f8af9b7870895b62a9b6bd8bd106d578a261f7aff2cd09798ec0bd1f245",
+    "references/eshopondapr/realtime/contracts/basket.commands.json": "0646eecfe2b7c6e241d2c9fff08728c8d4a9958bc08740a0961dda25db1f2c88",
+    "references/eshopondapr/realtime/contracts/basket-add.view.json": "3cd007a8d672696dd94279f9f193687c0c1a3a70aa906e729bade75c6c0daf4f",
+    "references/eshopondapr/realtime/contracts/basket.view.json": "c7fde5a58f265dad8848de427089a4d5e8858154efc8b9428d1eac4c2ad47ef7",
+    "references/eshopondapr/realtime/contracts/read.json": "932a984f059378a5c06ca5d98fd69ff0d5ef0b92d87b438b4ffcb8426753f556",
+    "references/eshopondapr/realtime/contracts/subscriptions.json": "f5173e7ba224063ac87153eac8e7f655baa2d909612330dd630946679489a85c",
+    "references/eshopondapr/realtime/contracts/composed.json": "5b1015dccaa1bd5d0d221f180c9fb85481ee71a975b0aa78d2f52b037a4688b2",
+    "references/eshopondapr/realtime/fixtures/snapshot.json": "e013ef9e1c07112574bd60e38a039500ae70ff7f6ab05886d16a4820175a7222",
+    "references/eshopondapr/realtime/release-policy.json": "80b05dc97a4e69094165c1938edeea0f3e4cda09d45699f8e3e7c5d071b245cf",
+    "tests/eshop-brand-contract.test.mjs": "c1c5edea60bab6063a733022166f40a7b2b9944efc87c0c0db9cf29394290b64"
+  },
+  "browser": {
+    "addedTwoDistinctSkus": true,
+    "retainedFirstQuantity": 4,
+    "removedSecondFromActiveView": true,
+    "recoveredAfterHostRestart": true,
+    "exactCreateAndRemovalReplay": true,
+    "buyerAndTenantScope": true,
+    "staleRevisionRejected": true,
+    "noStockReservation": true,
+    "phoneWidth": 390
+  },
+  "existingCheckoutAndFulfillment": {
+    "actualCreatedOrders": 3,
+    "staffGuardedUi": true,
+    "staffBrowserAdvancedWhileBuyerDisconnected": true,
+    "liveMilliseconds": 1338,
+    "scopedOwners": true,
+    "wrongDesk": true,
+    "crossTenant": true,
+    "cursorReplayAndReset": true,
+    "noNavigationRefresh": true,
+    "duplicatesAndOutOfOrder": true,
+    "revokedClearedWithoutProjection": true,
+    "exactReceiptRetry": true,
+    "revision": 2,
+    "recovery": {
+      "state": true,
+      "notification": true,
+      "recoveredWithoutOriginalProcess": true
+    },
+    "buyerWidth": 390,
+    "staffWidth": 1365,
+    "freshCursorMode": "reset"
+  },
+  "unrelatedClinic": {
+    "staffChangedAvailability": true,
+    "patientSawWithoutRefresh": true,
+    "closedSlotBlocksRequest": true,
+    "sameIdDifferentTenantUnchanged": true,
+    "duration": 1524
+  },
+  "sharedGeneratedHosts": true,
+  "regressions": {
+    "passed": 177,
+    "failed": 0,
+    "skipped": 0
+  },
+  "notQualified": [
+    "atomic multi-line checkout",
+    "same-SKU merging across distinct intents",
+    "unified navigation across buyer routes",
+    "production payments, security certification, native/WASM parity or new formal basket proof"
+  ]
+}
