@@ -4,10 +4,11 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compilerFingerprint,digest,json,fail,parseJSON,safePath,verifiedCompiler} from './common.mjs';
 import {makeSurfaces} from './operations.mjs';
+import {emitWeb} from './web-build.mjs';
 
 const here=fileURLToPath(new URL('./',import.meta.url));
 const localEnv={PATH:'/usr/bin:/bin',LANG:'C',LC_ALL:'C',TZ:'UTC',NODE_ENV:'production'};
-const support=['bundle.mjs','common.mjs','entry.mjs','operations.mjs'];
+const support=['bundle.mjs','common.mjs','entry.mjs','operations.mjs','web-build.mjs','web-host.mjs','studio-web.jsx','studio-web.css'];
 export function pacCommand(repo,args,code) {
   const result=spawnSync(process.execPath,args,{cwd:repo,env:localEnv,encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
   if(result.status!==0||result.error){
@@ -79,6 +80,7 @@ export async function emitBundle({repo,source,scenario,output,lock}) {
   await writeFile(join(output,'studio-request.schema.json'),json(surfaces.request),{flag:'wx'});
   await writeFile(join(output,'compiler-lock.json'),json(lock),{flag:'wx'});
   await writeFile(join(output,'compiler-source-manifest.json'),json(sources),{flag:'wx'});
+  await emitWeb(repo,output,surfaces.operations,manifest);
   for(const name of support)await copyFile(join(here,name),join(output,name));
   const seal=json({schema:'pac.studio-seal/v1',source:manifest.composition.rootSha256,
     imports:manifest.composition.imports,compilerSource:lock.sourceCommit,files:await inventory(output)});
@@ -86,5 +88,6 @@ export async function emitBundle({repo,source,scenario,output,lock}) {
   const hash=digest(seal);
   await writeFile(join(output,'cli.mjs'),loader('cli',hash),{flag:'wx'});
   await writeFile(join(output,'machine.mjs'),loader('machine',hash),{flag:'wx'});
+  await writeFile(join(output,'browser.mjs'),loader('browser',hash),{flag:'wx'});
   return {kind:'studio',digest:digest(json(await inventory(output)))};
 }

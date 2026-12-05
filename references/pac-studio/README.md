@@ -22,8 +22,18 @@ The generated CLI and JSON-over-stdin entry share the same normalized workflow b
 
 Each operation runs its prerequisite prefix in a fresh local invocation. It checks authorization and authored guards before effects, and commits only after the local evidence is observed. `validate-contract` checks composed source, core machine rules, supported scenario size, and release policy; deeper media/query/design validation happens in the real compiler during `generate-artifacts`. `inspect-build` additionally runs the referenced project's generated tests and returns file hashes, compiler outputs, and structured diagnostics. It does not re-run Jellyfin's separate Chromium qualification.
 
+## Browser workbench
+
+After the same stage-zero build, run:
+
+    node "$PAC_STUDIO_WORK/stage-zero/browser.mjs"
+
+Open the **local** access URL it prints. Do not share the capability fragment or expose the listener. The [companion App Contract](workbench.pac.json) pins the editor view, design and Studio workflow. The generated browser can edit an admitted Jellyfin contract draft, validate it, and invoke the same compiler/test workflow as the machine entry. Drafts run from isolated temporary snapshots; original sources are unchanged. Generated diagnostics, file inventories and digests are returned without workspace paths.
+
+See [browser acceptance](BROWSER-ACCEPTANCE.md) and [qualification](browser-qualification.json). The local example permits editing the application root only. Imported fragments are pinned and read-only; multi-file editing, external workspaces, production identity and deployment are not included.
+
 ## What is pinned
 
 Stage zero verifies [eight selected compiler/bootstrap inputs](compiler-lock.json) at the recorded starting revision. It also hashes the selected PAC application-generator and compiler source trees and lockfiles on the actual checkout; stage one rejects a different source fingerprint before touching a project. This allows a newly run stage zero on integrated main to produce a new sealed package. The generated loaders bind the seal to the workflow, runtime, and schemas and reject altered bundled files. The loader itself is the entry trust root; this is not a signature for downloaded packages or a hermetic build claim about the installed Node runtime and dependencies.
 
-The generated machine entry can compile Studio's own App Contract again using the pinned PAC compiler. The qualification independently compares relative filenames, modes, sizes and hashes of all stage-zero and stage-one outputs. This is reproducible Studio surface self-rebuild, **not a self-hosted PAC compiler**. No Studio browser editor, production identity, network serving, shell tool, deployment, or formal verification of the compiler is claimed.
+The generated machine entry can compile Studio's own App Contract again using the pinned PAC compiler. The qualification independently compares relative filenames, modes, sizes and hashes of all stage-zero and stage-one outputs. This is reproducible Studio surface self-rebuild, **not a self-hosted PAC compiler**. No production identity, public-network serving, shell tool, deployment, or formal verification of the compiler is claimed. See the [independent compiler ownership shadow pass](../compiler-core/ownership/README.md) for separate compiler-core progress.

@@ -1,0 +1,17 @@
+{
+  "schema": "pac.workbench-compose/v1",
+  "imports": [
+    {
+      "path": "app.pac.json",
+      "sha256": "301daab2b2af4ad655c2e0e21baf746462ac906e30ccf4baa605579d46238b12"
+    },
+    {
+      "path": "workbench-view.json",
+      "sha256": "e3d8e88ec0be3f06ea0f34d6c7f1dfcbcb0c60180bb01204bf4d46bd233d7e36"
+    },
+    {
+      "path": "DESIGN.md",
+      "sha256": "9b9d5780feeedb6511291da1ba2ca6dc5108f73a24597b3e1f9ac69045ea7c0c"
+    }
+  ]
+}

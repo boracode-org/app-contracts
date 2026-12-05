@@ -1,0 +1,20 @@
+{
+  "schema": "pac.workbench-view/v1",
+  "input": {"maxBytes": 131072, "format": "json", "editing": ["jellyfin"]},
+  "layout": {"breakpoint": 860},
+  "actions": {"validate": "validate_contract", "run": "inspect_build"},
+  "focus": {"initial": "source", "onError": "diagnostics", "onSuccess": "receipt"},
+  "labels": {
+    "brand": "PAC STUDIO",
+    "title": "Build from a contract.",
+    "intro": "Open an admitted local project, edit a draft, and verify the artifacts PAC actually builds.",
+    "project": "Project",
+    "source": "App Contract draft",
+    "busy": "Running the real PAC compiler…",
+    "idle": "No run yet.",
+    "diagnostics": "Build diagnostics",
+    "receipt": "Verification receipt",
+    "artifacts": "Generated artifacts",
+    "draftOnly": "Draft changes never overwrite source files."
+  }
+}

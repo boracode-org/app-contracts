@@ -1,0 +1,25 @@
+{
+  "browser": "151.0.7922.34",
+  "widths": [
+    390,
+    1365
+  ],
+  "title": "Independent workbench draft title",
+  "draftSha256": "28a244e60c9a35d6b8077f80fd683c9bea0c7bd5210c6618abbbb8a4344ae1b6",
+  "artifactSha256": "da9d1b66724c1700da580ef38581c7321871b7f48c9d72e53ebf32c02f99e62a",
+  "generatedTests": {
+    "jellyfin": 6,
+    "studio": 42
+  },
+  "assessed": [
+    "real draft output",
+    "byte inventory parity with executor",
+    "no source rewrite",
+    "bad import with no generated output",
+    "focused diagnostics",
+    "profile switching clears old results",
+    "wrong origin",
+    "missing local grant",
+    "unexpected proof and action rejection"
+  ]
+}

@@ -126,7 +126,11 @@ test('pinned stage zero, independent dual surface oracle, composed contract delt
   const fragment=join(change,'contracts/workspace.json'),f=read(fragment);
   f.actions.open_workspace.label='Enter the admitted workspace';
   write(fragment,f);
+  const webFragment=join(change,'contracts/build.json'), revisedWeb=read(webFragment);
+  revisedWeb.actions.inspect_build.label='Check the verified local output';
+  write(webFragment,revisedWeb);
   const root=join(change,'app.pac.json'), revised=read(root);
+  revised.imports.find(x=>x.path==='contracts/build.json').sha256=sha(readFileSync(webFragment));
   revised.imports.find(x=>x.path==='contracts/workspace.json').sha256=sha(readFileSync(fragment));write(root,revised);
   write(registry,{schema:'pac.studio-workspace/v1',projects:{revised:project(change,'studio')}});
   const revisedBundle=good(invoke(machine,[],jsonRequest('generate_artifacts','revised'),{PAC_STUDIO_REGISTRY:relative(repo,registry)}));
@@ -135,6 +139,10 @@ test('pinned stage zero, independent dual surface oracle, composed contract delt
   assert.equal(updatedCli.commands[0].label,'Enter the admitted workspace');
   const updatedApi=read(join(revisedBundle.artifact.location,'studio-request.schema.json'));
   assert.equal(updatedApi['x-pac-local-operations'][0].description,updatedCli.commands[0].label);
+  const webPlan=read(join(revisedBundle.artifact.location,'workbench-plan.json'));
+  assert.equal(webPlan.actions.run.label,'Check the verified local output');
+  assert.equal(updatedCli.commands.find(x=>x.command==='inspect-build').label,webPlan.actions.run.label);
+  assert.equal(updatedApi['x-pac-local-operations'].find(x=>x.action==='inspect_build').description,webPlan.actions.run.label);
 
   const guardedFragment=join(change,'contracts/build.json'),guarded=read(guardedFragment);
   guarded.actions.generate_artifacts.checks[0].rule=['eq',['arg','compiler_succeeded'],false];

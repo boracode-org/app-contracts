@@ -1,5 +1,5 @@
-import {lstat,mkdtemp,readFile,realpath} from 'node:fs/promises';
-import {join} from 'node:path';
+import {lstat,mkdir,mkdtemp,readFile,realpath,writeFile} from 'node:fs/promises';
+import {basename,dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {compilePAC,emitBundle,inventory,pacCommand} from './bundle.mjs';
 import {boundedFile,compilerFingerprint,diagnostic,digest,exact,fail,has,id,json,loadBoundedJSON,parseJSON,verifiedCompiler} from './common.mjs';
@@ -24,7 +24,7 @@ function readCLI(ops){
   if(args.length!==3||args[1]!=='--project'||!action)throw fail('REQUEST_INVALID','Use an admitted command with --project <id>; see --help.');
   return {action,project:args[2]};
 }
-async function admit(repo,key,project){
+export async function admit(repo,key,project){
   const registry=await loadBoundedJSON(repo,key,65536),rows=registry?.projects;
   if(!exact(registry,['schema','projects'])||registry.schema!=='pac.studio-workspace/v1'||
       !rows||typeof rows!=='object'||Array.isArray(rows)||Object.keys(rows).length>16||!Object.keys(rows).every(id))
@@ -37,6 +37,28 @@ async function admit(repo,key,project){
   const scenarios=await boundedFile(repo,selected.scenarios,131072);
   const policy=await boundedFile(repo,selected.app.replace(/[^/]+$/,'release-policy.json'),65536);
   return {source,scenarios,policy,output:selected.output};
+}
+async function draftAdmission(repo,admission,text){
+  if(admission.output!=='application'||typeof text!=='string'||!text.isWellFormed()||Buffer.byteLength(text)>131072)
+    throw fail('DRAFT_NOT_ADMITTED','Only a bounded application draft can be edited.');
+  try{parseJSON(Buffer.from(text));}catch{throw fail('PAC_SOURCE_JSON_INVALID','Invalid App Contract JSON.');}
+  const work=process.env.PAC_STUDIO_WORK?await realpath(process.env.PAC_STUDIO_WORK):null;
+  if(!work||!(await lstat(work)).isDirectory())throw fail('WORK_DIRECTORY_REQUIRED','Set a dedicated local working directory.');
+  const {compose}=await asModule(join(repo,'packages/pac-appgen/compose.mjs'));
+  const original=await compose(admission.source.path);
+  const base=dirname(admission.source.path), fresh=await mkdtemp(join(work,'pac-draft-'));
+  for(const item of original.provenance.imports){
+    const pinned=await boundedFile(base,item.path,131072);
+    if(digest(pinned.data)!==item.sha256)throw fail('PAC_IMPORT_HASH_MISMATCH','An admitted original import changed.');
+    const target=join(fresh,item.path);await mkdir(dirname(target),{recursive:true});
+    await writeFile(target,pinned.data,{flag:'wx'});
+  }
+  async function save(name,data){
+    const path=join(fresh,name);await writeFile(path,data,{flag:'wx'});return {path,data};
+  }
+  return {...admission,source:await save(basename(admission.source.path),Buffer.from(text)),
+    scenarios:await save('scenarios.json',admission.scenarios.data),
+    policy:await save('release-policy.json',admission.policy.data)};
 }
 async function validate(repo,admission){
   const [{compose},{compileApp},{verifyProfile}]=await Promise.all(
@@ -94,7 +116,7 @@ async function verify(repo,g){
   const api=await parseFile(join(g.product,'openapi.json')),mcp=await parseFile(join(g.product,'mcp-tools.json'));
   return {tests,passed,failed,skipped,openapiPaths:Object.keys(api.paths).sort(),mcpTools:mcp.tools.map(x=>x.name).sort()};
 }
-export async function execute(root,ops,request){
+export async function execute(root,ops,request,{draft}={}){
   if(!exact(request,['action','project'])||!id(request.action)||!id(request.project)||!has(ops.operations,request.action))
     throw fail('REQUEST_INVALID','Specify an admitted action and project; no proof fields are accepted.');
   const role=process.env.PAC_STUDIO_PRINCIPAL??'local_developer';
@@ -127,7 +149,9 @@ export async function execute(root,ops,request){
         throw fail('STUDIO_GUARD_DENIED','The App Contract does not permit this operation.');
       switch(operation.adapter){
         case 'admit_workspace':s.admission=await admit(repo,process.env.PAC_STUDIO_REGISTRY??'references/pac-studio/workspace.example.json',request.project);break;
-        case 'validate_pac':s.validated=await validate(repo,s.admission);break;
+        case 'validate_pac':
+          if(draft!==undefined)s.admission=await draftAdmission(repo,s.admission,draft);
+          s.validated=await validate(repo,s.admission);break;
         case 'generate_pac':s.generated=await generate(repo,s.admission,s.validated,lock);break;
         case 'verify_pac':s.verified=await verify(repo,s.generated);break;
         case 'inspect_pac':
@@ -145,12 +169,17 @@ export async function execute(root,ops,request){
   return {ok:true,action:request.action,project:request.project,state:app.read().state,steps:s.steps,
     ...(s.validated?{contract:s.validated}:{}),
     ...(g?{artifact:{kind:s.admission.output,location:g.root,sha256:digest(json(g.inventory)),files:g.inventory,
-      manifest:{app:g.manifest.app,outputs:g.manifest.outputs,media:!!g.manifest.mediaProfile}}}:{}),
+      manifest:{app:g.manifest.app,outputs:g.manifest.outputs,media:!!g.manifest.mediaProfile},
+      title:(await parseFile(join(g.product,'openapi.json'))).info.title}}:{}),
     ...(s.verified?{verification:s.verified}:{})};
 }
 export async function program(mode,root){
   try{
     const operations=await parseFile(join(root,'studio-operations.json'));
+    if(mode==='browser'){
+      const {serve}=await import('./web-host.mjs');
+      await serve(root,operations);return;
+    }
     const request=mode==='cli'?readCLI(operations):await readMachine();
     const result=request.help?{ok:true,...request}:await execute(root,operations,request);
     console.log(json(result).trimEnd());
