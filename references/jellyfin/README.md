@@ -14,6 +14,10 @@ Use Node 24, FFmpeg and ffprobe with VP8/Opus and FFV1 support, plus Playwright 
 
 The harness generates both original clips, compiles the contract from scratch, starts the generated loopback host, and drives Chromium. It checks actual presented video frames and their fixture markers, byte-identical direct delivery, a distinct real FFmpeg rendition, a persisted checkpoint after restart in a separate browser context, and denial and stale-session controls.
 
+## Resume presentation
+
+Keep the player hidden until a frame near the saved position is presented. The [repeat-run evidence](../../evidence/pac-jellyfin-resume-reliability-v0.1.json) records three first-frame failures in the initial release and 20 passing runs after the shared-player fix. Timing is for synthetic loopback use only.
+
 ## Limits
 
 This is a bounded local playback profile: short admitted synthetic clips, SQLite checkpoints, fixture identities, and prebuffered CPU transcoding, not production adaptive streaming. No stock Jellyfin runtime comparison, native device qualification, HLS, DRM, production identity, or p95 performance is claimed. The input size override is scoped to this authored fixture profile. No full reference or new formal verification claim.

@@ -9,14 +9,15 @@ async function send(profile,action,key,body,signal,keepalive=false){
 }
 export function MediaView({profile,token,id}){
   const labels=profile.labels, video=useRef(null),button=useRef(null), generation=useRef(0),sequence=useRef(0), effect=useRef(null);
-  const attached=useRef(null);
+  const attached=useRef(null),pendingResume=useRef(null),resumeTimer=useRef(null);
   const [session,setSession]=useState(null),[resume,setResume]=useState(0),[message,setMessage]=useState(''),[problem,setProblem]=useState('');
-  const [busy,setBusy]=useState(false),[offset,setOffset]=useState(0);
+  const [busy,setBusy]=useState(false),[offset,setOffset]=useState(0),[revealed,setRevealed]=useState(false);
+  function releasePendingResume(){clearTimeout(resumeTimer.current);resumeTimer.current=null;pendingResume.current=null;}
   function closeSession(returnFocus=false){
-    generation.current++;effect.current?.abort();effect.current=null;
+    generation.current++;effect.current?.abort();effect.current=null;releasePendingResume();
     const current=attached.current;attached.current=null;
     if(current)void send(profile,'stop',token,{session:current},undefined,true).catch(()=>{});
-    setSession(null);setBusy(false);
+    setSession(null);setBusy(false);setRevealed(false);
     if(returnFocus)requestAnimationFrame(()=>button.current?.focus());
   }
   useEffect(()=>{
@@ -25,7 +26,7 @@ export function MediaView({profile,token,id}){
       if(!controller.signal.aborted&&Number.isSafeInteger(data.positionMs))setResume(data.positionMs);
     }).catch(()=>{if(!controller.signal.aborted)setProblem(labels.error);});
     return ()=>{
-      controller.abort();effect.current?.abort();
+      controller.abort();effect.current?.abort();releasePendingResume();
       const current=attached.current;attached.current=null;
       if(current)void send(profile,'stop',token,{session:current},undefined,true).catch(()=>{});
     };
@@ -44,7 +45,7 @@ export function MediaView({profile,token,id}){
         throw Error('Invalid media authority');
       attached.current=next.session;sequence.current=0;
       setOffset(resuming?next.resumeMs:0);
-      setSession({...next,resuming});
+      setRevealed(!resuming||next.resumeMs===0);setSession({...next,resuming});
     }catch{
       if(!controller.signal.aborted&&generation.current===g){setBusy(false);setProblem(labels.error);setMessage('');}
     }
@@ -60,10 +61,40 @@ export function MediaView({profile,token,id}){
       setResume(r.positionMs);setMessage(labels.saved+' '+time(r.positionMs));setProblem('');
     }catch{if(generation.current===g)setProblem(labels.error);}
   }
+  function playbackError(){
+    releasePendingResume();video.current?.pause();setBusy(false);setProblem(labels.error);setMessage('');
+  }
   function ready(element){
-    if(session.resuming&&session.resumeMs>0)element.currentTime=Math.min(session.resumeMs/1000,Math.max(0,element.duration-0.15));
-    element.focus();
-    element.play().catch(()=>{setBusy(false);setProblem(labels.error);});
+    if(!session.resuming||session.resumeMs<=0){
+      element.focus();element.play().catch(playbackError);return;
+    }
+    const target=Math.min(session.resumeMs/1000,Math.max(0,element.duration-0.15));
+    pendingResume.current={element,target,generation:generation.current,watching:false};
+    resumeTimer.current=setTimeout(()=>{
+      if(pendingResume.current?.element===element)playbackError();
+    },6500);
+    // Keep the video hidden and paused while the decoder seeks. Chromium may
+    // present an initial frame at t=0 even though currentTime was set correctly.
+    if(Math.abs(element.currentTime-target)<=0.001)finishSeek(element);
+    else element.currentTime=target;
+  }
+  function finishSeek(element){
+    const p=pendingResume.current;
+    if(!p||p.element!==element||p.watching||element.seeking||
+       Math.abs(element.currentTime-p.target)>0.15)return;
+    if(typeof element.requestVideoFrameCallback!=='function'){playbackError();return;}
+    p.watching=true;
+    const present=(_now,frame)=>{
+      if(pendingResume.current!==p||generation.current!==p.generation)return;
+      if(Math.abs(frame.mediaTime-p.target)>0.25){
+        element.requestVideoFrameCallback(present);return;
+      }
+      releasePendingResume();setRevealed(true);
+      setBusy(false);setMessage(session.delivery.mode==='direct'?labels.direct:labels.transcode);
+      requestAnimationFrame(()=>{if(video.current===element&&generation.current===p.generation)element.focus();});
+    };
+    element.requestVideoFrameCallback(present);
+    element.play().catch(()=>{if(pendingResume.current===p)playbackError();});
   }
   return <section className="command media-panel" aria-labelledby="media-heading">
     <h3 id="media-heading">{labels.heading}</h3>
@@ -76,19 +107,19 @@ export function MediaView({profile,token,id}){
     {session&&<>
       <div className="media-show">
         <video aria-label={labels.heading} key={session.session} ref={video} src={session.path} controls muted playsInline
-          preload="auto" tabIndex="0" onLoadedMetadata={e=>ready(e.currentTarget)}
-          onPlaying={()=>{setBusy(false);setMessage(session.delivery.mode==='direct'?labels.direct:labels.transcode);}}
+          preload="auto" tabIndex={revealed?0:-1} aria-hidden={!revealed} style={{visibility:revealed?'visible':'hidden'}} onLoadedMetadata={e=>ready(e.currentTarget)}
+          onPlaying={()=>{if(!pendingResume.current){setBusy(false);setMessage(session.delivery.mode==='direct'?labels.direct:labels.transcode);}}}
           onTimeUpdate={e=>setOffset(Math.round(e.currentTarget.currentTime*1000))}
-          onSeeked={e=>setOffset(Math.round(e.currentTarget.currentTime*1000))}
+          onSeeked={e=>{setOffset(Math.round(e.currentTarget.currentTime*1000));finishSeek(e.currentTarget);}}
           onEnded={()=>setMessage(labels.ready+' '+time(resume))}
-          onError={()=>{setBusy(false);setProblem(labels.error);setMessage('');}}/>
+          onError={playbackError}/>
       </div>
-      <label className="media-seek">{labels.seeking} <input aria-label={labels.seeking} type="range"
+      <label className="media-seek">{labels.seeking} <input aria-label={labels.seeking} type="range" disabled={!revealed}
         min="0" max={Math.max(0,session.delivery.output.durationMs-160)} step="100"
         value={Math.min(offset,session.delivery.output.durationMs-160)}
         onChange={e=>{const next=Number(e.target.value);if(video.current){video.current.currentTime=next/1000;setOffset(next);}}}/></label>
       <div className="media-controls">
-        <button type="button" className="primary" disabled={busy} onClick={()=>void checkpoint()}>{labels.save}</button>
+        <button type="button" className="primary" disabled={busy||!revealed} onClick={()=>void checkpoint()}>{labels.save}</button>
         <button type="button" className="secondary" onClick={()=>{closeSession(true);setMessage('');}}>{labels.stop}</button>
       </div>
     </>}

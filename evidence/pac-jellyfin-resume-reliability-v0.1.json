@@ -1,0 +1,600 @@
+{
+  "scope": "Twenty sequential synthetic, loopback headless Chromium qualification runs on one cloud host. Not production or upstream Jellyfin performance. Resume timing starts with the browser resume action after UI reopen; excludes service restart.",
+  "parent": "4730f35ad05c8c2330a57bc2c81ef17d20a512f9",
+  "baseline": {
+    "attempts": 20,
+    "passed": 17,
+    "firstFrameZeroFailures": [
+      2,
+      8,
+      13
+    ]
+  },
+  "fixed": {
+    "attempts": 20,
+    "passed": 20,
+    "firstFrameZeroFailures": [],
+    "timingMs": {
+      "firstDirectMs": {
+        "p50": 147.0,
+        "p95": 209,
+        "max": 213
+      },
+      "firstTranscodeMs": {
+        "p50": 642.0,
+        "p95": 704,
+        "max": 723
+      },
+      "resumeMs": {
+        "p50": 334.0,
+        "p95": 375,
+        "max": 377
+      }
+    },
+    "peakProcessTreeRssKiBSampledMax": 976612,
+    "trialRecords": [
+      {
+        "trial": 1,
+        "code": 0,
+        "elapsedMs": 7940,
+        "peakProcessTreeRssKiB": 953600,
+        "firstDirectMs": 147,
+        "firstTranscodeMs": 626,
+        "resumeMs": 342,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 2,
+        "code": 0,
+        "elapsedMs": 7627,
+        "peakProcessTreeRssKiB": 967276,
+        "firstDirectMs": 167,
+        "firstTranscodeMs": 650,
+        "resumeMs": 303,
+        "resumeOffsetMs": 2125,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 3,
+        "code": 0,
+        "elapsedMs": 7888,
+        "peakProcessTreeRssKiB": 971496,
+        "firstDirectMs": 142,
+        "firstTranscodeMs": 689,
+        "resumeMs": 325,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 4,
+        "code": 0,
+        "elapsedMs": 7637,
+        "peakProcessTreeRssKiB": 965480,
+        "firstDirectMs": 135,
+        "firstTranscodeMs": 620,
+        "resumeMs": 342,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 5,
+        "code": 0,
+        "elapsedMs": 10413,
+        "peakProcessTreeRssKiB": 967952,
+        "firstDirectMs": 171,
+        "firstTranscodeMs": 704,
+        "resumeMs": 375,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 6,
+        "code": 0,
+        "elapsedMs": 10223,
+        "peakProcessTreeRssKiB": 970888,
+        "firstDirectMs": 135,
+        "firstTranscodeMs": 619,
+        "resumeMs": 345,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 7,
+        "code": 0,
+        "elapsedMs": 7655,
+        "peakProcessTreeRssKiB": 970288,
+        "firstDirectMs": 141,
+        "firstTranscodeMs": 670,
+        "resumeMs": 330,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 8,
+        "code": 0,
+        "elapsedMs": 7624,
+        "peakProcessTreeRssKiB": 968956,
+        "firstDirectMs": 165,
+        "firstTranscodeMs": 691,
+        "resumeMs": 377,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 9,
+        "code": 0,
+        "elapsedMs": 7647,
+        "peakProcessTreeRssKiB": 956500,
+        "firstDirectMs": 147,
+        "firstTranscodeMs": 639,
+        "resumeMs": 297,
+        "resumeOffsetMs": 2125,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 10,
+        "code": 0,
+        "elapsedMs": 8183,
+        "peakProcessTreeRssKiB": 963564,
+        "firstDirectMs": 213,
+        "firstTranscodeMs": 632,
+        "resumeMs": 362,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 11,
+        "code": 0,
+        "elapsedMs": 10439,
+        "peakProcessTreeRssKiB": 967720,
+        "firstDirectMs": 137,
+        "firstTranscodeMs": 639,
+        "resumeMs": 358,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 12,
+        "code": 0,
+        "elapsedMs": 8163,
+        "peakProcessTreeRssKiB": 964820,
+        "firstDirectMs": 135,
+        "firstTranscodeMs": 674,
+        "resumeMs": 331,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 13,
+        "code": 0,
+        "elapsedMs": 10443,
+        "peakProcessTreeRssKiB": 959596,
+        "firstDirectMs": 147,
+        "firstTranscodeMs": 624,
+        "resumeMs": 344,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 14,
+        "code": 0,
+        "elapsedMs": 7634,
+        "peakProcessTreeRssKiB": 963516,
+        "firstDirectMs": 150,
+        "firstTranscodeMs": 641,
+        "resumeMs": 329,
+        "resumeOffsetMs": 2125,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 15,
+        "code": 0,
+        "elapsedMs": 7645,
+        "peakProcessTreeRssKiB": 968964,
+        "firstDirectMs": 153,
+        "firstTranscodeMs": 671,
+        "resumeMs": 327,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 16,
+        "code": 0,
+        "elapsedMs": 9907,
+        "peakProcessTreeRssKiB": 976612,
+        "firstDirectMs": 142,
+        "firstTranscodeMs": 635,
+        "resumeMs": 327,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 17,
+        "code": 0,
+        "elapsedMs": 8144,
+        "peakProcessTreeRssKiB": 975532,
+        "firstDirectMs": 209,
+        "firstTranscodeMs": 723,
+        "resumeMs": 331,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 18,
+        "code": 0,
+        "elapsedMs": 10149,
+        "peakProcessTreeRssKiB": 969480,
+        "firstDirectMs": 152,
+        "firstTranscodeMs": 643,
+        "resumeMs": 293,
+        "resumeOffsetMs": 2125,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 19,
+        "code": 0,
+        "elapsedMs": 7692,
+        "peakProcessTreeRssKiB": 953528,
+        "firstDirectMs": 154,
+        "firstTranscodeMs": 615,
+        "resumeMs": 370,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      },
+      {
+        "trial": 20,
+        "code": 0,
+        "elapsedMs": 10427,
+        "peakProcessTreeRssKiB": 953440,
+        "firstDirectMs": 137,
+        "firstTranscodeMs": 697,
+        "resumeMs": 337,
+        "resumeOffsetMs": 2167,
+        "controls": {
+          "keyboard": true,
+          "viewportWidths": [
+            390,
+            1365
+          ],
+          "isolation": true,
+          "otherProfileStreamDenied": true,
+          "deniedBeforeEncoder": true,
+          "oldSessionDenied": true,
+          "duplicateCannotOverwrite": true,
+          "invalidFrameRejected": true,
+          "wrongSyntheticMarkerRejected": true,
+          "withheldStreamRenderedError": true,
+          "stoppedSessionDenied": true
+        }
+      }
+    ]
+  },
+  "runner": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "limits": {
+      "count": 20,
+      "wallSeconds": 360,
+      "incrementalMiB": 256,
+      "execution": "sequential, CPU only, loopback, synthetic"
+    },
+    "memoryMethod": "Peak 250 ms sampled sum of process-tree RSS; shared mappings may be counted more than once."
+  },
+  "releaseSpotCheck": {
+    "runtime": {
+      "browser": "151.0.7922.34",
+      "node": "v24.22.3",
+      "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers"
+    },
+    "generated": {
+      "root": "d70635d352cb5607d1865b9e2eceac8c51b802438c241ae572f43ecb5c476ba7",
+      "mediaPlan": "e1ef8afba9d23cc91bdafc611212c75915a5c5900239098ffd032f762b504aff",
+      "ui": "39f64df7d2e8ad43dfedc0eaa2333d794593c3fe65f870d45582ec34b480f73d",
+      "host": "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+    },
+    "resumeFrame": {
+      "mediaTime": 2.167,
+      "presentedFrames": 6,
+      "width": 640,
+      "height": 360,
+      "rgba": [
+        255,
+        107,
+        37,
+        255
+      ]
+    },
+    "existingPacRegression": {
+      "passed": 82,
+      "failed": 0,
+      "skipped": 0
+    }
+  }
+}

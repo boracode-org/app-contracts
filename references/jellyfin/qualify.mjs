@@ -123,6 +123,7 @@ async function play(p,caption,marker){
  await press(page.getByRole('button',{name:caption,exact:true}),page);
  const reply=await action;assert.equal(reply.status(),200,await reply.text());const opened=await reply.json();
  const player=page.locator('video');
+ await player.waitFor({state:'visible'});
  const frame=await player.evaluate(video=>new Promise((resolve,reject)=>{
    const fail=setTimeout(()=>reject(Error('no presented video frame')),7500);
    video.requestVideoFrameCallback((_at,meta)=>{
