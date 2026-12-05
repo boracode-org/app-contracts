@@ -1,10 +1,12 @@
 {
-  "schema": "pac.studio-stage-zero-lock/v4",
+  "schema": "pac.studio-stage-zero-lock/v5",
   "sourceCommit": "c1b254fa73c6127fca0837c5329d119033d40f44",
   "entries": {
     "package-lock.json": "c4cb00d003124b41ef143c04c0d85a715a741ba7406ac1615be93dcfa60db090",
+    "packages/pac-appgen/app-semantics/host.mjs": "81d37db1009741b6261b2bb1b2b944fef24feb866e7693a0a81029051845bd9d",
+    "packages/pac-appgen/app-semantics/validator.generated.mjs": "13795a944a1d4c86798aa017990512d19790f5d57aeb7870bdd59c2f7410a1a8",
     "packages/pac-appgen/build.mjs": "97d52de34204400339abf03203864f551e8ca6b099a10f2821c61772401737f5",
-    "packages/pac-appgen/compile.mjs": "3886060ecac1538e3c217d8989264e5d47601f7542f81aa50c188e3c33e12eb2",
+    "packages/pac-appgen/compile.mjs": "edb331eba25053941c7486d9efb848a679caf1e500ee455291bfe36864595a2e",
     "packages/pac-appgen/compose.mjs": "c77ddec6cda88a59ef3c1a9ebb82f8e9f4f46496f03eeabebeca19fe96b2b820",
     "packages/pac-appgen/composition/compose.generated.mjs": "92c64f5baecc2e6b86540f0a27de96e7185168187ef6a0581b6074341e28bb45",
     "packages/pac-appgen/composition/host.mjs": "93aae422c9aaeda2ea093bfb3bdd59fbb6981d4d6271f33ef0ba86a74b61f1ad",
@@ -17,6 +19,7 @@
     "packages/pac-compiler/machine/host.mjs": "3919f4cae90e8d2579d5c37b5a045b9141eb41876455c36556644a31f9fd42a4",
     "packages/pac-compiler/package-lock.json": "865b78a4d70d3f23f69602dc248cbe75a15c55696ddfd384ce622bd422088535",
     "packages/pac-compiler/spec.mjs": "8a9b0d2a0987ba0a42ffa6ab6dda992e0a1c1da8e0daac7a5fbe3cb870454c86",
+    "references/compiler-core/app-semantics/semantics.pac.json": "f481a52f069ea5bd57d72beeb6391d8400a9185217235a1b96ec466b90a6be18",
     "references/compiler-core/composition/compose.pac.json": "2b5c90ebb3955876d3355fbc6628614015ba2f2dec0d9355684af38d527f0ef5",
     "references/compiler-core/semantic/semantic.pac.json": "499b9e7ac2e8b206edf3e0904547a2e394a2a7b6ab8d14098743bb0b7107ec13"
   }

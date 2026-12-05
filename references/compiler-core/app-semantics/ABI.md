@@ -1,0 +1,3 @@
+# Application semantic Compiler Contract
+
+The ordered application and action programs determine validation order. The source also defines field kinds, expression types and results, exact shapes, limits and diagnostics. Node host primitives traverse validated maps and expressions, compile the machine and dispatch to the already-pinned field-ownership rule. The generated validator returns the machine artifact receipt and admitted integration event set. OpenAPI, MCP and other application-level emission continue to come from the existing app generator; this contract governs validation, not those output templates. It does not grant new runtime permissions.

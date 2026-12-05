@@ -1,0 +1,36 @@
+{
+  "schema": "pac.app-semantics-compiler/v1",
+  "inputSchema": "pac.app/v1",
+  "entryKeys": ["schema", "title", "description", "machine", "roles", "services", "fields", "actions"],
+  "actionKeys": ["label", "service", "roles", "input", "checks", "set", "emit"],
+  "guardKeys": ["rule", "code"],
+  "sections": ["roles", "services"],
+  "budgets": {"keyCount": 40, "labelChars": 240, "expressionDepth": 8, "guardCount": 12},
+  "patterns": {"identifier": "^[a-z][a-z0-9_]{0,31}$", "code": "^[A-Z][A-Z0-9_]{0,40}$"},
+  "forbiddenKeys": ["constructor", "prototype"],
+  "fields": {"boolean": "boolean", "integer": "bounded-safe-integer"},
+  "references": {"field": "fields", "arg": "input"},
+  "operators": {
+    "add": {"operands": "integer", "result": "integer"},
+    "sub": {"operands": "integer", "result": "integer"},
+    "gte": {"operands": "integer", "result": "boolean"},
+    "gt": {"operands": "integer", "result": "boolean"},
+    "eq": {"operands": "same", "result": "boolean"},
+    "or": {"operands": "boolean", "result": "boolean"}
+  },
+  "program": ["entry", "titles", "machine", "groupLabels", "stateFields", "actionHandlers", "complete"],
+  "actionProgram": ["action", "roles", "integrationEvent", "input", "guards", "writes"],
+  "diagnostics": {
+    "entry": "invalid app schema", "titles": "invalid title or description",
+    "groupLabel": "invalid group label", "fieldType": "invalid field type",
+    "bounds": "invalid numeric bound", "stateField": "invalid state field ",
+    "action": "invalid action ", "roles": "invalid action roles",
+    "integrationEvent": "invalid integration event", "guardList": "invalid guards",
+    "guard": "invalid invariant", "write": "cross-service state write: ",
+    "assignment": "invalid assignment type", "complete": "missing handler",
+    "depth": "expression too deep", "expression": "invalid expression",
+    "reference": "unknown expression path", "operator": "invalid operator",
+    "operands": "incompatible expression operands", "unsafeKeyPrefix": "unsafe ",
+    "unsafeKeySuffix": " key"
+  }
+}
