@@ -1,0 +1,50 @@
+{
+  "schema": "pac.compose-compiler/v1",
+  "root": {
+    "plain": "pac.app/v1",
+    "composed": "pac.compose/v1",
+    "keys": ["schema", "app", "imports"],
+    "metadata": ["description", "id", "initial", "terminal", "title"]
+  },
+  "fragment": "pac.fragment/v1",
+  "machine": "pac.machine/v1",
+  "admission": {
+    "maxDepth": 12,
+    "maxImports": 48,
+    "designFile": "DESIGN.md",
+    "maxDesignBytes": 16384,
+    "profiles": {
+      "pac.query-profile/v1": "queryProfiles",
+      "pac.command-profile/v1": "commandProfiles",
+      "pac.view-profile/v1": "viewProfiles",
+      "pac.subscription-profile/v1": "subscriptionProfiles",
+      "pac.media-profile/v1": "mediaProfiles"
+    }
+  },
+  "merge": {
+    "orderedMaps": ["roles", "services", "fields", "actions"],
+    "orderedAppend": ["states", "edges"],
+    "singletons": ["product", "fixtures", "operations", "agent"],
+    "specialNamesDenied": ["constructor", "prototype"]
+  },
+  "output": {
+    "appMetadata": ["title", "description"],
+    "machineMetadata": ["id", "initial"],
+    "machineTail": ["terminal", "edges"],
+    "extras": ["product", "agent", "operations", "fixtures", "queryProfiles", "commandProfiles", "viewProfiles", "subscriptionProfiles", "mediaProfiles", "designs"]
+  },
+  "diagnostics": {
+    "entry": "invalid composite entry",
+    "metadata": "invalid app metadata",
+    "budget": "import budget exceeded",
+    "cycle": "import cycle: ",
+    "conflict": "conflicting import pin: ",
+    "designSize": "oversize DESIGN.md: ",
+    "fragment": "invalid subcontract: ",
+    "nested": "invalid nested imports",
+    "type": "invalid ",
+    "duplicate": "duplicate or invalid ",
+    "singleton": "duplicate ",
+    "singletonSuffix": " contract"
+  }
+}

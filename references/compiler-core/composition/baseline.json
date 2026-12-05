@@ -1,0 +1,42 @@
+[
+  {
+    "path": "examples/commerce-checkout/app.pac.json",
+    "hash": "cc85b6559fb0976e0bc316b0503d29ef1520aca377e9aada4ea344c9960d155b"
+  },
+  {
+    "path": "examples/commerce-checkout/product.pac.json",
+    "hash": "4f0e1e6124711e1322bacd406119e110c1a406e6209b6d8abf49030d0bfbb56c"
+  },
+  {
+    "path": "packages/pac-appgen/ownership.generated.json",
+    "hash": "47fffee4b6cada744bfa34f5a9136b364e5ab5ef2ad0f92e256f41bb40be06fb"
+  },
+  {
+    "path": "references/appointment-availability/app.pac.json",
+    "hash": "ac4e1e1f265e0d0e763dffd7b2b2230a3ef8db61093783b2643b3567d137c832"
+  },
+  {
+    "path": "references/compiler-core/ownership/app.pac.json",
+    "hash": "a8e526bf021939d24830ab523774126d7c545ae7f5fcd9736d16175733751e06"
+  },
+  {
+    "path": "references/compiler-core/selfhost/app.pac.json",
+    "hash": "16ce8bcc3577d37f07023095ac18527a08f63b515cf69c40544383d00bbc7c39"
+  },
+  {
+    "path": "references/eshopondapr/ordering.pac.json",
+    "hash": "f9677d4846433b4c075a5418bb0e067f884bf2c1492e9f4142d75d5ffd25e5a3"
+  },
+  {
+    "path": "references/eshopondapr/realtime/app.pac.json",
+    "hash": "f1c84a55ee8c0a9ff2ddafe668e08539caa03ed4b8f01cd1e7af6cb69821f2c1"
+  },
+  {
+    "path": "references/jellyfin/app.pac.json",
+    "hash": "6da9eeeea988cc0b672c9173b61a8708b09c22b7809cca0144102b5b00b7a1f1"
+  },
+  {
+    "path": "references/pac-studio/app.pac.json",
+    "hash": "7865b246ca4cc4ec789ad8539d876eb9e15f908d9085b109464542a5f947ed06"
+  }
+]

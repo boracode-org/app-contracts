@@ -1,0 +1,33 @@
+{
+  "schema": "pac.composition-cutover-evidence/v1",
+  "baseCommit": "5f97cec0e39bee48cf6b835e75e508e0d52e16d1",
+  "authoredCheckpointSha256": "9ba16b9148cf0f2c708d058a9b8cb000a1ada69c0c7c3c6aa92a7faf53e56024",
+  "tests": {
+    "passed": 144,
+    "skipped": 0,
+    "failed": 0
+  },
+  "oracle": {
+    "baselineCases": 10,
+    "negativeCases": 13,
+    "admittedProfileKinds": 5
+  },
+  "referenceBundles": {
+    "eshopondapr": {
+      "files": 23,
+      "inventorySha256": "e00584200a6c99e0fbd14eae29b661e9d52802bf829be60c61a2426ab3799b51"
+    },
+    "jellyfin": {
+      "files": 39,
+      "inventorySha256": "cee8fb2ca6c8dc8fa765d5ef29dd51ccd11732e0ac0d224e188363fd2893f9e7"
+    },
+    "pac-studio": {
+      "files": 23,
+      "inventorySha256": "703b87820f8541c0f77bb8a3e19beebc16144ffcbfeed6854bfe41c39da07d7a"
+    }
+  },
+  "studioCliRebuild": true,
+  "studioBrowserRebuild": true,
+  "fullSelfHostQualified": false,
+  "trustBoundary": "Node import I/O remains a bounded, pinned handwritten host. Draft composition rules, profile classification and merged App IR come from the generated policy. App actions, individual profile compilers and target emission remain separate."
+}

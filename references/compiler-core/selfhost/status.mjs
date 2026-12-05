@@ -12,7 +12,7 @@ const criteria=JSON.parse(readFileSync(new URL('obligations.json',here))).requir
 const sha=x=>createHash('sha256').update(x).digest('hex');
 
 const phases=[
- ['Composition and loading','packages/pac-appgen/compose.mjs'],
+ ['Bounded import loading host','packages/pac-appgen/composition/io.mjs'],
  ['App semantics and normalized diagnostics','packages/pac-appgen/compile.mjs'],
  ['View and design lowering','packages/pac-appgen/view-compile.mjs'],
  ['Command lowering','packages/pac-appgen/command-compile.mjs'],
@@ -42,6 +42,7 @@ export function currentStatus(){
   currentCompiler:{
    host:'Node',
    generatedPolicy:{path:'packages/pac-appgen/ownership.generated.json',sha256:sha(read('packages/pac-appgen/ownership.generated.json'))},
+   generatedComposition:{path:'packages/pac-appgen/composition/compose.generated.mjs',sha256:sha(read('packages/pac-appgen/composition/compose.generated.mjs'))},
    generatedMachine:{path:'packages/pac-compiler/machine/compiler.generated.mjs',sha256:sha(read('packages/pac-compiler/machine/compiler.generated.mjs'))},
    remainingHostCode:phases.map(([phase,...paths])=>({phase,files:paths.map(path=>({path,sha256:sha(read(path))}))}))
   }
