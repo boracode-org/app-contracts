@@ -1,0 +1,119 @@
+{
+  "schema": "pac.app/v1",
+  "title": "Write ownership compiler pass",
+  "description": "Validate a normalized raw state write against its declared service ownership.",
+  "machine": {
+    "schema": "pac.machine/v1",
+    "id": "check_write_owner",
+    "initial": "unchecked",
+    "states": [
+      "accepted",
+      "unchecked"
+    ],
+    "terminal": [
+      "accepted"
+    ],
+    "edges": [
+      [
+        "unchecked",
+        "check_write",
+        "accepted"
+      ]
+    ]
+  },
+  "roles": {
+    "compiler": "Compiler invocation",
+    "observer": "Read-only observer"
+  },
+  "services": {
+    "semantics": "Compiler semantic checks",
+    "report": "Diagnostic illustration service"
+  },
+  "fields": {
+    "accepted": {
+      "type": "boolean",
+      "label": "Write accepted",
+      "owner": "semantics",
+      "initial": false
+    }
+  },
+  "actions": {
+    "check_write": {
+      "label": "Check field write ownership",
+      "service": "semantics",
+      "roles": [
+        "compiler"
+      ],
+      "input": {
+        "writer_service": {
+          "type": "integer",
+          "min": -1,
+          "max": 39
+        },
+        "field_id": {
+          "type": "integer",
+          "min": -1,
+          "max": 39
+        },
+        "owner_service": {
+          "type": "integer",
+          "min": -1,
+          "max": 39
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "gte",
+            [
+              "arg",
+              "writer_service"
+            ],
+            0
+          ],
+          "code": "UNKNOWN_ACTION_SERVICE"
+        },
+        {
+          "rule": [
+            "gte",
+            [
+              "arg",
+              "field_id"
+            ],
+            0
+          ],
+          "code": "UNKNOWN_STATE_FIELD"
+        },
+        {
+          "rule": [
+            "gte",
+            [
+              "arg",
+              "owner_service"
+            ],
+            0
+          ],
+          "code": "UNKNOWN_STATE_OWNER"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "writer_service"
+            ],
+            [
+              "arg",
+              "owner_service"
+            ]
+          ],
+          "code": "FIELD_WRITE_OWNER_MISMATCH"
+        }
+      ],
+      "set": {
+        "accepted": true
+      },
+      "emit": "write_admitted"
+    }
+  }
+}

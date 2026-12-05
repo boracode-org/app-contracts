@@ -1,11 +1,13 @@
 {
-  "schema": "pac.studio-stage-zero-lock/v1",
+  "schema": "pac.studio-stage-zero-lock/v2",
   "sourceCommit": "c1b254fa73c6127fca0837c5329d119033d40f44",
   "entries": {
     "package-lock.json": "c4cb00d003124b41ef143c04c0d85a715a741ba7406ac1615be93dcfa60db090",
     "packages/pac-appgen/build.mjs": "97d52de34204400339abf03203864f551e8ca6b099a10f2821c61772401737f5",
-    "packages/pac-appgen/compile.mjs": "cd44158c3af2b3fcc1248aa26e7b801fd81377cc00b20e95b39781c5049c1287",
+    "packages/pac-appgen/compile.mjs": "3886060ecac1538e3c217d8989264e5d47601f7542f81aa50c188e3c33e12eb2",
     "packages/pac-appgen/compose.mjs": "4278a8bdd6a527d1eae130a57c07d29226824b42281059b9717154849b3fb5a9",
+    "packages/pac-appgen/ownership.generated.json": "257c7e58c497f1b4bdaad903b29ebf4295a27c4278faaa55b9073112c4554a73",
+    "packages/pac-appgen/ownership.mjs": "01145106a79a95254a4e5192eb527e631df70a172c8d9bb85e03378c024eebd2",
     "packages/pac-appgen/policy.mjs": "d13064fde2d7d8cacff0a678ec88de2c29e30a9388e30887580a8d538eafb90b",
     "packages/pac-appgen/runtime.mjs": "36cccbc9814bad49dec4e788e3e54ea49cdd04ca9ba4a37c63ae67e8e233afcb",
     "packages/pac-compiler/package-lock.json": "865b78a4d70d3f23f69602dc248cbe75a15c55696ddfd384ce622bd422088535",

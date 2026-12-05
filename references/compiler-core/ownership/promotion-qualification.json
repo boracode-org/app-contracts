@@ -1,0 +1,42 @@
+{
+  "roots": {
+    "examples/commerce-checkout/app.pac.json": "211e05d69d09b503a02d3bc92c68a8148cb3f017015e2aff4162317e26991ab4",
+    "examples/commerce-checkout/product.pac.json": "84cd27eb2d3ce80fa8767ac5ad17372cbadbffd50b4643666540994a35b707fc",
+    "references/appointment-availability/app.pac.json": "b8207cca8b6cc8d2ce51d35ef35dee6d05df78a69afc7b5edb475b3fd054eb23",
+    "references/compiler-core/ownership/app.pac.json": "79224a4a4d23f007d6dd6da8ca9d1d2d2a69304cde137f61410c467900548381",
+    "references/eshopondapr/ordering.pac.json": "268c2cab8d35671c6c3639dc887351e53c85e46e96f3d16ed467c868a2989b53",
+    "references/eshopondapr/realtime/app.pac.json": "7805369d04b1188761cff9a40945a699bc42f32ec79e41ff502b7c868efae9be",
+    "references/jellyfin/app.pac.json": "1ab9333dbc3f0217787546b2f69165db9c6902565c448bd4a77754d972e48d95",
+    "references/pac-studio/app.pac.json": "fe2ba9a139f4548c65841793601fa17fd531aadbf4dff0131b5ae466fc83049d"
+  },
+  "mutants": {
+    "wrongWriter": 60,
+    "unknownWriter": 47,
+    "missingField": 36,
+    "unknownOwner": 19
+  },
+  "milliseconds": {
+    "oldMedian": 0.8947,
+    "oldP95": 1.1526,
+    "promotedMedian": 0.9098,
+    "promotedP95": 1.2409
+  },
+  "stageZeroOwnershipSha256": "257c7e58c497f1b4bdaad903b29ebf4295a27c4278faaa55b9073112c4554a73",
+  "schema": "pac.ownership-promotion-evidence/v1",
+  "baseCommit": "5331c7548e45c87f4b3c3c2b2970bc21f4dab0a4",
+  "node": "v24.22.3",
+  "qualification": {
+    "passed": 89,
+    "failed": 0,
+    "skipped": 0,
+    "guardTriples": 68921,
+    "tamperedArtifactControls": 4,
+    "scope": "Node app compiler, existing browser Studio plus CLI and bounded existing TLC models"
+  },
+  "suiteCommand": "node --test --test-concurrency=3 tests/*.test.mjs packages/pac-appgen/*.test.mjs references/pac-studio/{qualify,workbench}.test.mjs references/compiler-core/ownership/{qualify,promotion}.test.mjs",
+  "limits": [
+    "Only field-write ownership promoted; other compiler logic is not self-hosted.",
+    "One local warm measurement over eight published roots, not a universal latency claim.",
+    "Node app generator, not a web/WASM compiler qualification."
+  ]
+}

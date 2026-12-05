@@ -1,4 +1,5 @@
 import {compile as machine} from '../pac-compiler/spec.mjs'
+import {checkFieldWrite} from './ownership.mjs'
 const id=/^[a-z][a-z0-9_]{0,31}$/
 const upper=/^[A-Z][A-Z0-9_]{0,40}$/
 const dict=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
@@ -36,13 +37,16 @@ export function compileApp(source){
  const m=machine(source.machine)
  check(m.ok,JSON.stringify(m.diagnostics))
  for(const group of ['roles','services'])for(const [,v] of entries(source[group],group))check(label(v),'invalid group label')
+ const services=new Map(Object.keys(source.services).sort().map((name,index)=>[name,index]))
+ const fields=new Map()
  for(const [k,f] of entries(source.fields,'fields')){
-  constraint(f);check(label(f.label)&&own(source.services,f.owner)&&valid(f,f.initial),'invalid state field '+k)
+  constraint(f);check(label(f.label)&&typeof f.owner==='string'&&services.has(f.owner)&&valid(f,f.initial),'invalid state field '+k)
+  fields.set(k,{id:fields.size,owner:services.get(f.owner)})
  }
  const events=new Set(m.spec.edges.map(x=>x[1]))
  const emit=new Set()
  for(const [k,a] of entries(source.actions,'actions')){
-  check(events.delete(k)&&keys(a,'label,service,roles,input,checks,set,emit')&&label(a.label)&&own(source.services,a.service),'invalid action '+k)
+  check(events.delete(k)&&keys(a,'label,service,roles,input,checks,set,emit')&&label(a.label)&&typeof a.service==='string'&&services.has(a.service),'invalid action '+k)
   check(Array.isArray(a.roles)&&a.roles.length>0&&a.roles.every(x=>own(source.roles,x)),'invalid action roles')
   check(id.test(a.emit)&&!emit.has(a.emit),'invalid integration event');emit.add(a.emit)
   for(const [,f] of entries(a.input,'input'))constraint(f)
@@ -50,7 +54,10 @@ export function compileApp(source){
   check(Array.isArray(a.checks)&&a.checks.length<=12,'invalid guards')
   for(const g of a.checks)check(keys(g,'rule,code')&&upper.test(g.code)&&typeOf(g.rule,scope)==='boolean','invalid invariant')
   for(const [field,x] of entries(a.set,'writes')){
-   check(own(source.fields,field)&&source.fields[field].owner===a.service,'cross-service state write: '+field)
+   const target=fields.get(field)
+   const decision=checkFieldWrite(services.get(a.service),target?.id??-1,target?.owner??-1)
+   if(decision==='UNKNOWN_STATE_FIELD'||decision==='FIELD_WRITE_OWNER_MISMATCH')fail('cross-service state write: '+field)
+   if(decision!==null)fail('PAC ownership pass integrity check failed')
    check(typeOf(x,scope)===source.fields[field].type,'invalid assignment type')
   }
  }

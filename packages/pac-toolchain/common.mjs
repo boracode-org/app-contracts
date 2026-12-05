@@ -28,9 +28,9 @@ export async function loadBoundedJSON(root,key,cap) {
 }
 export async function verifiedCompiler(repo,lock){
   const expected=['package-lock.json','packages/pac-appgen/build.mjs','packages/pac-appgen/compile.mjs',
-    'packages/pac-appgen/compose.mjs','packages/pac-appgen/policy.mjs','packages/pac-appgen/runtime.mjs',
+    'packages/pac-appgen/compose.mjs','packages/pac-appgen/ownership.mjs','packages/pac-appgen/ownership.generated.json','packages/pac-appgen/policy.mjs','packages/pac-appgen/runtime.mjs',
     'packages/pac-compiler/package-lock.json','packages/pac-compiler/spec.mjs'];
-  if(!exact(lock,['schema','sourceCommit','entries'])||lock.schema!=='pac.studio-stage-zero-lock/v1'||
+  if(!exact(lock,['schema','sourceCommit','entries'])||lock.schema!=='pac.studio-stage-zero-lock/v2'||
       !/^[a-f0-9]{40}$/.test(lock.sourceCommit)||!exact(lock.entries,expected))
     throw fail('COMPILER_LOCK_INVALID','The compiler lock is not admitted.');
   for(const key of expected){
