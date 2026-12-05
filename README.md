@@ -2,6 +2,8 @@
 
 PAC is an agent-first standard for specifying a whole app: behavior, data, interfaces, execution, design, optional agents, and verification. The same app can run standalone, in the browser, or with a backing server. Use only the profiles the app needs; an app can run headless without design or agents. See the [optional design contract](docs/DESIGN-CONTRACT.md). Start with the [execution spec](reference/pac-execution/SPEC.md), [architecture decisions](reference/pac-execution/ADR-001.md) and [headless conformance tests](reference/pac-execution/README.md). The board and standalone unit converter exercise the execution contract without depending on RideAlong. The RideAlong and Focus Ledger lab below are illustrations, not requirements for all PAC apps.
 
+Read the [architecture handbook](docs/architecture/README.md) for the C4 views, decision records, and evidence boundaries.
+
 ## App Contracts lab v0.3
 
 Apache-2.0 reference implementation: one App Contract, a portable backend and multiple React renderers. All data is synthetic; this is not the customer app.
