@@ -15,7 +15,7 @@
     "packages/pac-appgen/ownership.generated.json": "257c7e58c497f1b4bdaad903b29ebf4295a27c4278faaa55b9073112c4554a73",
     "packages/pac-appgen/ownership.mjs": "01145106a79a95254a4e5192eb527e631df70a172c8d9bb85e03378c024eebd2",
     "packages/pac-appgen/policy.mjs": "d13064fde2d7d8cacff0a678ec88de2c29e30a9388e30887580a8d538eafb90b",
-    "packages/pac-appgen/runtime.mjs": "36cccbc9814bad49dec4e788e3e54ea49cdd04ca9ba4a37c63ae67e8e233afcb",
+    "packages/pac-appgen/runtime.mjs": "d0d5f58330cbd6a747b561123812dcb94e4d2fede883b42a6ba6c5a0362531f5",
     "packages/pac-compiler/machine/compiler.generated.mjs": "c573028c2a53abeaa75d5ae43c664cecab1c9b3c5d31caf5a711cc99b9dddb86",
     "packages/pac-compiler/machine/host.mjs": "cf687ad12f3d93c5fc6615caf81e98406b6945547eeef8275a744e43be46b77f",
     "packages/pac-compiler/package-lock.json": "865b78a4d70d3f23f69602dc248cbe75a15c55696ddfd384ce622bd422088535",

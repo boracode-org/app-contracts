@@ -1,0 +1,54 @@
+{
+  "baseCommit": "8b27bcccfe18d68e757a0c4f38dca9e1b669526a",
+  "contract": "examples/commerce-checkout/product.pac.json",
+  "action": "reserve",
+  "dafnyVersion": "4.11.0",
+  "dafnyArchiveSha256": "a46a9ff7cdd720f7955854c78e95df13f4cfe6b80691b05f8654fe19e8267179",
+  "models": {
+    "clean": {
+      "modelSha256": "6f11b19d4ca2ca6591ef857e31ba4cd1292f7337df7e983c2def3ef538ac57c6",
+      "verified": 2,
+      "postconditionErrors": 0
+    },
+    "allowed": {
+      "modelSha256": "3800f822d62c72e223582a2e632c170fc5abbd3ffc7f84a4a7aceaf266124a04",
+      "verified": 1,
+      "postconditionErrors": 1
+    },
+    "denied": {
+      "modelSha256": "cc504e341b6acf50607dd50c6f37f985a68db40f88116388d4e3ad96704d7e5a",
+      "verified": 1,
+      "postconditionErrors": 1
+    },
+    "rounded": {
+      "modelSha256": "f8d4eb2ec4d0ec520a109c8d1892e9b6823e0b68c5b1fa321e71dfbe073e94d0",
+      "verified": 1,
+      "postconditionErrors": 1
+    }
+  },
+  "runtime": {
+    "legacyNestedIntegerResult": 1,
+    "correctedNestedIntegerResult": 2,
+    "correctedFalseGuard": "EXACT_FALSE",
+    "outOfRange": "STATE_INVARIANT",
+    "denialsLeaveSnapshotUnchanged": true,
+    "denialsInvokePersistence": false,
+    "exactReplayInvokesPersistenceOnce": true
+  },
+  "regression": {
+    "passed": 170,
+    "failed": 0,
+    "skipped": 0,
+    "chromium": true,
+    "boundedTlaChecks": true
+  },
+  "claimLimit": "Dafny verifies the generated model, not the JavaScript runtime, database, authentication or other PAC profiles. Runtime behavior is tested separately.",
+  "sourceSha256": {
+    "packages/pac-appgen/runtime.mjs": "d0d5f58330cbd6a747b561123812dcb94e4d2fede883b42a6ba6c5a0362531f5",
+    "references/pac-studio/compiler-lock.json": "c250914cf873ed2f0d4500c056605f2b5ce7e740c2c91dfd7d4cb8cb5849b359",
+    "tests/exact-write.test.mjs": "03a81520e4e55a85fcfcbaf85ad31b80279c0152801fb5290490bd19353f4103",
+    "references/compiler-core/dafny-write/ABI.md": "19cfbd8fa822716de473d9e5f1db08ee4b0c880c2eed08626c23a95ba79b0e67",
+    "references/compiler-core/dafny-write/arithmetic.pac.json": "33e3ceb0a1f00047074770a70254f85aae1cf4ac7d3127064c892bd2b3ca7a82",
+    "references/compiler-core/dafny-write/generate.mjs": "5c942aa2d75034f5c612c480e7c8d755e8a22df84413a4a7a0427482867e3640"
+  }
+}

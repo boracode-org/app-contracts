@@ -1,10 +1,12 @@
 const own=(a,k)=>Object.hasOwn(a,k)
 const valid=(f,v)=>f.type==='boolean'?typeof v==='boolean':Number.isSafeInteger(v)&&v>=f.min&&v<=f.max
+// PAC expressions use mathematical integers; persisted fields remain JSON safe integers.
+const exact=v=>typeof v==='number'?BigInt(v):v
 function expr(x,f,inputs){
- if(!Array.isArray(x))return x
+ if(!Array.isArray(x))return exact(x)
  const [op,l,r]=x
- if(op==='field')return f[l]
- if(op==='arg')return inputs[l]
+ if(op==='field')return exact(f[l])
+ if(op==='arg')return exact(inputs[l])
  const a=expr(l,f,inputs),b=expr(r,f,inputs)
  switch(op){case 'eq':return a===b;case 'or':return a||b;case 'gt':return a>b;case 'gte':return a>=b;case 'add':return a+b;case 'sub':return a-b;default:throw Error('Unrecognized opcode')}
 }
@@ -34,7 +36,8 @@ export function createApp(plan,{persist,restored}={}){
    for(const g of a.checks)if(expr(g.rule,store.fields,c.input)!==true)return err(409,g.code)
    const fields={...store.fields}
    for(const [k,x] of Object.entries(a.set)){
-    const v=expr(x,store.fields,c.input)
+    const value=expr(x,store.fields,c.input)
+    const v=typeof value==='bigint'?Number(value):value
     if(!valid(plan.fields[k],v))return err(409,'STATE_INVARIANT')
     fields[k]=v
    }

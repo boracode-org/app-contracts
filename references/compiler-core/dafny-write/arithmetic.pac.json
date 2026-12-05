@@ -1,0 +1,10 @@
+{
+  "schema": "pac.exact-integer-runtime-policy/v1",
+  "entry": "packages/pac-appgen/runtime.mjs#createApp.dispatch",
+  "scope": "Base app dispatch expressions only; specialized profile engines are not covered.",
+  "domain": "JSON safe integers on inputs and committed fields; exact integer intermediates.",
+  "bounds": {"minimum": -9007199254740991, "maximum": 9007199254740991},
+  "denyOutOfRange": "STATE_INVARIANT",
+  "evaluationSnapshot": "All right-hand sides read the original state, then commit once.",
+  "deniedWrites": "No field, revision, event, receipt or persistence callback changes."
+}
