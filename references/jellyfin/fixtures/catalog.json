@@ -7,7 +7,9 @@
       "title": "Coral Coast",
       "story": "Amber markers over a midnight blue coast study.",
       "kind": "Motion study",
-      "published": true
+      "published": true,
+      "section": "originals",
+      "year": 2023
     },
     {
       "id": "mint_orbit",
@@ -16,7 +18,9 @@
       "title": "Mint Orbit",
       "story": "A mint signal over a violet experimental loop.",
       "kind": "Motion study",
-      "published": true
+      "published": true,
+      "section": "originals",
+      "year": 2024
     },
     {
       "id": "unreleased",
@@ -25,7 +29,9 @@
       "title": "Unreleased Study",
       "story": "This item is not published.",
       "kind": "Motion study",
-      "published": false
+      "published": false,
+      "section": "originals",
+      "year": 2026
     },
     {
       "id": "mint_orbit",
@@ -34,7 +40,74 @@
       "title": "Different Library",
       "story": "The same record ID is separate in another library.",
       "kind": "Motion study",
-      "published": true
+      "published": true,
+      "section": "originals",
+      "year": 2021
+    },
+    {
+      "id": "silver_tide",
+      "library": "fieldlight",
+      "asset": "coral_clip",
+      "title": "Silver Tide",
+      "story": "A quiet look at the textures used in the coastal footage.",
+      "kind": "Behind the scenes",
+      "published": true,
+      "section": "features",
+      "year": 2023
+    },
+    {
+      "id": "tidal_postcards",
+      "library": "fieldlight",
+      "asset": "coral_clip",
+      "title": "Tidal Postcards",
+      "story": "Three original motion postcards.",
+      "kind": "Short film",
+      "published": true,
+      "section": "originals",
+      "year": 2025
+    },
+    {
+      "id": "archive_notes",
+      "library": "fieldlight",
+      "asset": "coral_clip",
+      "title": "Vault Preview",
+      "story": "Exclusive unfinished cut for members.",
+      "kind": "Member preview",
+      "published": true,
+      "section": "members",
+      "year": 2026
+    }
+  ],
+  "section": [
+    {
+      "id": "originals",
+      "library": "fieldlight",
+      "title": "Original studies",
+      "family": true
+    },
+    {
+      "id": "features",
+      "library": "fieldlight",
+      "title": "Behind the scenes",
+      "family": true
+    },
+    {
+      "id": "members",
+      "library": "fieldlight",
+      "title": "Members preview",
+      "family": false
+    },
+    {
+      "id": "originals",
+      "library": "secondary",
+      "title": "Visitor archive",
+      "family": true
+    },
+    {
+      "id": "coming_soon",
+      "library": "fieldlight",
+      "title": "Coming soon",
+      "family": true
     }
   ]
 }

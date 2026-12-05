@@ -86,6 +86,25 @@ function Table({rows,collection,selectedId,choose,disabled}) {
       </tr>;
     })}</tbody></table></div>;
 }
+function CollectionNavigation({config,rows,section,setSection,sort,setSort,error,reload,disabled}) {
+  const {labels}=config;
+  return <div className="catalog-navigation">
+    <nav aria-label={labels.heading}>
+      <button type="button" className="secondary" aria-pressed={section===null} disabled={disabled}
+        onClick={()=>setSection(null)}>{labels.all}</button>
+      {rows.map(row=><button type="button" key={row[config.id]} className="secondary"
+        aria-pressed={section===row[config.id]} disabled={disabled}
+        onClick={()=>setSection(row[config.id])}>{row[config.title]}</button>)}
+    </nav>
+    <label className="catalog-sort">{labels.sort}
+      <select value={sort} disabled={disabled} onChange={e=>setSort(Number(e.target.value))}>
+        {config.sorts.map((s,i)=><option key={s.label} value={i}>{s.label}</option>)}
+      </select>
+    </label>
+    {error&&<div className="banner error" role="alert">{labels.error}
+      <button type="button" className="secondary" onClick={reload} disabled={disabled}>{labels.retry}</button></div>}
+  </div>;
+}
 function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
   const tracking=followup?.tracking, headline=tracking?followup.label:label;
   return <div className="receipt" ref={focus} tabIndex="-1" role="status" aria-label={headline}>
@@ -111,6 +130,9 @@ function App({plan}) {
   const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
   const [live,setLive]=useState('connecting');
   const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
+  const nav=collection.navigation;
+  const [sections,setSections]=useState([]),[section,setSection]=useState(null),[sort,setSort]=useState(0);
+  const [navError,setNavError]=useState(false),[navVersion,setNavVersion]=useState(0);
   const [items,setItems]=useState([]),[count,setCount]=useState(0),[next,setNext]=useState(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
   const [selectedId,setSelectedId]=useState(null),[related,setRelated]=useState({}),[picks,setPicks]=useState({});
@@ -128,10 +150,12 @@ function App({plan}) {
   function connect(e){
     e.preventDefault();
     setError('');setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
+    setSections([]);setSection(null);setSort(0);setNavError(false);setCount(0);setNext(null);
     setAccessError('');setToken(keyInput.trim());setKeyInput('');
   }
   function exit(){
     session.current++;setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
+    setSections([]);setSection(null);setSort(0);setNavError(false);setCount(0);setNext(null);
     setReceipt(null);setLastRead(null);setActionError('');setRetry(false);request.current=null;
   }
   function revoke(){
@@ -146,7 +170,10 @@ function App({plan}) {
     if(!token)return;
     const ctrl=new AbortController();
     setLoading(true);setError('');
-    const requestBody={limit:collection.size,offset,filters:filter?[{field:collection.search,op:'prefix',value:filter}]:[]};
+    const filters=filter?[{field:collection.search,op:'prefix',value:filter}]:[];
+    if(nav&&section!==null)filters.push({field:nav.match,op:'eq',value:section});
+    const order=nav?.sorts[sort];
+    const requestBody={limit:collection.size,offset,filters,...(order?{sort:[{field:order.field,direction:order.direction}]}:{})};
     const show=page=>{
       if(ctrl.signal.aborted)return;
       setItems(page.items);setCount(page.count);setNext(page.nextOffset);
@@ -158,7 +185,34 @@ function App({plan}) {
       if(!ctrl.signal.aborted){setError(err.message);setItems([]);setCount(0);setNext(null);}
     }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
     return ()=>ctrl.abort();
-  },[token,offset,filter,collection.watch?0:version]);
+  },[token,offset,filter,section,sort,collection.watch?0:version]);
+  useEffect(()=>{
+    if(!token||!nav)return;
+    const ctrl=new AbortController();
+    setNavError(false);
+    post(nav.route,{limit:nav.size},token,ctrl.signal).then(page=>{
+      if(ctrl.signal.aborted)return;
+      if(page.nextOffset!==null)throw Error('Collection navigation exceeds the authored limit');
+      setSections(page.items);
+      setSection(id=>id===null||page.items.some(r=>r[nav.id]===id)?id:null);
+    }).catch(()=>{
+      if(!ctrl.signal.aborted){setSections([]);setSection(null);setNavError(true);}
+    });
+    return ()=>ctrl.abort();
+  },[token,navVersion]);
+  function resetCatalogSelection(){
+    setOffset(0);setItems([]);setCount(0);setNext(null);setSelectedId(null);
+    setRelated({});setPicks({});setForm({});setReceipt(null);setLastRead(null);
+    setLoading(true);
+  }
+  function pickSection(id){
+    if(id===section||(!sections.some(row=>row[nav.id]===id)&&id!==null))return;
+    resetCatalogSelection();setSection(id);
+  }
+  function pickSort(i){
+    if(i===sort||!nav?.sorts[i])return;
+    resetCatalogSelection();setSort(i);
+  }
   useEffect(()=>{
     if(!token||!selected||!action.records.some(r=>r.mode==='related')){setRelatedLoading(false);return;}
     const ctrl=new AbortController();
@@ -268,6 +322,9 @@ function App({plan}) {
             <button className="secondary" type="submit" disabled={lock}>Search</button>
           </form>
         </div>
+        {nav&&<CollectionNavigation config={nav} rows={sections} section={section}
+          setSection={pickSection} sort={sort} setSort={pickSort} error={navError}
+          reload={()=>setNavVersion(v=>v+1)} disabled={lock}/>}
         {loading&&<p className="banner loading" role="status">{labels.loading}</p>}
         {error&&<div className="banner error" role="alert"><strong>{labels.error}</strong><p>{error}</p>
           <button className="secondary" type="button" onClick={reload} disabled={lock}>Retry load</button></div>}

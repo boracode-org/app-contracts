@@ -1,7 +1,8 @@
 {
   "schema": "pac.fragment/v1",
   "roles": {
-    "viewer": "Library viewer"
+    "viewer": "Library viewer",
+    "family_viewer": "Family library viewer"
   },
   "services": {
     "library": "Media catalog"
@@ -30,7 +31,8 @@
       "label": "Open library",
       "service": "library",
       "roles": [
-        "viewer"
+        "viewer",
+        "family_viewer"
       ],
       "input": {},
       "checks": [],

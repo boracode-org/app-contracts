@@ -114,7 +114,8 @@ function selectSQL(plan,request) {
   const {actor,entity,query,filterPlan,sortPlan}=request;
   const params=[];
   let from=' FROM '+table(entity)+' AS src';
-  const needed=[...new Set(query.select.filter(ref=>ref.relation!==null).map(ref=>ref.relation))].sort((a,b)=>a-b);
+  const required=new Set(query.visibleRelations??[]);
+  const needed=[...new Set([...required,...query.select.filter(ref=>ref.relation!==null).map(ref=>ref.relation)])].sort((a,b)=>a-b);
   for(const index of needed) {
     const rel=entity.relations[index], target=plan.entities[rel.entity], alias='rel'+index;
     const match=[
@@ -122,7 +123,7 @@ function selectSQL(plan,request) {
       addr(alias,target,target.id)+' = '+addr('src',entity,rel.using),
       ...guards(target,actor,alias,params)
     ];
-    from+=' LEFT JOIN '+table(target)+' AS '+alias+' ON '+match.join(' AND ');
+    from+=(required.has(index)?' INNER JOIN ':' LEFT JOIN ')+table(target)+' AS '+alias+' ON '+match.join(' AND ');
   }
   const column=ref=>ref.relation===null ? addr('src',entity,ref.index) :
     addr('rel'+ref.relation,plan.entities[entity.relations[ref.relation].entity],ref.index);

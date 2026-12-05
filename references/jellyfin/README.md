@@ -14,6 +14,12 @@ Use Node 24, FFmpeg and ffprobe with VP8/Opus and FFV1 support, plus Playwright 
 
 The harness generates both original clips, compiles the contract from scratch, starts the generated loopback host, and drives Chromium. It checks actual presented video frames and their fixture markers, byte-identical direct delivery, a distinct real FFmpeg rendition, a persisted checkpoint after restart in a separate browser context, and denial and stale-session controls.
 
+## Library browsing and access
+
+The authored catalog declares visible collections, the typed relation to each title, section filters, sort options, page size, and navigation labels. The generated page supports keyboard detail focus, paged browsing, and empty states. A hidden or missing library is excluded before result counts and queries reach the browser or playback adapter. The role fixture and same-tenant guard are not a general Jellyfin ACL implementation. See the [catalog evidence](../../evidence/pac-jellyfin-scoped-catalog-v0.1.json).
+
+    node --test references/jellyfin/catalog-navigation.test.mjs
+
 ## Resume presentation
 
 Keep the player hidden until a frame near the saved position is presented. The [repeat-run evidence](../../evidence/pac-jellyfin-resume-reliability-v0.1.json) records three first-frame failures in the initial release and 20 passing runs after the shared-player fix. Timing is for synthetic loopback use only.

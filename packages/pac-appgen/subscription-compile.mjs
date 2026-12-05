@@ -23,7 +23,8 @@ export function compileSubscriptions(sources,query) {
       need(Number.isInteger(spec.maxPage)&&spec.maxPage>=1&&spec.maxPage<=q.maxPage&&
         Number.isInteger(spec.replayWindow)&&spec.replayWindow>=1&&spec.replayWindow<=4096,path+' snapshot/replay bounds');
       const entity=query.plan.entities[q.entity];
-      const dependencies=[q.entity,...q.select.filter(f=>f.relation!==null).map(f=>entity.relations[f.relation].entity)];
+      const dependencies=[q.entity,...(q.visibleRelations??[]).map(i=>entity.relations[i].entity),
+        ...q.select.filter(f=>f.relation!==null).map(f=>entity.relations[f.relation].entity)];
       watches.set(name,{name,query:q.name,roles:[...spec.roles].sort(),maxPage:spec.maxPage,
         replayWindow:spec.replayWindow,entities:[...new Set(dependencies)].sort((a,b)=>a-b)});
     }

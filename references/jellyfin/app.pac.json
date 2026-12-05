@@ -12,19 +12,19 @@
   "imports": [
     {
       "path": "contracts/workflow.json",
-      "sha256": "45f7d3e7ba4aba4bddbec2977d9326be7e44bc1508630bfd567f83af39e51e91"
+      "sha256": "9a32f642d5167a3cc94616926392a3382dd3f210ee2e86411bd668f8137ca1ee"
     },
     {
       "path": "contracts/catalog.json",
-      "sha256": "675666b32011a7ababbe554ecdaae1ddf6ec467c1b06bb9c0d5f104963b9b05b"
+      "sha256": "c91e9c29367925d2a7dffcd41e659a93f5d6359bcf3914d0b269ad8b199c9c6e"
     },
     {
       "path": "contracts/playback.json",
-      "sha256": "2f247ce7b45dcd817374832ca6014f2fb4680aeb2cc420363022fefcc53cda33"
+      "sha256": "1cf89ae7935f63b8881c5cedfff5d09abf25a27eb08895a3ed2e0c5b4e6c3020"
     },
     {
       "path": "contracts/player.view.json",
-      "sha256": "162302be4c8f1bf5b3c5302528661b3e17f66ddec51e3bcf100de2b89c28a2bc"
+      "sha256": "98bd1f20b5abc145787421eb4e75a62347963ead7bbc5f29e2bfbd02ba23bbd0"
     },
     {
       "path": "contracts/DESIGN.md",

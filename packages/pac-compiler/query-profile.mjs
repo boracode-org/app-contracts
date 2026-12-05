@@ -1,5 +1,5 @@
 // Declarative, fail-closed frontend for a domain-independent, portable read profile.
-import {PLAN_VERSION, opTypes, cmp, object, shape, own, list, validValue} from './query-runtime.mjs';
+import {PLAN_VERSION, opTypes, cmp, object, shape, own, list, validValue, requiredRelation} from './query-runtime.mjs';
 export const QUERY_PROFILE = 'pac.query-profile/v1';
 const ident = value => typeof value === 'string' && /^[a-z][a-z0-9_]{0,31}$/.test(value) &&
   !['constructor','prototype'].includes(value);
@@ -91,7 +91,7 @@ export function compileQueryProfile(source) {
   const queries = sorted(source.queries).map(name => {
     const query = source.queries[name];
     const path = '$.queries.' + name;
-    requiredKeys(query,['entity','roles','select','maxPage'],path,['filter','sort','order']);
+    requiredKeys(query,['entity','roles','select','maxPage'],path,['filter','sort','order','requireVisibleRelations']);
     const entity = entityNames.indexOf(query.entity);
     need(entity >= 0,'UNKNOWN_ENTITY',path+'.entity');
     const base = entities[entity];
@@ -131,7 +131,17 @@ export function compileQueryProfile(source) {
       return {index:aliases.indexOf(item.field),direction:item.direction};
     });
     need(unique(orderPlan.map(item => item.index)),'DUPLICATE_SORT',path+'.order');
-    return {name,entity,roles,select,order:orderPlan,maxPage:query.maxPage};
+    let visibleRelations;
+    if (own(query,'requireVisibleRelations')) {
+      const requires=query.requireVisibleRelations, p=path+'.requireVisibleRelations';
+      need(choices(requires,12,rel=>ident(rel)&&base.relations.some(x=>x.name===rel)),
+        'REQUIRED_RELATION',p);
+      visibleRelations=requires.map(rel=>base.relations.findIndex(x=>x.name===rel)).sort((a,b)=>a-b);
+      need(visibleRelations.every(i=>requiredRelation({entities},entity,i,roles)),
+        'REQUIRED_RELATION_AUTHORITY',p);
+    }
+    return {name,entity,roles,select,order:orderPlan,maxPage:query.maxPage,
+      ...(visibleRelations?{visibleRelations}:{})};
   });
   return {schema:PLAN_VERSION,id:source.id,entities,queries};
 }

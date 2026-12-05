@@ -2,7 +2,8 @@
   "schema": "pac.query-profile/v1",
   "id": "video_catalog",
   "roles": [
-    "viewer"
+    "viewer",
+    "family_viewer"
   ],
   "entities": {
     "video": {
@@ -32,6 +33,14 @@
         },
         "published": {
           "type": "bool"
+        },
+        "section": {
+          "type": "id"
+        },
+        "year": {
+          "type": "int",
+          "min": 1900,
+          "max": 2100
         }
       },
       "access": {
@@ -41,11 +50,76 @@
             "asset",
             "title",
             "story",
-            "kind"
+            "kind",
+            "section",
+            "year"
           ],
           "where": [
             {
               "field": "published",
+              "value": true
+            }
+          ]
+        },
+        "family_viewer": {
+          "read": [
+            "id",
+            "asset",
+            "title",
+            "story",
+            "kind",
+            "section",
+            "year"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        }
+      },
+      "relations": {
+        "section": {
+          "using": "section",
+          "entity": "section"
+        }
+      }
+    },
+    "section": {
+      "id": "id",
+      "tenant": "library",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "library": {
+          "type": "id"
+        },
+        "title": {
+          "type": "text",
+          "maxLength": 48
+        },
+        "family": {
+          "type": "bool"
+        }
+      },
+      "access": {
+        "viewer": {
+          "read": [
+            "id",
+            "title"
+          ],
+          "where": []
+        },
+        "family_viewer": {
+          "read": [
+            "id",
+            "title"
+          ],
+          "where": [
+            {
+              "field": "family",
               "value": true
             }
           ]
@@ -57,14 +131,17 @@
     "viewable_titles": {
       "entity": "video",
       "roles": [
-        "viewer"
+        "viewer",
+        "family_viewer"
       ],
       "select": {
         "id": "id",
         "asset": "asset",
         "title": "title",
         "story": "story",
-        "kind": "kind"
+        "kind": "kind",
+        "section": "section",
+        "year": "year"
       },
       "filter": {
         "id": [
@@ -72,7 +149,35 @@
         ],
         "title": [
           "prefix"
+        ],
+        "section": [
+          "eq"
         ]
+      },
+      "sort": [
+        "title",
+        "year"
+      ],
+      "order": [
+        {
+          "field": "title",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 8,
+      "requireVisibleRelations": [
+        "section"
+      ]
+    },
+    "viewable_sections": {
+      "entity": "section",
+      "roles": [
+        "viewer",
+        "family_viewer"
+      ],
+      "select": {
+        "id": "id",
+        "title": "title"
       },
       "sort": [
         "title"
@@ -83,7 +188,7 @@
           "direction": "asc"
         }
       ],
-      "maxPage": 8
+      "maxPage": 12
     }
   }
 }

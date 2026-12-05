@@ -1,0 +1,68 @@
+{
+  "source": [
+    "https://github.com/jellyfin/jellyfin/blob/83d0d0e7f76e23e2e085c8ff67d28b772d35967d/Jellyfin.Api/Controllers/UserViewsController.cs#L63-L95",
+    "https://github.com/jellyfin/jellyfin/blob/83d0d0e7f76e23e2e085c8ff67d28b772d35967d/Jellyfin.Api/Controllers/ItemsController.cs#L342-L389"
+  ],
+  "scope": "UserViews and typed parent/search/order/count behavior. PAC uses bounded case-sensitive prefix search, a curated family profile role, and synthetic rows; neither Jellyfin full-text ranking nor dynamic per-user library ACL parity is claimed.",
+  "member": {
+    "sections": [
+      "Behind the scenes",
+      "Coming soon",
+      "Members preview",
+      "Original studies"
+    ],
+    "total": 5,
+    "defaultFirst": [
+      "Coral Coast",
+      "Mint Orbit"
+    ],
+    "newestFirst": [
+      "Vault Preview",
+      "Tidal Postcards"
+    ]
+  },
+  "family": {
+    "sections": [
+      "Behind the scenes",
+      "Coming soon",
+      "Original studies"
+    ],
+    "total": 4,
+    "defaultFirst": [
+      "Coral Coast",
+      "Mint Orbit"
+    ],
+    "newestFirst": [
+      "Tidal Postcards",
+      "Mint Orbit"
+    ],
+    "hiddenId": "archive_notes",
+    "hiddenPrefix": "Vault",
+    "unpublishedId": "unreleased"
+  },
+  "otherTenant": {
+    "sections": [
+      "Visitor archive"
+    ],
+    "total": 1,
+    "defaultFirst": [
+      "Different Library"
+    ]
+  },
+  "browser": [
+    "narrow and wide viewport without horizontal overflow",
+    "keyboard select transfers focus to matching details",
+    "sort and collection reset pagination",
+    "filter remains inside collection",
+    "old selection clears on section switch",
+    "hidden-section title absent from counts and results",
+    "allowed empty library shows empty state without stale items or pagination"
+  ],
+  "authority": [
+    "published child with hidden parent returns no result by exact ID, prefix or forged parent filter",
+    "that child cannot open playback or expose resume",
+    "unpublished child invisible irrespective of visible parent",
+    "same child ID in another tenant does not bleed through",
+    "orphan not admitted; corrupted database with orphan denies"
+  ]
+}

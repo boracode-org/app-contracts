@@ -44,7 +44,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation']),'collection');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
   const asked=(query,alias)=>query.select.find(field=>field.alias===alias);
@@ -72,6 +72,25 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
     });
   }
   const display=fields(collection.fields,'collection'), detail=fields(collection.detail,'detail');
+  let navigation;
+  if(own(collection,'navigation')){
+    const n=collection.navigation;
+    const keys=['heading','all','sort','error','retry'];
+    need(shape(n,['query','id','title','match','pageSize','labels','sorts'])&&
+      shape(n.labels,keys)&&keys.every(k=>text(n.labels[k],80)),'collection navigation shape');
+    const section=qpos(n.query), match=asked(q,n.match), base=query.plan.entities[q.entity];
+    need(allowed(section)&&primary(section,n.id)&&asked(section,n.title)?.field.type==='text'&&
+      count(n.pageSize,1,Math.min(section.maxPage,24)),'navigation requires an authorized typed section query');
+    const relation=base.relations.findIndex(rel=>rel.entity===section.entity&&rel.using===match?.index);
+    need(match?.relation===null&&match.field.type==='id'&&match.ops.includes('eq')&&
+      q.visibleRelations?.includes(relation),'navigation requires a visible section relation and typed equality filter');
+    need(list(n.sorts,6)&&n.sorts.length>0&&n.sorts.every(s=>shape(s,['label','field','direction'])&&
+      text(s.label,60)&&asked(q,s.field)?.sort&&['asc','desc'].includes(s.direction))&&
+      unique(n.sorts.map(s=>s.label))&&unique(n.sorts.map(s=>s.field+':'+s.direction)),
+      'navigation sort must use distinct allowed fields and directions');
+    navigation={route:'/queries/'+section.name,id:n.id,title:n.title,match:n.match,size:n.pageSize,
+      labels:n.labels,sorts:n.sorts};
+  }
   let media;
   if(own(collection,'media')){
     const entry=collection.media;
@@ -179,7 +198,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
-      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{})},
+      size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{})},
     ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{})
   };
   const bytes=json(plan),style=themeCss(theme,layout);

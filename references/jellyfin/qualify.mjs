@@ -12,6 +12,7 @@ const out=join(work,'generated'),fixtures=join(work,'assets'),cache=join(work,'c
 const evidencePath=process.env.PAC_MEDIA_EVIDENCE;
 const ffmpeg=process.env.PAC_MEDIA_FFMPEG??'/usr/bin/ffmpeg',ffprobe=process.env.PAC_MEDIA_FFPROBE??'/usr/bin/ffprobe';
 const fixture=JSON.parse(readFileSync(join(here,'fixtures/clips.json')));
+const expected=JSON.parse(readFileSync(join(here,'catalog-acceptance-vectors.json')));
 const read=p=>JSON.parse(readFileSync(p));
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const run=(bin,args)=>{const result=spawnSync(bin,args,{cwd:work,encoding:'utf8',timeout:20000,maxBuffer:1024*1024});assert.equal(result.status,0,bin+'\n'+result.stderr);return result.stdout;};
@@ -56,10 +57,10 @@ const port=await new Promise((resolve,reject)=>{
  const s=createServer();s.on('error',reject);
  s.listen(0,'127.0.0.1',()=>{const used=s.address().port;s.close(err=>err?reject(err):resolve(used));});
 });
-const base='http://127.0.0.1:'+port, make=id=>({id,tenant:'fieldlight',token:randomBytes(24).toString('hex'),role:'viewer'});
-const A=make('viewer_alex'),B=make('viewer_blair');
+const base='http://127.0.0.1:'+port, make=(id,role='viewer',tenant='fieldlight')=>({id,tenant,token:randomBytes(24).toString('hex'),role});
+const A=make('viewer_alex'),B=make('viewer_blair','family_viewer'),C=make('viewer_casey','viewer','secondary');
 const env={PATH:process.env.PATH,HOME:work,PAC_QUERY_LISTEN_PORT:String(port),PAC_QUERY_DB:queryDb,
- PAC_QUERY_PRINCIPALS:JSON.stringify([A,B]),PAC_MEDIA_STATE:progressDb,PAC_MEDIA_ASSET_ROOT:fixtures,
+ PAC_QUERY_PRINCIPALS:JSON.stringify([A,B,C]),PAC_MEDIA_STATE:progressDb,PAC_MEDIA_ASSET_ROOT:fixtures,
  PAC_MEDIA_ASSETS:JSON.stringify(assets),PAC_MEDIA_CACHE:cache,PAC_MEDIA_FFMPEG:ffmpeg,PAC_MEDIA_FFPROBE:ffprobe};
 async function start(){
  const child=spawn(process.execPath,[join(out,'server.mjs')],{env,cwd:work,stdio:['ignore','pipe','pipe']});
@@ -89,7 +90,7 @@ async function post(action,viewer,body){
 const {chromium}=await import(process.env.PAC_PLAYWRIGHT?pathToFileURL(process.env.PAC_PLAYWRIGHT):'playwright-core');
 const browser=await chromium.launch({executablePath:process.env.PAC_CHROME,headless:true,args:['--disable-background-networking','--disable-gpu']});
 const contexts=[];
-async function open(viewer,width){
+async function open(viewer,width,first='Coral Coast'){
  const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'});
  contexts.push(ctx);
  const external=[],errors=[],page=await ctx.newPage();
@@ -98,7 +99,7 @@ async function open(viewer,width){
  await page.goto(base+'/',{waitUntil:'domcontentloaded'});
  await page.getByLabel('Workspace access key').fill(viewer.token);
  await press(page.getByRole('button',{name:'Open the film library'}),page);
- await page.getByRole('button',{name:'Inspect Coral Coast',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Inspect '+first,exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
  assert(!await page.evaluate(()=>localStorage.length||sessionStorage.length));
  return {ctx,page,external,errors};
@@ -158,6 +159,99 @@ async function closePlayer(p){
  await p.page.getByRole('button',{name:/^(Play film|Resume film)$/}).waitFor();
 }
 const screen=async(p,name)=>{if(evidencePath)await p.page.screenshot({path:join(evidencePath,name),animations:'disabled'});};
+async function query(viewer,resource,body){
+ const response=await fetch(base+'/queries/'+resource,{method:'POST',headers:{
+   Authorization:'Bearer '+viewer.token,'Content-Type':'application/json'
+ },body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+ assert.equal(response.status,200,response.status===200?undefined:await response.text());return response.json();
+}
+const where=(field,value,op='eq')=>({field,op,value});
+async function catalog(){
+ const shelf='viewable_sections', titles='viewable_titles';
+ async function check(viewer,fixture){
+   const folders=await query(viewer,shelf,{limit:12});
+   assert.deepEqual(folders.items.map(x=>x.title),fixture.sections);
+   assert.equal(folders.count,fixture.sections.length);
+   const page=await query(viewer,titles,{limit:2});
+   assert.equal(page.count,fixture.total);assert.deepEqual(page.items.map(x=>x.title),fixture.defaultFirst);
+   if(fixture.newestFirst){
+     const n=await query(viewer,titles,{limit:2,sort:[{field:'year',direction:'desc'}]});
+     assert.deepEqual(n.items.map(x=>x.title),fixture.newestFirst);
+   }
+   return page;
+ }
+ await check(A,expected.member); const family=await check(B,expected.family), foreign=await check(C,expected.otherTenant);
+ for(const filter of [
+   where('id',expected.family.hiddenId),where('title',expected.family.hiddenPrefix,'prefix'),
+   where('section','members'),where('id',expected.family.unpublishedId)
+ ]){
+   const page=await query(B,titles,{limit:1,filters:[filter]});
+   assert.equal(page.count,0);assert.deepEqual(page.items,[]);assert.equal(page.nextOffset,null);
+ }
+ assert.equal((await query(C,titles,{limit:1,filters:[where('id','mint_orbit')]})).items[0].title,'Different Library');
+ assert.equal(foreign.items[0].id,family.items[1].id);
+ assert.equal((await post('open',B,{id:expected.family.hiddenId,accept:'webm_vp8_opus'})).status,403);
+ assert.equal((await post('resume',B,{id:expected.family.hiddenId})).status,403);
+ assert.equal((await post('open',C,{id:'coral_coast',accept:'webm_vp8_opus'})).status,403);
+
+ const member=await open(A,1365), profile=await open(B,390), visitor=await open(C,390,'Different Library');
+ const nav=p=>p.page.getByRole('navigation',{name:'Film collections'});
+ const entry=(p,title)=>p.page.getByRole('button',{name:'Inspect '+title,exact:true});
+ const choose=(p,name)=>press(nav(p).getByRole('button',{name,exact:true}),p.page);
+ for(const [p,s] of [[member,expected.member],[profile,expected.family],[visitor,expected.otherTenant]]){
+   await nav(p).getByRole('button',{name:s.sections.at(-1),exact:true}).waitFor();
+   assert.deepEqual((await nav(p).getByRole('button').allTextContents()),['All films',...s.sections]);
+ }
+ assert.equal(await nav(profile).getByRole('button',{name:'Members preview',exact:true}).count(),0);
+ assert.equal(await entry(profile,'Vault Preview').count(),0);
+ assert.equal(await entry(visitor,'Mint Orbit').count(),0);
+ await member.page.getByLabel('Sort films').selectOption({label:'Newest first'});
+ await entry(member,'Vault Preview').waitFor();
+ await select(member,'Vault Preview');
+ await member.page.getByRole('heading',{name:'Vault Preview',exact:true}).waitFor();
+ await member.page.getByText('Exclusive unfinished cut for members.',{exact:true}).waitFor();
+ await choose(member,'Behind the scenes');await entry(member,'Silver Tide').waitFor();
+ assert.equal(await member.page.getByRole('heading',{name:'Vault Preview',exact:true}).count(),0);
+ await select(member,'Silver Tide');
+ await screen(member,'catalog-desktop.png');
+
+ await choose(profile,'Coming soon');
+ await profile.page.getByText('No films match this view.',{exact:true}).waitFor();
+ assert.equal(await profile.page.getByRole('navigation',{name:'Collection pages'}).count(),0);
+ assert.equal(await entry(profile,'Mint Orbit').count(),0);
+ await choose(profile,'Original studies');
+ await profile.page.getByRole('navigation',{name:'Collection pages'}).getByText('1–2 of 3',{exact:true}).waitFor();
+ const next=profile.page.getByRole('button',{name:'Next page',exact:true});
+ await press(next,profile.page);await entry(profile,'Tidal Postcards').waitFor();
+ await profile.page.getByRole('navigation',{name:'Collection pages'}).getByText('3–3 of 3',{exact:true}).waitFor();
+ await profile.page.getByLabel('Sort films').selectOption({label:'Newest first'});
+ await profile.page.getByRole('navigation',{name:'Collection pages'}).getByText('1–2 of 3',{exact:true}).waitFor();
+ await entry(profile,'Tidal Postcards').waitFor();
+ await select(profile,'Tidal Postcards');
+ await screen(profile,'catalog-phone.png');
+ await choose(profile,'Behind the scenes');await entry(profile,'Silver Tide').waitFor();
+ assert.equal(await profile.page.getByRole('heading',{name:'Tidal Postcards',exact:true}).count(),0);
+ const search=profile.page.getByRole('searchbox',{name:'Find a film'});
+ await search.fill('Mint');await search.press('Enter');
+ await profile.page.getByText('No films match this view.',{exact:true}).waitFor();
+ await choose(profile,'All films');await entry(profile,'Mint Orbit').waitFor();
+ assert.equal(await entry(profile,'Silver Tide').count(),0);
+ await search.fill('Vault');await search.press('Enter');
+ await profile.page.getByText('No films match this view.',{exact:true}).waitFor();
+ assert.equal(await entry(profile,'Vault Preview').count(),0);
+
+ for(const p of [member,profile,visitor]){
+   assert.deepEqual(p.errors,[]);assert.deepEqual(p.external,[]);
+   await p.ctx.close();
+ }
+ return {
+   profiles:{member:expected.member.total,family:expected.family.total,otherTenant:expected.otherTenant.total},
+   parentVisibilityBeforeExactPrefixSortAndCount:true,forgedSectionDenied:true,
+   memberOnlyPlaybackAndResumeDenied:true,foreignTenantSameIdIsolated:true,unpublishedDenied:true,
+   keyboardDetailFocus:true,staleSelectionCleared:true,emptyLibrary:true,scopedSearch:true,sortResetsPagination:true,
+   viewports:[390,1365]
+ };
+}
 async function sampleStream(context,opened,name){
  const r=await context.request.get(base+opened.path,{headers:{Range:'bytes=0-127'}});
  assert.equal(r.status(),206);assert.match(r.headers()['content-range'],/^bytes 0-127\/\d+$/);
@@ -171,6 +265,7 @@ async function sampleStream(context,opened,name){
 let host;
 try{
  host=await start();
+ const catalogResult=await catalog();
  const hidden=await post('open',A,{id:'unreleased',accept:'webm_vp8_opus'});assert.equal(hidden.status,403);
  const directContext=await open(A,1365);
  const separate=await open(B,390);
@@ -234,6 +329,7 @@ try{
   upstream:{serverCommit:'83d0d0e7f76e23e2e085c8ff67d28b772d35967d',webTag:'v12.4',webCommit:'0a580ce8df89282dfd120b6d5efb8e106da23bd5',upstreamInstrumented:false},
   runtimes:{browser:browser.version(),node:process.version,ffmpeg:run(ffmpeg,['-version']).split('\n')[0],ffprobe:run(ffprobe,['-version']).split('\n')[0]},
   fixtures:fixtureProof,
+  catalog:catalogResult,
   generated:{root:manifest.composition.rootSha256,mediaPlan:manifest.mediaProfile.sha256,
     ui:hash(readFileSync(join(out,'pac-view.js'))),host:hash(readFileSync(join(out,'server.mjs')))},
   direct:{frame:direct.frame,ms:direct.clickToObservedPresentedMs,originalBytes:original,encoderJobs:0},
@@ -242,7 +338,7 @@ try{
   controls:{keyboard:true,viewportWidths:[390,1365],isolation:true,otherProfileStreamDenied:true,deniedBeforeEncoder:true,
     oldSessionDenied:true,duplicateCannotOverwrite:true,invalidFrameRejected:true,wrongSyntheticMarkerRejected:true,withheldStreamRenderedError:true,
     stoppedSessionDenied:true},
-  limits:{cpuTranscodeOnly:true,playback:'bounded source and prebuffered transcode; no HLS, GPU or DRM',identity:'fixture-only'},
+  limits:{cpuTranscodeOnly:true,playback:'bounded source and prebuffered transcode; no HLS, GPU or DRM',identity:'fixture roles, not general dynamic ACL'},
  };
  if(evidencePath)write(join(evidencePath,'media-qualification.json'),receipt);
  console.log(JSON.stringify(receipt,null,2));

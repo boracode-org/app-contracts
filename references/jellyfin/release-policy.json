@@ -5,7 +5,8 @@
     "open_library": {
       "service": "library",
       "roles": [
-        "viewer"
+        "viewer",
+        "family_viewer"
       ],
       "data": "synthetic"
     }

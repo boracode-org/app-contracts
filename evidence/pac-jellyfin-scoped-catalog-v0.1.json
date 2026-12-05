@@ -1,0 +1,185 @@
+{
+  "qualification": "Bounded contract-generated library/catalog and prior media workflow, not full parity or catalog performance qualification.",
+  "upstream": {
+    "serverCommit": "83d0d0e7f76e23e2e085c8ff67d28b772d35967d",
+    "webTag": "v12.4",
+    "webCommit": "0a580ce8df89282dfd120b6d5efb8e106da23bd5",
+    "upstreamInstrumented": false
+  },
+  "runtimes": {
+    "browser": "151.0.7922.34",
+    "node": "v24.22.3",
+    "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers"
+  },
+  "fixtures": {
+    "coral_clip": {
+      "sha256": "558a0a3012e3e1949eb41a898bc3deb195dd037a2d13033ab7aca20f329395c6",
+      "probe": {
+        "format": "matroska,webm",
+        "video": "vp8",
+        "audio": "opus",
+        "width": 640,
+        "height": 360,
+        "durationMs": 8008,
+        "bytes": 528450
+      }
+    },
+    "orbit_clip": {
+      "sha256": "56caf2e970416763528f2a2e7c923ab64b9434104a2dcdf2b743dcb5dc8fe417",
+      "probe": {
+        "format": "matroska,webm",
+        "video": "ffv1",
+        "audio": "pcm_s16le",
+        "width": 640,
+        "height": 360,
+        "durationMs": 8000,
+        "bytes": 2808067
+      }
+    }
+  },
+  "catalog": {
+    "profiles": {
+      "member": 5,
+      "family": 4,
+      "otherTenant": 1
+    },
+    "parentVisibilityBeforeExactPrefixSortAndCount": true,
+    "forgedSectionDenied": true,
+    "memberOnlyPlaybackAndResumeDenied": true,
+    "foreignTenantSameIdIsolated": true,
+    "unpublishedDenied": true,
+    "keyboardDetailFocus": true,
+    "staleSelectionCleared": true,
+    "emptyLibrary": true,
+    "scopedSearch": true,
+    "sortResetsPagination": true,
+    "viewports": [
+      390,
+      1365
+    ]
+  },
+  "generated": {
+    "root": "cbfa4d0e695fda44b5fbb28e85bce110cc671f31554f920ffd406bc668488102",
+    "mediaPlan": "6de364ed2f3a00f417d2d6a19516bafc313749c7313066630b94754f102b6fc0",
+    "ui": "fd3c9265cc1fdf0bd5d092aab475b288244deb881eb853945d448032957c6f50",
+    "host": "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+  },
+  "direct": {
+    "frame": {
+      "mediaTime": 0,
+      "presentedFrames": 1,
+      "width": 640,
+      "height": 360,
+      "rgba": [
+        253,
+        108,
+        37,
+        255
+      ]
+    },
+    "ms": 148,
+    "originalBytes": {
+      "sha256": "558a0a3012e3e1949eb41a898bc3deb195dd037a2d13033ab7aca20f329395c6",
+      "probe": {
+        "format": "matroska,webm",
+        "video": "vp8",
+        "audio": "opus",
+        "width": 640,
+        "height": 360,
+        "durationMs": 8008,
+        "bytes": 528450
+      },
+      "range": 206
+    },
+    "encoderJobs": 0
+  },
+  "forced": {
+    "frame": {
+      "mediaTime": 0.042,
+      "presentedFrames": 2,
+      "width": 640,
+      "height": 360,
+      "rgba": [
+        68,
+        231,
+        163,
+        255
+      ]
+    },
+    "ms": 665,
+    "actualOutput": {
+      "sha256": "fc7d4967e4b9fa74f530f43f534ab63fe2c75aabf82f4fc60089a2d877f5d4ea",
+      "probe": {
+        "format": "matroska,webm",
+        "video": "vp8",
+        "audio": "opus",
+        "width": 640,
+        "height": 360,
+        "durationMs": 8008,
+        "bytes": 455022
+      },
+      "range": 206
+    },
+    "encoderJob": 1
+  },
+  "resume": {
+    "beforeMs": 4000,
+    "backwardMs": 2000,
+    "frame": {
+      "mediaTime": 2.167,
+      "presentedFrames": 6,
+      "width": 640,
+      "height": 360,
+      "rgba": [
+        255,
+        107,
+        37,
+        255
+      ]
+    },
+    "ms": 335,
+    "afterRestart": true,
+    "differentBrowserContext": true
+  },
+  "controls": {
+    "keyboard": true,
+    "viewportWidths": [
+      390,
+      1365
+    ],
+    "isolation": true,
+    "otherProfileStreamDenied": true,
+    "deniedBeforeEncoder": true,
+    "oldSessionDenied": true,
+    "duplicateCannotOverwrite": true,
+    "invalidFrameRejected": true,
+    "wrongSyntheticMarkerRejected": true,
+    "withheldStreamRenderedError": true,
+    "stoppedSessionDenied": true
+  },
+  "limits": {
+    "cpuTranscodeOnly": true,
+    "playback": "bounded source and prebuffered transcode; no HLS, GPU or DRM",
+    "identity": "fixture roles, not general dynamic ACL"
+  },
+  "releaseVerification": {
+    "base": "171e027379fcbf7397cde871dee13c8e129882c8",
+    "existingRegression": {
+      "passed": 101,
+      "failed": 0,
+      "skipped": 0
+    },
+    "independentCatalogTests": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "controls": [
+        "portable and SQLite parity",
+        "missing parent fixture rejection and SQLite read denial",
+        "compiler unknown or unauthorized link, malformed plan",
+        "contract-only view change plus invalid filter denial"
+      ]
+    }
+  }
+}

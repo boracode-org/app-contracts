@@ -3,7 +3,8 @@
   "id": "film_library",
   "design": "contracts/DESIGN.md",
   "roles": [
-    "viewer"
+    "viewer",
+    "family_viewer"
   ],
   "layout": {
     "kind": "split",
@@ -14,7 +15,7 @@
     "brand": "Fieldlight Cinema",
     "eyebrow": "FILM LIBRARY / ORIGINAL STUDIES",
     "title": "A short evening at the cinema.",
-    "intro": "Two original motion studies. Pick a film, watch it, and save your place on this profile.",
+    "intro": "Browse the screening room by collection, discover original studies, and save your place on this profile.",
     "collection": "The screening room",
     "detail": "NOW SELECTED",
     "detailEmpty": "Choose a film",
@@ -38,7 +39,7 @@
     "id": "id",
     "title": "title",
     "search": "title",
-    "pageSize": 8,
+    "pageSize": 2,
     "fields": [
       {
         "alias": "kind",
@@ -51,8 +52,39 @@
         "alias": "story",
         "label": "About this film",
         "format": "text"
+      },
+      {
+        "alias": "year",
+        "label": "Release year",
+        "format": "number"
       }
-    ]
+    ],
+    "navigation": {
+      "query": "viewable_sections",
+      "id": "id",
+      "title": "title",
+      "match": "section",
+      "pageSize": 12,
+      "labels": {
+        "heading": "Film collections",
+        "all": "All films",
+        "sort": "Sort films",
+        "error": "Collections could not load.",
+        "retry": "Retry collections"
+      },
+      "sorts": [
+        {
+          "label": "Title A–Z",
+          "field": "title",
+          "direction": "asc"
+        },
+        {
+          "label": "Newest first",
+          "field": "year",
+          "direction": "desc"
+        }
+      ]
+    }
   },
   "media": {
     "profile": "feature_playback",

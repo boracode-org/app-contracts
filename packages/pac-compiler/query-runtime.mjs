@@ -56,11 +56,40 @@ function allowed(entity, row, actor) {
 }
 const indexed = (table, entity, value) => table[entity].get(value);
 
+// A visibility requirement follows a single declared same-tenant FK. Reject
+// self and any edge that participates in a cycle; no policy traversal is implicit.
+export function requiredRelation(plan, source, index, roles) {
+  const {entities}=plan, base=entities[source];
+  if (!Number.isSafeInteger(index) || index < 0 || !Array.isArray(base?.relations)) return false;
+  const edge=base.relations[index], target=entities[edge?.entity];
+  if (!target || base.fields[edge.using]?.type !== 'id' ||
+      !roles.every(role=>own(target.access,role)&&target.access[role].read.includes(target.id)))
+    return false;
+  const seen=new Set(), next=[edge.entity];
+  while (next.length) {
+    const key=next.pop();
+    if (key===source) return false;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const node=entities[key];
+    if (!node||!Array.isArray(node.relations)) return false;
+    for (const rel of node.relations) next.push(rel.entity);
+  }
+  return true;
+}
+
 // Shared validated request lowering for independently implemented portable/SQL readers.
 export function bindQueryRead(source) {
   if (!object(source) || source.schema !== PLAN_VERSION) throw Error('Unsupported query execution plan');
   const plan=JSON.parse(JSON.stringify(source));
-  const byQuery = new Map(plan.queries.map(query => [query.name, query]));
+  const byQuery = new Map(plan.queries.map(query => {
+    if (own(query,'visibleRelations') &&
+        (!list(query.visibleRelations,12)||!query.visibleRelations.length||
+         new Set(query.visibleRelations).size!==query.visibleRelations.length||
+         !query.visibleRelations.every(i=>requiredRelation(plan,query.entity,i,query.roles))))
+      throw Error('Invalid required relation execution plan');
+    return [query.name,query];
+  }));
   function prepare(actor, name, input = {}) {
     if (!validActor(actor)) return deny();
     const query = byQuery.get(name);
@@ -161,6 +190,10 @@ export function createQueryEngine(plan, snapshot) {
     const results = [];
     for (const row of source?.values() ?? []) {
       if (!allowed(entity, row, actor)) continue;
+      if (query.visibleRelations?.some(i=>{
+        const rel=entity.relations[i], parent=indexed(data,rel.entity,actor.tenant)?.get(row[rel.using]);
+        return !parent||!allowed(plan.entities[rel.entity],parent,actor);
+      })) continue;
       const values = query.select.map(ref => {
         if (ref.relation === null) return row[ref.index];
         const relation = entity.relations[ref.relation];

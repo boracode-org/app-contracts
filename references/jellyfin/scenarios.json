@@ -11,5 +11,18 @@
     "fields": {
       "library_open": true
     }
+  },
+  {
+    "name": "Family profile library access",
+    "steps": [
+      [
+        "family_viewer",
+        "open_library"
+      ]
+    ],
+    "state": "browsing",
+    "fields": {
+      "library_open": true
+    }
   }
 ]
