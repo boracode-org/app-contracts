@@ -206,6 +206,38 @@ async function shopRun(f){
   const [client,worker,,other,cross,wrongDesk,wrongTenant]=f.users;
   const patients=await page(f,client,'/','Open trail catalog',390);
   const staff=await page(f,worker,'/views/fulfillment','Open fulfillment desk',1365);
+  // Independent source-derived browse journey. The 3000 ms ceiling is a
+  // deterministic smoke budget for this fixture, not a percentile or SLO claim.
+  const nav=patients.p.getByRole('navigation',{name:'Shop by brand',exact:true});
+  const jacket=patients.p.getByRole('button',{name:'Inspect Summit Field Jacket',exact:true});
+  const cap=patients.p.getByRole('button',{name:'Inspect Alpine Trail Cap',exact:true});
+  const brand=name=>nav.getByRole('button',{name,exact:true});
+  await brand('Trailworks').waitFor();
+  await brand('Summit Outfitters').waitFor();
+  assert.equal(await brand('Private release label').count(),0);
+  assert.equal(await brand('South Outlet').count(),0);
+  await jacket.waitFor();
+  const started=performance.now();
+  await keypress(brand('Trailworks'),patients.p);
+  await cap.waitFor({timeout:3000});
+  const filterMs=Math.round(performance.now()-started);
+  assert.equal(await brand('Trailworks').getAttribute('aria-pressed'),'true');
+  assert.equal(await jacket.count(),0);
+  await patients.p.getByLabel('Sort products').selectOption({label:'Price: high to low'});
+  await until(async()=>patients.p.getByRole('button',{name:/^Inspect /}).first().getAttribute('aria-label').then(x=>x==='Inspect Boulder Sleep Mat'),3000);
+  await keypress(brand('All brands'),patients.p);
+  await jacket.waitFor({timeout:3000});
+  assert.equal(await brand('All brands').getAttribute('aria-pressed'),'true');
+  const south=await page(f,cross,'/','Open trail catalog',390);
+  await south.p.getByRole('button',{name:'South Outlet',exact:true}).waitFor();
+  assert.equal(await south.p.getByRole('button',{name:'Trailworks',exact:true}).count(),0);
+  const expected=await post(f,'/queries/buyer_brands',client,{});
+  assert.equal(expected.status,200);
+  assert.deepEqual(expected.body.items.map(x=>x.name),['Summit Outfitters','Trailworks']);
+  assert.equal(await patients.p.evaluate(()=>document.documentElement.scrollWidth),390);
+  await clean(south);
+  evidence.browser.eshopBrandNavigation={brandMatches:true,privateAndOtherTenantExcluded:true,
+    sortConfirmed:true,keyboardAndPressedState:true,viewport:390,filterMs,smokeBudgetMs:3000};
   const ownerWatch=await openWatch(f,'buyer_order_live',other,{limit:8});
   const tenantWatch=await openWatch(f,'buyer_order_live',cross,{limit:8});
   const realWatch=await openWatch(f,'buyer_order_live',client,{limit:8});

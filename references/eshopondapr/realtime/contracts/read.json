@@ -46,7 +46,8 @@
             "sku",
             "name",
             "price",
-            "on_hand"
+            "on_hand",
+            "brand_id"
           ],
           "where": [
             {
@@ -117,6 +118,7 @@
       "access": {
         "buyer": {
           "read": [
+            "id",
             "name"
           ],
           "where": [
@@ -288,15 +290,20 @@
         "id": "sku",
         "name": "name",
         "price": "price",
-        "stock": "on_hand"
+        "stock": "on_hand",
+        "brand_key": "brand_id"
       },
       "filter": {
         "name": [
           "prefix"
+        ],
+        "brand_key": [
+          "eq"
         ]
       },
       "sort": [
-        "name"
+        "name",
+        "price"
       ],
       "order": [
         {
@@ -304,7 +311,10 @@
           "direction": "asc"
         }
       ],
-      "maxPage": 8
+      "maxPage": 8,
+      "requireVisibleRelations": [
+        "brand"
+      ]
     },
     "my_created_order": {
       "entity": "purchase_order",
@@ -341,6 +351,27 @@
         ]
       },
       "maxPage": 8
+    },
+    "buyer_brands": {
+      "entity": "brand",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "name": "name"
+      },
+      "filter": {},
+      "sort": [
+        "name"
+      ],
+      "order": [
+        {
+          "field": "name",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 16
     }
   }
 }

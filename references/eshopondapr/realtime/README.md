@@ -16,3 +16,30 @@ desk. It does not generate a shipping label or contact a carrier.
 
 The wider reverse spec and parity gaps remain in the [eShop reference](../README.md).
 Run both generated use cases with the [Dapr qualification runner](../../../reference/dapr-query-subscriptions/README.md).
+
+## Buyer catalog: brand and sort
+
+The buyer view now exposes the source-observed single brand facet and
+name/price orderings. The same generic navigation used by Jellyfin builds
+this UI from pinned `read.json` and `view.json`. The buyer's selected
+brand, search and sort key determine the live typed query; the host does
+not accept a private or other-tenant brand as a visible section.
+Synthetic Summit stock is assigned to a visible brand for this journey;
+no production catalog data is used. The old wider reverse-spec README
+describes the initial isolated machine and is not the current connected
+capability report.
+
+The independent connected test drives the actual generated browser,
+keyboard controls, Dapr and SQLite, and checks a second tenant and the
+existing fulfillment path. The separate contract-only test checks
+byte-identical builds, then changes the All label and default sort in the
+contract without generator edits, and rejects an invalid filter binding.
+See [qualification receipt](brand-qualification.json).
+
+The legacy workflow's type/brand facet combination is not yet covered:
+view navigation currently supports one relation selector. No claim of
+dual-facet parity, population-level latency, native app parity, or whole
+app completion is made. The bounded TLC results cover the unchanged
+deferred reservation and fulfillment models, not browse correctness
+or JavaScript/browser refinement. No Lean or Dafny proof was run for
+the new facet.

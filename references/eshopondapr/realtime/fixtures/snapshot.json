@@ -17,6 +17,12 @@
       "store": "south",
       "name": "South Outlet",
       "visible": true
+    },
+    {
+      "id": "summit",
+      "store": "north",
+      "name": "Summit Outfitters",
+      "visible": true
     }
   ],
   "product": [
@@ -42,7 +48,7 @@
       "sku": "h",
       "store": "north",
       "name": "Summit Field Jacket",
-      "brand_id": "atelier",
+      "brand_id": "summit",
       "price": 14500,
       "published": true,
       "on_hand": 3

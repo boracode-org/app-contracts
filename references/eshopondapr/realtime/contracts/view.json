@@ -93,7 +93,38 @@
         ]
       }
     },
-    "subscription": "buyer_catalog_live"
+    "subscription": "buyer_catalog_live",
+    "navigation": {
+      "query": "buyer_brands",
+      "id": "id",
+      "title": "name",
+      "match": "brand_key",
+      "pageSize": 16,
+      "labels": {
+        "heading": "Shop by brand",
+        "all": "All brands",
+        "sort": "Sort products",
+        "error": "Could not load brands. You can still browse all gear.",
+        "retry": "Reload brands"
+      },
+      "sorts": [
+        {
+          "label": "Name: A to Z",
+          "field": "name",
+          "direction": "asc"
+        },
+        {
+          "label": "Price: low to high",
+          "field": "price",
+          "direction": "asc"
+        },
+        {
+          "label": "Price: high to low",
+          "field": "price",
+          "direction": "desc"
+        }
+      ]
+    }
   },
   "action": {
     "command": "create_stock_order",

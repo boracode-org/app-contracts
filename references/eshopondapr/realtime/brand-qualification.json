@@ -1,0 +1,82 @@
+{
+  "baseCommit": "b2a77f6c154f45d4c94629cf5598f9bfdac8009f",
+  "scope": "Single authorized brand facet and sorting in the contract-generated eShop buyer catalog, with existing realtime and clinic regression. Synthetic only.",
+  "platform": {
+    "node": "v24.22.3",
+    "chromium": "151.0.7922.34",
+    "dapr": "Embedded Dapr runtime v1.17.2 (reused qualification binary)",
+    "state": "SQLite",
+    "transport": "Dapr Pub/Sub plus authorized SSE"
+  },
+  "sourceSha256": {
+    "references/eshopondapr/realtime/app.pac.json": "e7a08ed899ddce77b070d34670844be9465e02d0aafe0e51b585ea5aa30379ea",
+    "references/eshopondapr/realtime/contracts/composed.json": "ea2c1ab235d5a71c07c5de8a54c9c39f69f707d9c3edd5bdcaae675897aed47f",
+    "references/eshopondapr/realtime/contracts/read.json": "91a203e0185648b3cc1f9d4337d137b7aeb5882f0c46f7b638901f142986d970",
+    "references/eshopondapr/realtime/contracts/view.json": "df07abbe7b3b35199e76a769aab49eb15ae60176b539bc5bf1864fad957ea11e",
+    "references/eshopondapr/realtime/fixtures/snapshot.json": "968e798ff542b1164430df48b9baf454b232b8a04bd10a9e627f75ed29c1a94a",
+    "tests/eshop-brand-contract.test.mjs": "f0a84a3710313b9fcea006ca82dec0c5243c56b37ce7c92ad8af2a51ed4d3ebb",
+    "reference/dapr-query-subscriptions/qualify.mjs": "b46ac0199a28602e737c2c99524dabce7540ee6f2be146d6712c5a183e056871"
+  },
+  "browser": {
+    "brandMatches": true,
+    "privateAndOtherTenantExcluded": true,
+    "sortConfirmed": true,
+    "keyboardAndPressedState": true,
+    "viewport": 390,
+    "filterMs": 34,
+    "smokeBudgetMs": 3000
+  },
+  "previousFulfillmentScenario": {
+    "actualCreatedOrders": 3,
+    "staffGuardedUi": true,
+    "staffBrowserAdvancedWhileBuyerDisconnected": true,
+    "liveMilliseconds": 1346,
+    "scopedOwners": true,
+    "wrongDesk": true,
+    "crossTenant": true,
+    "cursorReplayAndReset": true,
+    "noNavigationRefresh": true,
+    "duplicatesAndOutOfOrder": true,
+    "revokedClearedWithoutProjection": true,
+    "exactReceiptRetry": true,
+    "revision": 2,
+    "recovery": {
+      "state": true,
+      "notification": true,
+      "recoveredWithoutOriginalProcess": true
+    },
+    "buyerWidth": 390,
+    "staffWidth": 1365,
+    "freshCursorMode": "reset"
+  },
+  "unrelatedClinicControl": {
+    "staffChangedAvailability": true,
+    "patientSawWithoutRefresh": true,
+    "closedSlotBlocksRequest": true,
+    "sameIdDifferentTenantUnchanged": true,
+    "duration": 1500
+  },
+  "repeatBuildByteIdentical": true,
+  "contractOnlyLabelAndSortMutation": true,
+  "invalidFilterRejected": true,
+  "assetsAndHostsSharedBetweenDomains": true,
+  "TLC": {
+    "version": "2.19, 5a47802",
+    "liveAdvance": {
+      "distinct": 48,
+      "depth": 6,
+      "violations": 0
+    },
+    "deferredStockOrder": {
+      "distinct": 12,
+      "depth": 5,
+      "violations": 0
+    }
+  },
+  "limits": [
+    "Single synthetic warm filter timing, not a latency percentile or SLO",
+    "Not dual-facet or full eShop parity",
+    "No new Lean/Dafny proof, native target or browser Embedded WASM test",
+    "Fixture only, no real providers, no production commerce qualification"
+  ]
+}
