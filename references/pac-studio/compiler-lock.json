@@ -1,5 +1,5 @@
 {
-  "schema": "pac.studio-stage-zero-lock/v6",
+  "schema": "pac.studio-stage-zero-lock/v7",
   "sourceCommit": "c1b254fa73c6127fca0837c5329d119033d40f44",
   "entries": {
     "package-lock.json": "c4cb00d003124b41ef143c04c0d85a715a741ba7406ac1615be93dcfa60db090",
@@ -19,10 +19,13 @@
     "packages/pac-compiler/machine/compiler.generated.mjs": "c573028c2a53abeaa75d5ae43c664cecab1c9b3c5d31caf5a711cc99b9dddb86",
     "packages/pac-compiler/machine/host.mjs": "cf687ad12f3d93c5fc6615caf81e98406b6945547eeef8275a744e43be46b77f",
     "packages/pac-compiler/package-lock.json": "865b78a4d70d3f23f69602dc248cbe75a15c55696ddfd384ce622bd422088535",
+    "packages/pac-compiler/query-artifacts.mjs": "622b60e72e0ed33e7ca26af235c0807ec932216824cb1bc6fdced7d8fa60605b",
+    "packages/pac-compiler/query-emission/targets.generated.mjs": "57fb4cb7bd3a5e59abf4a7f8e7593c76abff3592acdf2ef027f3021fbe890aeb",
     "packages/pac-compiler/spec.mjs": "8a9b0d2a0987ba0a42ffa6ab6dda992e0a1c1da8e0daac7a5fbe3cb870454c86",
     "references/compiler-core/app-emission/emission.pac.json": "761f7e5ce31701b5cfa8686f4b71484da394ced1ffa3388e54d24aab91224bf0",
     "references/compiler-core/app-semantics/semantics.pac.json": "f481a52f069ea5bd57d72beeb6391d8400a9185217235a1b96ec466b90a6be18",
     "references/compiler-core/composition/compose.pac.json": "2b5c90ebb3955876d3355fbc6628614015ba2f2dec0d9355684af38d527f0ef5",
+    "references/compiler-core/query-emission/query-emission.pac.json": "4d09ec00e01f55256e3d0e210c76194742ca02ea806cf794b030ecdea8780d77",
     "references/compiler-core/semantic/semantic.pac.json": "499b9e7ac2e8b206edf3e0904547a2e394a2a7b6ab8d14098743bb0b7107ec13"
   }
 }

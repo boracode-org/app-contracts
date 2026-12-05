@@ -1,0 +1,54 @@
+{
+  "baseCommit": "24af919088504810fee7f184ef60cea8c33647aa",
+  "scope": "Generated query OpenAPI targets. Query profile validation, plan normalization and runtime enforcement are unchanged.",
+  "fixtures": [
+    "catalog",
+    "crm",
+    "64-query / 40-projection boundary profile",
+    "eShop realtime",
+    "Jellyfin",
+    "PAC Studio"
+  ],
+  "boundaryOpenApiBytesExceed2MiB": true,
+  "perOperationBudget": true,
+  "mutants": [
+    "authored 200 response wording changes only that response",
+    "unsupported IR opcode rejected"
+  ],
+  "nodeRegressions": {
+    "passed": 173,
+    "failed": 0,
+    "skipped": 0,
+    "includesChromiumAndBoundedTLC": true
+  },
+  "generatedApplicationArtifactParity": {
+    "eshop": {
+      "files": 48,
+      "different": [],
+      "inventorySha256": "733ad720e020cb9901b983ce56248f3d4060b4daeec4cf2e06174e67e61b32ab"
+    },
+    "jellyfin": {
+      "files": 39,
+      "different": [],
+      "inventorySha256": "0cdbb84b67a06955f7898dac60186643903a01ed560e9bb56a69f4c36b664328"
+    },
+    "studio": {
+      "files": 23,
+      "different": [],
+      "inventorySha256": "c1fc0d8df488c86ac837b26501dd8e4a547f6d8ab85fc014f94e3080943002a2"
+    }
+  },
+  "sourceSha256": {
+    "packages/pac-compiler/query-artifacts.mjs": "622b60e72e0ed33e7ca26af235c0807ec932216824cb1bc6fdced7d8fa60605b",
+    "packages/pac-compiler/query-emission/targets.generated.mjs": "57fb4cb7bd3a5e59abf4a7f8e7593c76abff3592acdf2ef027f3021fbe890aeb",
+    "packages/pac-toolchain/common.mjs": "91d451a63c58a38c65a0c9b12deac94ba3be79e1a2547e0229e3101d8027dca3",
+    "references/pac-studio/README.md": "6d49014d000bad890fd22f2ed1094483db38deb2e180c081aff5a6527123dafd",
+    "references/pac-studio/compiler-lock.json": "306ad4fd6146fe54019e3174fcc78b49b4452fdb607cb8e8fef8c16a77a21556",
+    "tests/query-emission-cutover.test.mjs": "98a505c4af5b6fa1e3822eab1767b196b406014c1d7351e771158a7392eb12fb",
+    "references/compiler-core/query-emission/README.md": "a7f67ed32095bf4c6c78e75d0366a91f1fb81e34ea53511d6d03943b8cb66d61",
+    "references/compiler-core/query-emission/legacy-emitter.txt": "ba172c21a4e6bd7a58fcd04be5218e71d10c023d08ca6b08f23e5222549ed0c8",
+    "references/compiler-core/query-emission/query-emission.pac.json": "4d09ec00e01f55256e3d0e210c76194742ca02ea806cf794b030ecdea8780d77",
+    "references/compiler-core/query-emission/regenerate.mjs": "9f52b960d65a39c87a2098e841f59a7420417ac9907e54a62b2712b273ff161d"
+  },
+  "claimLimit": "A production target-emission cutover; not full specialized profile self-hosting or deployment."
+}
