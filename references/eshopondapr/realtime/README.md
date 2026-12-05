@@ -36,10 +36,15 @@ byte-identical builds, then changes the All label and default sort in the
 contract without generator edits, and rejects an invalid filter binding.
 See [qualification receipt](brand-qualification.json).
 
-The legacy workflow's type/brand facet combination is not yet covered:
-view navigation currently supports one relation selector. No claim of
-dual-facet parity, population-level latency, native app parity, or whole
-app completion is made. The bounded TLC results cover the unchanged
-deferred reservation and fulfillment models, not browse correctness
-or JavaScript/browser refinement. No Lean or Dafny proof was run for
-the new facet.
+### Combined brand and type
+
+Both selectors are authored in the buyer contract and execute as an intersection
+before sort and pagination. Each can be cleared independently, and the set of
+choices is scoped to the authenticated buyer's tenant. The same generic view
+still compiles single-selector Jellyfin. See the [dual-facet test record](dual-facet-qualification.json).
+The prior single-brand receipt above remains historical.
+
+This remains a synthetic connected commerce reference, not full eShop parity,
+a production service, or a performance SLO. Multiselect and per-facet counts
+are not part of the pinned upstream journey. Existing workflow proofs do not
+establish facet correctness, native installation, or production assurance.

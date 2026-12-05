@@ -86,16 +86,16 @@ function Table({rows,collection,selectedId,choose,disabled}) {
       </tr>;
     })}</tbody></table></div>;
 }
-function CollectionNavigation({config,rows,section,setSection,sort,setSort,error,reload,disabled}) {
+function CollectionNavigation({config,facets,rows,sections,setSection,sort,setSort,error,reload,disabled}) {
   const {labels}=config;
   return <div className="catalog-navigation">
-    <nav aria-label={labels.heading}>
-      <button type="button" className="secondary" aria-pressed={section===null} disabled={disabled}
-        onClick={()=>setSection(null)}>{labels.all}</button>
-      {rows.map(row=><button type="button" key={row[config.id]} className="secondary"
-        aria-pressed={section===row[config.id]} disabled={disabled}
-        onClick={()=>setSection(row[config.id])}>{row[config.title]}</button>)}
-    </nav>
+    {facets.map(facet=><nav key={facet.match} aria-label={facet.labels.heading}>
+      <button type="button" className="secondary" aria-pressed={sections[facet.match]==null} disabled={disabled}
+        onClick={()=>setSection(facet.match,null)}>{facet.labels.all}</button>
+      {(rows[facet.match]??[]).map(row=><button type="button" key={row[facet.id]} className="secondary"
+        aria-pressed={sections[facet.match]===row[facet.id]} disabled={disabled}
+        onClick={()=>setSection(facet.match,row[facet.id])}>{row[facet.title]}</button>)}
+    </nav>)}
     <label className="catalog-sort">{labels.sort}
       <select value={sort} disabled={disabled} onChange={e=>setSort(Number(e.target.value))}>
         {config.sorts.map((s,i)=><option key={s.label} value={i}>{s.label}</option>)}
@@ -131,7 +131,8 @@ function App({plan}) {
   const [live,setLive]=useState('connecting');
   const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
   const nav=collection.navigation;
-  const [sections,setSections]=useState([]),[section,setSection]=useState(null),[sort,setSort]=useState(0);
+  const facets=nav?[nav,...(nav.additionalFacets??[])]:[];
+  const [facetRows,setFacetRows]=useState({}),[sections,setSections]=useState({}),[sort,setSort]=useState(0);
   const [navError,setNavError]=useState(false),[navVersion,setNavVersion]=useState(0);
   const [items,setItems]=useState([]),[count,setCount]=useState(0),[next,setNext]=useState(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
@@ -150,12 +151,12 @@ function App({plan}) {
   function connect(e){
     e.preventDefault();
     setError('');setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
-    setSections([]);setSection(null);setSort(0);setNavError(false);setCount(0);setNext(null);
+    setFacetRows({});setSections({});setSort(0);setNavError(false);setCount(0);setNext(null);
     setAccessError('');setToken(keyInput.trim());setKeyInput('');
   }
   function exit(){
     session.current++;setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
-    setSections([]);setSection(null);setSort(0);setNavError(false);setCount(0);setNext(null);
+    setFacetRows({});setSections({});setSort(0);setNavError(false);setCount(0);setNext(null);
     setReceipt(null);setLastRead(null);setActionError('');setRetry(false);request.current=null;
   }
   function revoke(){
@@ -171,7 +172,7 @@ function App({plan}) {
     const ctrl=new AbortController();
     setLoading(true);setError('');
     const filters=filter?[{field:collection.search,op:'prefix',value:filter}]:[];
-    if(nav&&section!==null)filters.push({field:nav.match,op:'eq',value:section});
+    for(const facet of facets)if(sections[facet.match]!=null)filters.push({field:facet.match,op:'eq',value:sections[facet.match]});
     const order=nav?.sorts[sort];
     const requestBody={limit:collection.size,offset,filters,...(order?{sort:[{field:order.field,direction:order.direction}]}:{})};
     const show=page=>{
@@ -180,34 +181,48 @@ function App({plan}) {
       setSelectedId(id=>page.items.some(r=>r[collection.id]===id)?id:null);
       setLoading(false);
     };
-    if(collection.watch)return observeProjection(collection.watch,requestBody,token,{page:show,status:setLive,revoke});
+    if(collection.watch){const stop=observeProjection(collection.watch,requestBody,token,{page:show,status:setLive,revoke});
+      return ()=>{ctrl.abort();stop();};}
     post(collection.route,requestBody,token,ctrl.signal).then(show).catch(err=>{
       if(!ctrl.signal.aborted){setError(err.message);setItems([]);setCount(0);setNext(null);}
     }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
     return ()=>ctrl.abort();
-  },[token,offset,filter,section,sort,collection.watch?0:version]);
+  },[token,offset,filter,sections,sort,collection.watch?0:version]);
   useEffect(()=>{
     if(!token||!nav)return;
     const ctrl=new AbortController();
     setNavError(false);
-    post(nav.route,{limit:nav.size},token,ctrl.signal).then(page=>{
-      if(ctrl.signal.aborted)return;
+    Promise.allSettled(facets.map(async facet=>{
+      const page=await post(facet.route,{limit:facet.size},token,ctrl.signal);
       if(page.nextOffset!==null)throw Error('Collection navigation exceeds the authored limit');
-      setSections(page.items);
-      setSection(id=>id===null||page.items.some(r=>r[nav.id]===id)?id:null);
-    }).catch(()=>{
-      if(!ctrl.signal.aborted){setSections([]);setSection(null);setNavError(true);}
+      return [facet.match,page.items];
+    })).then(results=>{
+      if(ctrl.signal.aborted)return;
+      const good=Object.fromEntries(results.filter(x=>x.status==='fulfilled').map(x=>x.value));
+      setFacetRows(old=>({...old,...good}));
+      setNavError(results.some(x=>x.status==='rejected'));
     });
     return ()=>ctrl.abort();
   },[token,navVersion]);
+  useEffect(()=>{
+    if(!token)return;
+    const next={...sections};
+    for(const facet of facets){
+      const rows=facetRows[facet.match], id=next[facet.match];
+      if(rows&&id!=null&&!rows.some(r=>r[facet.id]===id))delete next[facet.match];
+    }
+    if(Object.keys(next).length!==Object.keys(sections).length){resetCatalogSelection();setSections(next);}
+  },[token,facetRows,sections]);
   function resetCatalogSelection(){
     setOffset(0);setItems([]);setCount(0);setNext(null);setSelectedId(null);
     setRelated({});setPicks({});setForm({});setReceipt(null);setLastRead(null);
     setLoading(true);
   }
-  function pickSection(id){
-    if(id===section||(!sections.some(row=>row[nav.id]===id)&&id!==null))return;
-    resetCatalogSelection();setSection(id);
+  function pickSection(match,id){
+    const facet=facets.find(f=>f.match===match);
+    if(!facet||id===(sections[match]??null)||(id!==null&&!(facetRows[match]??[]).some(row=>row[facet.id]===id)))return;
+    resetCatalogSelection();
+    setSections(state=>{const next={...state};if(id===null)delete next[match];else next[match]=id;return next;});
   }
   function pickSort(i){
     if(i===sort||!nav?.sorts[i])return;
@@ -322,7 +337,7 @@ function App({plan}) {
             <button className="secondary" type="submit" disabled={lock}>Search</button>
           </form>
         </div>
-        {nav&&<CollectionNavigation config={nav} rows={sections} section={section}
+        {nav&&<CollectionNavigation config={nav} facets={facets} rows={facetRows} sections={sections}
           setSection={pickSection} sort={sort} setSort={pickSort} error={navError}
           reload={()=>setNavVersion(v=>v+1)} disabled={lock}/>}
         {loading&&<p className="banner loading" role="status">{labels.loading}</p>}

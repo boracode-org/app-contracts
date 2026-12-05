@@ -5,7 +5,8 @@ import {createHash} from 'node:crypto';
 import {cpSync,mkdtempSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {createQueryEngine} from '../packages/pac-compiler/query-runtime.mjs';
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const source=join(repo,'references/eshopondapr/realtime');
@@ -38,6 +39,7 @@ test('eShop brand catalog is reproducible and only authorized contract bindings 
   const base=read(join(first,'pac.view.json'));
   assert.equal(base.collection.navigation.route,'/queries/buyer_brands');
   assert.equal(base.collection.navigation.labels.all,'All brands');
+  assert.deepEqual(base.collection.navigation.additionalFacets.map(f=>f.match),['type_key']);
   assert.equal(base.collection.watch,'/subscriptions/buyer_catalog_live');
 
   cpSync(source,root,{recursive:true});
@@ -52,9 +54,49 @@ test('eShop brand catalog is reproducible and only authorized contract bindings 
   assert.equal(changed.collection.navigation.sorts[0].direction,'desc');
   for(const file of ['query-plan.json','subscription-plan.json','pac-view.js','command-plan.json'])
     assert.equal(hash(join(first,file)),hash(join(third,file)),file);
-  v.collection.navigation.match='id';
+  v.collection.navigation.additionalFacets[0].match='brand_key';
+  v.collection.navigation.additionalFacets[0].query='buyer_brands';
   write(view,v);pins(root);
   const invalid=build(root,join(work,'invalid'));
   assert.notEqual(invalid.status,0);
-  assert.match(invalid.stderr,/navigation requires a visible section relation/);
+  assert.match(invalid.stderr,/facets require distinct bindings/);
+});
+
+test('frozen sparse brand/type oracle agrees with generated SQLite and portable runtime',async()=>{
+  const out=join(work,'oracle');
+  const built=build(source,out);assert.equal(built.status,0,built.stderr);
+  const plan=read(join(out,'query-plan.json'));
+  const {createSQLiteQueryFixture,createSQLiteQueryEngine}=await import(pathToFileURL(join(out,'query-sqlite.mjs')));
+  const namespace=(id,store,visible=true)=>({id,store,name:id,visible});
+  const product=(sku,brand_id,type_id,price,store='north',published=true)=>({
+    sku,brand_id,type_id,price,store,published,on_hand:1,name:sku
+  });
+  const data={
+    brand:['a','b','hidden'].map(id=>namespace(id,'north',id!=='hidden')).concat(namespace('a','south')),
+    product_type:['x','y','hidden'].map(id=>namespace(id,'north',id!=='hidden')).concat(namespace('x','south')),
+    product:[
+      product('a1','a','x',100),product('a2','a','x',100),product('a3','a','y',110),product('b1','b','x',90),
+      product('unpublished','a','x',80,'north',false),product('hidden_type','a','hidden',80),
+      product('hidden_brand','hidden','x',80),product('remote','a','x',80,'south')
+    ],purchase_order:[]
+  };
+  const path=join(work,'oracle.sqlite');createSQLiteQueryFixture(plan,data,path);
+  const sql=createSQLiteQueryEngine(plan,path), portable=createQueryEngine(plan,data);
+  const principal={id:'fixture',role:'buyer',tenant:'north'};
+  const brand=value=>({field:'brand_key',op:'eq',value}), type=value=>({field:'type_key',op:'eq',value});
+  const cases=[
+    [[],['b1','a1','a2','a3']],[[brand('a')],['a1','a2','a3']],[[type('x')],['b1','a1','a2']],
+    [[brand('a'),type('x')],['a1','a2']],[[type('x'),brand('a')],['a1','a2']],
+    [[brand('b'),type('y')],[]],[[type('hidden')],[]],[[brand('hidden')],[]]
+  ];
+  try{
+    for(const [filters,want] of cases)for(let offset=0;offset<Math.max(1,want.length);offset++){
+      const args={filters,limit:1,offset,sort:[{field:'price',direction:'asc'}]};
+      const result=sql.run(principal,'buyer_catalog',args);
+      assert.deepEqual(result,portable.run(principal,'buyer_catalog',args));
+      assert.equal(result.count,want.length);
+      assert.deepEqual(result.items.map(x=>x.id),want.slice(offset,offset+1));
+      assert.equal(result.nextOffset,offset+1<want.length?offset+1:null);
+    }
+  }finally{sql.close();}
 });

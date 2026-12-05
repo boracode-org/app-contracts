@@ -33,7 +33,8 @@
       "brand_id": "trail",
       "price": 1500,
       "published": true,
-      "on_hand": 2
+      "on_hand": 2,
+      "type_id": "wear"
     },
     {
       "sku": "a",
@@ -42,7 +43,8 @@
       "brand_id": "trail",
       "price": 1000,
       "published": true,
-      "on_hand": 1
+      "on_hand": 1,
+      "type_id": "wear"
     },
     {
       "sku": "h",
@@ -51,7 +53,8 @@
       "brand_id": "summit",
       "price": 14500,
       "published": true,
-      "on_hand": 3
+      "on_hand": 3,
+      "type_id": "wear"
     },
     {
       "sku": "s",
@@ -60,7 +63,8 @@
       "brand_id": "trail",
       "price": 2100,
       "published": true,
-      "on_hand": 3
+      "on_hand": 3,
+      "type_id": "camp"
     },
     {
       "sku": "draft",
@@ -69,7 +73,8 @@
       "brand_id": "trail",
       "price": 10,
       "published": false,
-      "on_hand": 0
+      "on_hand": 0,
+      "type_id": "wear"
     },
     {
       "sku": "a",
@@ -78,8 +83,29 @@
       "brand_id": "trail",
       "price": 99,
       "published": true,
-      "on_hand": 8
+      "on_hand": 8,
+      "type_id": "wear"
     }
   ],
-  "purchase_order": []
+  "purchase_order": [],
+  "product_type": [
+    {
+      "id": "wear",
+      "store": "north",
+      "name": "Wearables",
+      "visible": true
+    },
+    {
+      "id": "camp",
+      "store": "north",
+      "name": "Camp gear",
+      "visible": true
+    },
+    {
+      "id": "wear",
+      "store": "south",
+      "name": "Outlet clothing",
+      "visible": true
+    }
+  ]
 }

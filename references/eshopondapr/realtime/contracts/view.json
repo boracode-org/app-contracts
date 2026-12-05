@@ -123,6 +123,19 @@
           "field": "price",
           "direction": "desc"
         }
+      ],
+      "additionalFacets": [
+        {
+          "query": "buyer_types",
+          "id": "id",
+          "title": "name",
+          "match": "type_key",
+          "pageSize": 16,
+          "labels": {
+            "heading": "Shop by product type",
+            "all": "All product types"
+          }
+        }
       ]
     }
   },

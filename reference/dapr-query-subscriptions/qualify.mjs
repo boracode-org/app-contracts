@@ -110,8 +110,13 @@ function compile(kind) {
 async function init(f) {
   f.port=await port();f.base='http://127.0.0.1:'+f.port;
   const generated=await import(pathToFileURL(join(f.out,'command-sqlite.mjs')));
+  const fixture=read(join(f.source,'fixtures/snapshot.json'));
+  if(f.kind==='shop')for(let i=1;i<=5;i++)fixture.product.push({
+    sku:'paging_'+i,store:'north',name:'Trail pack test '+i,brand_id:'trail',type_id:'wear',
+    price:500+i,published:true,on_hand:2
+  });
   generated.createSQLiteCommandFixture(read(join(f.out,'query-plan.json')),read(join(f.out,'command-plan.json')),
-    read(join(f.source,'fixtures/snapshot.json')),f.store,read(join(f.out,'subscription-plan.json')));
+    fixture,f.store,read(join(f.out,'subscription-plan.json')));
   writeFileSync(f.revocations,'[]',{flag:'wx'});
 }
 function watermark(f){
@@ -228,9 +233,44 @@ async function shopRun(f){
   await keypress(brand('All brands'),patients.p);
   await jacket.waitFor({timeout:3000});
   assert.equal(await brand('All brands').getAttribute('aria-pressed'),'true');
+  const typeNav=patients.p.getByRole('navigation',{name:'Shop by product type',exact:true});
+  const type=name=>typeNav.getByRole('button',{name,exact:true});
+  const mat=patients.p.getByRole('button',{name:'Inspect Boulder Sleep Mat',exact:true});
+  await type('Camp gear').waitFor();
+  const pager=patients.p.getByRole('navigation',{name:'Collection pages'});
+  await keypress(pager.getByRole('button',{name:'Next page',exact:true}),patients.p);
+  await pager.getByText('9–9 of 9',{exact:true}).waitFor({timeout:3000});
+  const resetPage=patients.p.waitForRequest(req=>{
+    if(new URL(req.url()).pathname!=='/subscriptions/buyer_catalog_live')return false;
+    const query=req.postDataJSON()?.query;
+    return query?.offset===0&&query.filters.some(x=>x.field==='type_key'&&x.value==='camp');
+  },{timeout:3000});
+  await keypress(type('Camp gear'),patients.p);
+  await resetPage;
+  await mat.waitFor({timeout:3000});
+  await keypress(brand('Summit Outfitters'),patients.p);
+  await patients.p.getByText('No gear matches that search.',{exact:true}).waitFor({timeout:3000});
+  await keypress(brand('Trailworks'),patients.p);
+  await mat.waitFor({timeout:3000});
+  assert.equal(await cap.count(),0);
+  await keypress(brand('All brands'),patients.p);
+  await mat.waitFor({timeout:3000});
+  await keypress(brand('Trailworks'),patients.p);
+  await keypress(type('All product types'),patients.p);
+  await cap.waitFor({timeout:3000});
+  assert.equal(await jacket.count(),0);
+  await keypress(type('Camp gear'),patients.p);
+  await mat.waitFor({timeout:3000});
+  assert.deepEqual(await patients.p.getByRole('button',{name:/^Inspect /}).allTextContents(),[await mat.textContent()]);
+  await keypress(type('All product types'),patients.p);
+  await keypress(brand('All brands'),patients.p);
+  await jacket.waitFor({timeout:3000});
+  evidence.browser.eshopDualFacet={bothSelectionOrders:true,emptyIntersection:true,independentClear:true,keyboard:true,typedRequestResetOffset:true};
   const south=await page(f,cross,'/','Open trail catalog',390);
   await south.p.getByRole('button',{name:'South Outlet',exact:true}).waitFor();
   assert.equal(await south.p.getByRole('button',{name:'Trailworks',exact:true}).count(),0);
+  await south.p.getByRole('button',{name:'Outlet clothing',exact:true}).waitFor();
+  assert.equal(await south.p.getByRole('button',{name:'Camp gear',exact:true}).count(),0);
   const expected=await post(f,'/queries/buyer_brands',client,{});
   assert.equal(expected.status,200);
   assert.deepEqual(expected.body.items.map(x=>x.name),['Summit Outfitters','Trailworks']);

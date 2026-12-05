@@ -38,6 +38,9 @@
           "type": "int",
           "min": 0,
           "max": 100000
+        },
+        "type_id": {
+          "type": "id"
         }
       },
       "access": {
@@ -47,7 +50,8 @@
             "name",
             "price",
             "on_hand",
-            "brand_id"
+            "brand_id",
+            "type_id"
           ],
           "where": [
             {
@@ -95,6 +99,10 @@
         "brand": {
           "using": "brand_id",
           "entity": "brand"
+        },
+        "type": {
+          "using": "type_id",
+          "entity": "product_type"
         }
       }
     },
@@ -217,6 +225,45 @@
           "entity": "product"
         }
       }
+    },
+    "product_type": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "name": {
+          "type": "text"
+        },
+        "visible": {
+          "type": "bool"
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "name"
+          ],
+          "where": [
+            {
+              "field": "visible",
+              "value": true
+            }
+          ]
+        },
+        "operator": {
+          "read": [
+            "name",
+            "visible"
+          ],
+          "where": []
+        }
+      }
     }
   },
   "queries": {
@@ -291,13 +338,17 @@
         "name": "name",
         "price": "price",
         "stock": "on_hand",
-        "brand_key": "brand_id"
+        "brand_key": "brand_id",
+        "type_key": "type_id"
       },
       "filter": {
         "name": [
           "prefix"
         ],
         "brand_key": [
+          "eq"
+        ],
+        "type_key": [
           "eq"
         ]
       },
@@ -313,7 +364,8 @@
       ],
       "maxPage": 8,
       "requireVisibleRelations": [
-        "brand"
+        "brand",
+        "type"
       ]
     },
     "my_created_order": {
@@ -354,6 +406,27 @@
     },
     "buyer_brands": {
       "entity": "brand",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "name": "name"
+      },
+      "filter": {},
+      "sort": [
+        "name"
+      ],
+      "order": [
+        {
+          "field": "name",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 16
+    },
+    "buyer_types": {
+      "entity": "product_type",
       "roles": [
         "buyer"
       ],

@@ -76,20 +76,34 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   if(own(collection,'navigation')){
     const n=collection.navigation;
     const keys=['heading','all','sort','error','retry'];
-    need(shape(n,['query','id','title','match','pageSize','labels','sorts'])&&
+    need(shape(n,['query','id','title','match','pageSize','labels','sorts'],['additionalFacets'])&&
       shape(n.labels,keys)&&keys.every(k=>text(n.labels[k],80)),'collection navigation shape');
-    const section=qpos(n.query), match=asked(q,n.match), base=query.plan.entities[q.entity];
-    need(allowed(section)&&primary(section,n.id)&&asked(section,n.title)?.field.type==='text'&&
-      count(n.pageSize,1,Math.min(section.maxPage,24)),'navigation requires an authorized typed section query');
-    const relation=base.relations.findIndex(rel=>rel.entity===section.entity&&rel.using===match?.index);
-    need(match?.relation===null&&match.field.type==='id'&&match.ops.includes('eq')&&
-      q.visibleRelations?.includes(relation),'navigation requires a visible section relation and typed equality filter');
+    const base=query.plan.entities[q.entity];
+    const compileFacet=(f,labels)=>{
+      const section=qpos(f.query), match=asked(q,f.match);
+      need(allowed(section)&&primary(section,f.id)&&asked(section,f.title)?.field.type==='text'&&
+        count(f.pageSize,1,Math.min(section.maxPage,24)),'navigation requires an authorized typed section query');
+      const relation=base.relations.findIndex(rel=>rel.entity===section.entity&&rel.using===match?.index);
+      need(match?.relation===null&&match.field.type==='id'&&match.ops.includes('eq')&&
+        q.visibleRelations?.includes(relation),'navigation requires a visible section relation and typed equality filter');
+      return {route:'/queries/'+section.name,id:f.id,title:f.title,match:f.match,size:f.pageSize,labels};
+    };
+    const primaryFacet=compileFacet(n,n.labels);
+    let extra;
+    if(own(n,'additionalFacets')){
+      const facetLabels=['heading','all'];
+      need(list(n.additionalFacets,3)&&n.additionalFacets.length>0&&n.additionalFacets.every(f=>
+        shape(f,['query','id','title','match','pageSize','labels'])&&shape(f.labels,facetLabels)&&
+        facetLabels.every(k=>text(f.labels[k],80))),'additional facet shape');
+      extra=n.additionalFacets.map(f=>compileFacet(f,f.labels));
+      const facets=[primaryFacet,...extra];
+      need(unique(facets.map(f=>f.match))&&unique(facets.map(f=>f.labels.heading)),'facets require distinct bindings and labels');
+    }
     need(list(n.sorts,6)&&n.sorts.length>0&&n.sorts.every(s=>shape(s,['label','field','direction'])&&
       text(s.label,60)&&asked(q,s.field)?.sort&&['asc','desc'].includes(s.direction))&&
       unique(n.sorts.map(s=>s.label))&&unique(n.sorts.map(s=>s.field+':'+s.direction)),
       'navigation sort must use distinct allowed fields and directions');
-    navigation={route:'/queries/'+section.name,id:n.id,title:n.title,match:n.match,size:n.pageSize,
-      labels:n.labels,sorts:n.sorts};
+    navigation={...primaryFacet,sorts:n.sorts,...(extra?{additionalFacets:extra}:{})};
   }
   let media;
   if(own(collection,'media')){

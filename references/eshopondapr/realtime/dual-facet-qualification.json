@@ -1,0 +1,40 @@
+{
+  "base": "bb204a988ff8c97a37b5bf8f143cfb5d55ebf604",
+  "scope": "Contract-generated eShop independent brand AND product type; synthetic only.",
+  "node": "v24.22.3",
+  "chromium": "151.0.7922.34",
+  "mode": "dapr",
+  "sourceSha256": {
+    "packages/pac-appgen/product-view.jsx": "499cba9c0e43a2a4bb38167aee405304f81c5958fc592587d1561fe48fbeeed2",
+    "packages/pac-appgen/view-compile.mjs": "17a77a5f207a4ff676de32f09f1363f942f9de063ca27a4e84a317aac3440450",
+    "reference/dapr-query-subscriptions/qualify.mjs": "048dd8d30d0a4d31c406e22d195703deb908eb0a2a01e52718e16a7e0d82663b",
+    "references/eshopondapr/realtime/app.pac.json": "c1fef9b98f8197605ff0d4625527793039b43e667b3e4d665cceca874376db43",
+    "references/eshopondapr/realtime/contracts/read.json": "83c9846210ba8e25f2de45d04da09998b213a684a1c460b2910afe6b22f0c002",
+    "references/eshopondapr/realtime/contracts/view.json": "4fd19f58bb09eef16caab8d5dbf02865c069f88432049f0e5d38230a6613b9d2",
+    "references/eshopondapr/realtime/fixtures/snapshot.json": "a1f4161203d4daae08640ac52f30aaa9c4ae1782348d319f30ebeda97d19c239",
+    "tests/eshop-brand-contract.test.mjs": "a1ec364c849386e74ec55e1cc6fd436d44cb4e98648e4b166dc5f7669bdd0f1f"
+  },
+  "browser": {
+    "bothSelectionOrders": true,
+    "emptyIntersection": true,
+    "independentClear": true,
+    "keyboard": true,
+    "typedRequestResetOffset": true
+  },
+  "tenantIsolation": true,
+  "unrelatedClinic": true,
+  "priorFulfillmentAndReconnect": true,
+  "sharedIdenticalGeneratedRendererAndHost": true,
+  "portableAndSQLiteFrozenOracle": true,
+  "byteIdenticalRepeatBuild": true,
+  "contractMutationAndInvalidBindingChecks": true,
+  "regressions": {
+    "passed": 176,
+    "failed": 0,
+    "skipped": 0
+  },
+  "limits": [
+    "No production/catalog performance claim, no native/WASM placement parity, no real external services.",
+    "No Lean or Dafny proof for the new view; existing workflow model evidence does not prove browse behavior."
+  ]
+}
