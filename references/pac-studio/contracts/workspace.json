@@ -1,0 +1,85 @@
+{
+  "schema": "pac.fragment/v1",
+  "roles": {
+    "local_developer": "Authorized local developer",
+    "observer": "Read-only synthetic observer"
+  },
+  "services": {
+    "workspace": "Admitted workspace registry",
+    "compiler": "Pinned PAC compiler"
+  },
+  "fields": {},
+  "states": [
+    "closed",
+    "opened",
+    "validated"
+  ],
+  "edges": [
+    [
+      "closed",
+      "open_workspace",
+      "opened"
+    ],
+    [
+      "opened",
+      "validate_contract",
+      "validated"
+    ]
+  ],
+  "actions": {
+    "open_workspace": {
+      "label": "Open an admitted local workspace",
+      "service": "workspace",
+      "roles": [
+        "local_developer"
+      ],
+      "input": {
+        "manifest_admitted": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "manifest_admitted"
+            ],
+            true
+          ],
+          "code": "WORKSPACE_NOT_ADMITTED"
+        }
+      ],
+      "set": {},
+      "emit": "workspace_opened"
+    },
+    "validate_contract": {
+      "label": "Compose and validate the App Contract",
+      "service": "compiler",
+      "roles": [
+        "local_developer"
+      ],
+      "input": {
+        "source_valid": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "source_valid"
+            ],
+            true
+          ],
+          "code": "CONTRACT_NOT_VALID"
+        }
+      ],
+      "set": {},
+      "emit": "contract_validated"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "pac.studio-workspace/v1",
+  "projects": {
+    "studio": {
+      "app": "references/pac-studio/app.pac.json",
+      "scenarios": "references/pac-studio/scenarios.json",
+      "output": "studio"
+    },
+    "jellyfin": {
+      "app": "references/jellyfin/app.pac.json",
+      "scenarios": "references/jellyfin/scenarios.json",
+      "output": "application"
+    }
+  }
+}

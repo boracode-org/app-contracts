@@ -1,0 +1,22 @@
+{
+  "schema": "pac.compose/v1",
+  "app": {
+    "id": "pac_studio",
+    "title": "PAC Studio",
+    "description": "Contract-authored local workflow for compiling and verifying PAC references.",
+    "initial": "closed",
+    "terminal": [
+      "inspected"
+    ]
+  },
+  "imports": [
+    {
+      "path": "contracts/workspace.json",
+      "sha256": "910971660592c21947cdfffcba9d1611af3e185c54a5c98cbd862a32ef434fa3"
+    },
+    {
+      "path": "contracts/build.json",
+      "sha256": "b2992765c0ef3543be71a2a6d03d6aa52dd0032dcfb84c50ee67ae1951fc9b2c"
+    }
+  ]
+}

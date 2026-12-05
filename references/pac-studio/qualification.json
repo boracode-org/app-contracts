@@ -1,0 +1,100 @@
+{
+  "schema": "pac.studio-qualification/v1",
+  "runtime": "v24.22.3",
+  "evidenceScope": "Local synthetic Studio workflow; generated Jellyfin tests, no browser or production claim.",
+  "compilerLock": {
+    "schema": "pac.studio-stage-zero-lock/v1",
+    "sourceCommit": "c1b254fa73c6127fca0837c5329d119033d40f44",
+    "entries": {
+      "package-lock.json": "c4cb00d003124b41ef143c04c0d85a715a741ba7406ac1615be93dcfa60db090",
+      "packages/pac-appgen/build.mjs": "97d52de34204400339abf03203864f551e8ca6b099a10f2821c61772401737f5",
+      "packages/pac-appgen/compile.mjs": "cd44158c3af2b3fcc1248aa26e7b801fd81377cc00b20e95b39781c5049c1287",
+      "packages/pac-appgen/compose.mjs": "4278a8bdd6a527d1eae130a57c07d29226824b42281059b9717154849b3fb5a9",
+      "packages/pac-appgen/policy.mjs": "d13064fde2d7d8cacff0a678ec88de2c29e30a9388e30887580a8d538eafb90b",
+      "packages/pac-appgen/runtime.mjs": "36cccbc9814bad49dec4e788e3e54ea49cdd04ca9ba4a37c63ae67e8e233afcb",
+      "packages/pac-compiler/package-lock.json": "865b78a4d70d3f23f69602dc248cbe75a15c55696ddfd384ce622bd422088535",
+      "packages/pac-compiler/spec.mjs": "47996eb64f302889841d51f19794f01476f76e9b69ca934e66b41499bf3d701b"
+    }
+  },
+  "compilerSources": {
+    "files": 144,
+    "sha256": "2b3fb95c52660f5c0f5f39f55aec27cd1fa3d68e2299ad6d96556d5309d7f0e9"
+  },
+  "bootstrap": {
+    "artifacts": 34,
+    "repeatByteEqual": true,
+    "aggregateSha256": "367bd9501b49e6acb1511cde35e7ab7f686742603e31d23d88eea79392c3fb94"
+  },
+  "surfaces": {
+    "cli": true,
+    "machine": true,
+    "schemas": true,
+    "normalizedReceiptsEqual": true,
+    "contractOnlyLabelBothSurfaces": true
+  },
+  "reference": {
+    "app": "fieldlight_media",
+    "media": true,
+    "artifacts": 39,
+    "sha256": "9a9767918c54f950b78f7ccedc8bb87adabe2ad847847ccefcaf6a5b5e8fd407",
+    "tests": {
+      "tests": 6,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "openapiPaths": [
+        "/api/actions/open_library",
+        "/api/state",
+        "/playback/feature_playback/open",
+        "/playback/feature_playback/progress",
+        "/playback/feature_playback/resume",
+        "/playback/feature_playback/stop",
+        "/playback/file/{session}",
+        "/queries/viewable_sections",
+        "/queries/viewable_titles"
+      ],
+      "mcpTools": [
+        "open_library",
+        "read_app_state"
+      ]
+    },
+    "source": "cbfa4d0e695fda44b5fbb28e85bce110cc671f31554f920ffd406bc668488102"
+  },
+  "dogfood": {
+    "stageOneByteEqualAcrossEveryArtifact": true,
+    "stageOneCLIReusedOnJellyfin": true,
+    "artifacts": 34,
+    "sha256": "367bd9501b49e6acb1511cde35e7ab7f686742603e31d23d88eea79392c3fb94",
+    "tests": {
+      "tests": 42,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "openapiPaths": [
+        "/api/actions/generate_artifacts",
+        "/api/actions/inspect_build",
+        "/api/actions/open_workspace",
+        "/api/actions/validate_contract",
+        "/api/actions/verify_build",
+        "/api/state"
+      ],
+      "mcpTools": [
+        "generate_artifacts",
+        "inspect_build",
+        "open_workspace",
+        "read_app_state",
+        "validate_contract",
+        "verify_build"
+      ]
+    }
+  },
+  "negatives": [
+    "altered-import",
+    "unknown-project",
+    "external-proof",
+    "observer-role",
+    "authored-guard-before-effect",
+    "changed-compiler-source",
+    "altered-generated-file"
+  ]
+}

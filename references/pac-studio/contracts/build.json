@@ -1,0 +1,111 @@
+{
+  "schema": "pac.fragment/v1",
+  "services": {
+    "verification": "Local deterministic verification"
+  },
+  "states": [
+    "generated",
+    "verified",
+    "inspected"
+  ],
+  "edges": [
+    [
+      "validated",
+      "generate_artifacts",
+      "generated"
+    ],
+    [
+      "generated",
+      "verify_build",
+      "verified"
+    ],
+    [
+      "verified",
+      "inspect_build",
+      "inspected"
+    ]
+  ],
+  "actions": {
+    "generate_artifacts": {
+      "label": "Compile the App Contract with PAC",
+      "service": "compiler",
+      "roles": [
+        "local_developer"
+      ],
+      "input": {
+        "compiler_succeeded": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "compiler_succeeded"
+            ],
+            true
+          ],
+          "code": "PACKAGE_NOT_GENERATED"
+        }
+      ],
+      "set": {},
+      "emit": "artifacts_generated"
+    },
+    "verify_build": {
+      "label": "Verify artifacts and execute generated tests",
+      "service": "verification",
+      "roles": [
+        "local_developer"
+      ],
+      "input": {
+        "tests_passed": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "tests_passed"
+            ],
+            true
+          ],
+          "code": "BUILD_NOT_VERIFIED"
+        }
+      ],
+      "set": {},
+      "emit": "build_verified"
+    },
+    "inspect_build": {
+      "label": "Inspect verified artifact hashes and test results",
+      "service": "verification",
+      "roles": [
+        "local_developer"
+      ],
+      "input": {
+        "receipt_available": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "receipt_available"
+            ],
+            true
+          ],
+          "code": "RECEIPT_NOT_AVAILABLE"
+        }
+      ],
+      "set": {},
+      "emit": "build_inspected"
+    }
+  }
+}

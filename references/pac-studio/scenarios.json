@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Admitted local developer reaches inspected build",
+    "steps": [
+      [
+        "local_developer",
+        "open_workspace",
+        {
+          "manifest_admitted": true
+        }
+      ],
+      [
+        "local_developer",
+        "validate_contract",
+        {
+          "source_valid": true
+        }
+      ],
+      [
+        "local_developer",
+        "generate_artifacts",
+        {
+          "compiler_succeeded": true
+        }
+      ],
+      [
+        "local_developer",
+        "verify_build",
+        {
+          "tests_passed": true
+        }
+      ],
+      [
+        "local_developer",
+        "inspect_build",
+        {
+          "receipt_available": true
+        }
+      ]
+    ],
+    "state": "inspected",
+    "fields": {}
+  }
+]

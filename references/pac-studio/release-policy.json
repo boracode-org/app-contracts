@@ -1,0 +1,41 @@
+{
+  "profile": "synthetic_only",
+  "agentExecution": "off",
+  "effects": {
+    "open_workspace": {
+      "service": "workspace",
+      "roles": [
+        "local_developer"
+      ],
+      "data": "synthetic"
+    },
+    "validate_contract": {
+      "service": "compiler",
+      "roles": [
+        "local_developer"
+      ],
+      "data": "synthetic"
+    },
+    "generate_artifacts": {
+      "service": "compiler",
+      "roles": [
+        "local_developer"
+      ],
+      "data": "synthetic"
+    },
+    "verify_build": {
+      "service": "verification",
+      "roles": [
+        "local_developer"
+      ],
+      "data": "synthetic"
+    },
+    "inspect_build": {
+      "service": "verification",
+      "roles": [
+        "local_developer"
+      ],
+      "data": "synthetic"
+    }
+  }
+}
