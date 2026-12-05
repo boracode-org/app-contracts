@@ -1,0 +1,35 @@
+{
+  "schema": "pac.compiler-selfhost-obligations/v1",
+  "requirements": [
+    {
+      "gate": "semantic_core",
+      "code": "SEMANTIC_CORE_NOT_GENERATED",
+      "criterion": "Compile composition, machine validation, and application semantics from Compiler Contracts."
+    },
+    {
+      "gate": "targets",
+      "code": "TARGETS_NOT_GENERATED",
+      "criterion": "Generate the admitted API, agent, UI, runtime and verification target backends."
+    },
+    {
+      "gate": "fixed_point",
+      "code": "BOOTSTRAP_FIXED_POINT_MISSING",
+      "criterion": "Stage two and stage three rebuild identical normalized compiler artifacts."
+    },
+    {
+      "gate": "isolated",
+      "code": "STAGE_ZERO_ISOLATION_MISSING",
+      "criterion": "Rebuild without stage-zero source, packages, or network; deny undeclared reads."
+    },
+    {
+      "gate": "independent",
+      "code": "INDEPENDENT_QUALIFICATION_MISSING",
+      "criterion": "Pass sealed positive, negative, mutation and compatibility fixtures with measured budgets."
+    },
+    {
+      "gate": "release",
+      "code": "RELEASE_INTEGRATION_MISSING",
+      "criterion": "Build PAC Studio and representative apps with the generated compiler and bind release provenance."
+    }
+  ]
+}

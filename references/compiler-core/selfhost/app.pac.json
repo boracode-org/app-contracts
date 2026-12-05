@@ -1,0 +1,139 @@
+{
+  "schema": "pac.app/v1",
+  "title": "PAC compiler self-hosting release gate",
+  "description": "Accept only a compiler release produced and independently reproduced from Compiler Contracts.",
+  "machine": {
+    "schema": "pac.machine/v1",
+    "id": "pac_compiler_release",
+    "initial": "blocked",
+    "states": [
+      "blocked",
+      "qualified"
+    ],
+    "terminal": [
+      "qualified"
+    ],
+    "edges": [
+      [
+        "blocked",
+        "qualify_release",
+        "qualified"
+      ]
+    ]
+  },
+  "roles": {
+    "verifier": "Independent qualification harness"
+  },
+  "services": {
+    "qualification": "Compiler release qualification"
+  },
+  "fields": {
+    "verified": {
+      "type": "boolean",
+      "label": "Self-hosting evidence admitted",
+      "owner": "qualification",
+      "initial": false
+    }
+  },
+  "actions": {
+    "qualify_release": {
+      "label": "Qualify the generated compiler release",
+      "service": "qualification",
+      "roles": [
+        "verifier"
+      ],
+      "input": {
+        "semantic_core": {
+          "type": "boolean"
+        },
+        "targets": {
+          "type": "boolean"
+        },
+        "fixed_point": {
+          "type": "boolean"
+        },
+        "isolated": {
+          "type": "boolean"
+        },
+        "independent": {
+          "type": "boolean"
+        },
+        "release": {
+          "type": "boolean"
+        }
+      },
+      "checks": [
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "semantic_core"
+            ],
+            true
+          ],
+          "code": "SEMANTIC_CORE_NOT_GENERATED"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "targets"
+            ],
+            true
+          ],
+          "code": "TARGETS_NOT_GENERATED"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "fixed_point"
+            ],
+            true
+          ],
+          "code": "BOOTSTRAP_FIXED_POINT_MISSING"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "isolated"
+            ],
+            true
+          ],
+          "code": "STAGE_ZERO_ISOLATION_MISSING"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "independent"
+            ],
+            true
+          ],
+          "code": "INDEPENDENT_QUALIFICATION_MISSING"
+        },
+        {
+          "rule": [
+            "eq",
+            [
+              "arg",
+              "release"
+            ],
+            true
+          ],
+          "code": "RELEASE_INTEGRATION_MISSING"
+        }
+      ],
+      "set": {
+        "verified": true
+      },
+      "emit": "self_hosting_qualified"
+    }
+  }
+}
