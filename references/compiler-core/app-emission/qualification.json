@@ -1,0 +1,39 @@
+{
+  "schema": "pac.app-emission-cutover-evidence/v1",
+  "baseCommit": "f73a5fe4ec9fa1cb825dd7e7061ac9e296ffc475",
+  "authoredCheckpointSha256": "1b4455bd00bbd1ec30b54b168e78f26704f9c4ce439b47c425b5098a353931d0",
+  "tests": {
+    "passed": 148,
+    "skipped": 0,
+    "failed": 0
+  },
+  "oracle": {
+    "roots": 9,
+    "artifacts": [
+      "openapi.json",
+      "mcp-tools.json",
+      "events.json"
+    ],
+    "actionLabelMutation": "updates OpenAPI and MCP",
+    "targetTemplateMutation": "only MCP changes",
+    "unknownOperator": "rejected"
+  },
+  "referenceBundles": {
+    "eshopondapr": {
+      "files": 23,
+      "inventorySha256": "e00584200a6c99e0fbd14eae29b661e9d52802bf829be60c61a2426ab3799b51"
+    },
+    "jellyfin": {
+      "files": 39,
+      "inventorySha256": "cee8fb2ca6c8dc8fa765d5ef29dd51ccd11732e0ac0d224e188363fd2893f9e7"
+    },
+    "pac-studio": {
+      "files": 23,
+      "inventorySha256": "703b87820f8541c0f77bb8a3e19beebc16144ffcbfeed6854bfe41c39da07d7a"
+    }
+  },
+  "studioCliRebuild": true,
+  "studioBrowserRebuild": true,
+  "fullSelfHostQualified": false,
+  "limits": "Base public target generation only. Query, commands, media, views and subscription specialization and release isolation remain separate."
+}

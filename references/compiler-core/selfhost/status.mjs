@@ -13,7 +13,7 @@ const sha=x=>createHash('sha256').update(x).digest('hex');
 
 const phases=[
  ['Bounded import loading host','packages/pac-appgen/composition/io.mjs'],
- ['Application OpenAPI/MCP and event emission','packages/pac-appgen/compile.mjs'],
+ ['Application compiler orchestration','packages/pac-appgen/compile.mjs'],
  ['View and design lowering','packages/pac-appgen/view-compile.mjs'],
  ['Command lowering','packages/pac-appgen/command-compile.mjs'],
  ['Media and realtime lowering','packages/pac-appgen/media-compile.mjs','packages/pac-appgen/subscription-compile.mjs'],
@@ -44,6 +44,7 @@ export function currentStatus(){
    generatedPolicy:{path:'packages/pac-appgen/ownership.generated.json',sha256:sha(read('packages/pac-appgen/ownership.generated.json'))},
    generatedComposition:{path:'packages/pac-appgen/composition/compose.generated.mjs',sha256:sha(read('packages/pac-appgen/composition/compose.generated.mjs'))},
    generatedAppSemantics:{path:'packages/pac-appgen/app-semantics/validator.generated.mjs',sha256:sha(read('packages/pac-appgen/app-semantics/validator.generated.mjs'))},
+   generatedAppTargets:{path:'packages/pac-appgen/emission/app-targets.generated.mjs',sha256:sha(read('packages/pac-appgen/emission/app-targets.generated.mjs'))},
    generatedMachine:{path:'packages/pac-compiler/machine/compiler.generated.mjs',sha256:sha(read('packages/pac-compiler/machine/compiler.generated.mjs'))},
    remainingHostCode:phases.map(([phase,...paths])=>({phase,files:paths.map(path=>({path,sha256:sha(read(path))}))}))
   }

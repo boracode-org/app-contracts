@@ -14,6 +14,8 @@ const ops=Object.freeze({
  priorTuple:(rows,i,a,b)=>rows.slice(0,i).some(row=>row[0]===a&&row[1]===b),
  concat:(...xs)=>xs.join(''),compact:x=>JSON.stringify(x),pretty:x=>JSON.stringify(x,null,2),
  array:(...xs)=>xs,object:(...pairs)=>Object.fromEntries(pairs),
+ entries:x=>Object.entries(x),keysOf:x=>Object.keys(x),fromEntries:xs=>Object.fromEntries(xs),
+ appendAll:(a,b)=>a.concat(b),mergeObjects:(a,b)=>({...a,...b}),
  uniqueSort:xs=>[...new Set(xs)].sort(cmp),append:(xs,x)=>[...xs,x],
  flatten:xs=>xs.flat(),joinList:(xs,separator)=>xs.join(separator),size:xs=>xs.length,
  lookupPair:(rows,a,b)=>rows.find(r=>r[0]===a&&r[1]===b)?.[2]??null,
@@ -30,7 +32,7 @@ const ops=Object.freeze({
 const arities={and:[1,8],not:[1,1],eq:[2,2],gte:[2,2],shape:[2,2],identifier:[1,1],identList:[4,4],tuples:[4,4],contains:[2,2],join:[2,2],singleton:[1,1],integerRecord:[4,4],priorTuple:[4,4],closure:[3,3],
  concat:[1,32],compact:[1,1],pretty:[1,1],array:[0,32],object:[0,32],
  uniqueSort:[1,1],append:[2,2],flatten:[1,1],joinList:[2,2],size:[1,1],
- lookupPair:[3,3],collect:[2,2]};
+ lookupPair:[3,3],collect:[2,2],entries:[1,1],keysOf:[1,1],fromEntries:[1,1],appendAll:[2,2],mergeObjects:[2,2],if:[3,3]};
 const sorts=Object.freeze({keep:x=>x,sort:x=>[...x].sort(cmp),'sort-tuples':x=>x.map(e=>[...e]).sort((a,b)=>cmp(a.join('\0'),b.join('\0')))});
 const order=['schema','id','initial','states','terminal','edges'];
 const invalid=()=>{throw Error('INVALID_SEMANTIC_IR');};
@@ -42,7 +44,7 @@ function inspect(node,depth=0){
  if(!Array.isArray(node))return invalid();
  const [op,...args]=node;
  if(op==='get'){
-  if(args.length<1||args.length>3||!['input','item','index','spec','row','outer','bindings'].includes(args[0])||
+  if(args.length<1||args.length>6||!['input','item','index','spec','row','outer','bindings'].includes(args[0])||
     args.slice(1).some(x=>!((typeof x==="string"&&/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(x))||(Number.isInteger(x)&&0<=x&&x<=48))))invalid();
   return;
  }
@@ -92,6 +94,7 @@ function evaluate(node,scope){
  if(!Array.isArray(node))return node;
  const [op,...args]=node;
  if(op==='get')return args.reduce((x,k)=>has(x,k)?x[k]:undefined,scope);
+ if(op==='if')return evaluate(evaluate(args[0],scope)?args[1]:args[2],scope);
  if(op==='collect'){
   const rows=evaluate(args[0],scope);
   if(!list(rows,0,64))return invalid();
@@ -170,4 +173,25 @@ export function instantiate(ir){
   },
   lintWrite(input){return decisions(ir.programs.write,input);}
  });
+}
+
+// Standalone target sets share the machine stage's bounded expression interpreter.
+export function createTargetRenderer(policy,schema,names){
+ if(!shape(policy,'schema,bindings,artifacts')||policy.schema!==schema||
+   !shape(policy.artifacts,names.join(','))||!list(policy.bindings,0,12))invalid();
+ const declared=new Set();
+ for(const row of policy.bindings){
+  if(!list(row,2,2)||!identifier(row[0])||declared.has(row[0]))invalid();
+  declared.add(row[0]);inspect(row[1]);
+ }
+ for(const name of names)inspect(policy.artifacts[name]);
+ return input=>{
+  const scope={input,bindings:Object.create(null),budget:{left:300000}};
+  for(const [key,expr] of policy.bindings)scope.bindings[key]=evaluate(expr,scope);
+  return Object.fromEntries(names.map(name=>{
+   const artifact=evaluate(policy.artifacts[name],scope);
+   if(typeof artifact!=='string'||artifact.length>2*1024*1024)throw Error('SEMANTIC_ARTIFACT_BUDGET');
+   return [name,artifact];
+  }));
+ };
 }
