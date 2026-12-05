@@ -1,6 +1,6 @@
 # PAC-ADR-001: Keep generated checks and release evidence separate
 
-Date: 2026-12-05. Status: accepted direction; workflow integration incomplete.
+Date: 2026-12-05. Status: accepted; executable check for one profile.
 
 ## Context
 
@@ -29,3 +29,14 @@ as verified from one proof. Use a small independent evidence package rather than
 a manual approval step for every routine build. Negative controls and hardware
 checks cost time; run cheap deterministic tests first, native/physical checks
 only where needed. Do not silently trade away independent acceptance for velocity.
+
+## Executable check
+
+| Obligation | Scope | Enforcement | Negative control |
+| --- | --- | --- | --- |
+| `PAC-ADR-001/exact-build` | Jellyfin query plan and OpenAPI emission | [Receipt check](../../../references/compiler-core/selfhost/query-receipt.test.mjs) in `npm test`; the Pages build already runs it before deployment | Reject an otherwise green receipt with the wrong revision, fixture, or artifact digest; reject a skipped check |
+
+The test emits its locally generated receipt into the test log only after the
+controls pass. The checkout and verifier code are still run by the same CI job.
+This does not establish protected verifier ownership, a signed attestation,
+branch protection, or whole-compiler qualification.

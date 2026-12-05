@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {collectQueryEvidence, checkQueryReceipt, runQueryQualification} from './query-receipt.mjs';
 
-test('real Jellyfin query qualification binds current evidence and rejects stale and incomplete receipts', async () => {
+test('real Jellyfin query qualification binds current evidence and rejects stale and incomplete receipts', async t => {
   const observed = await collectQueryEvidence();
   const receipt = await runQueryQualification();
   assert.equal(checkQueryReceipt(receipt, observed), 'PASS');
@@ -18,4 +18,5 @@ test('real Jellyfin query qualification binds current evidence and rejects stale
     [{...receipt, result: {...receipt.result, passed: 4, tests: 4}}, 'SUITE_INCOMPLETE']
   ];
   for (const [candidate, expected] of checks) assert.equal(checkQueryReceipt(candidate, observed), expected);
+  t.diagnostic(JSON.stringify(receipt));
 });
