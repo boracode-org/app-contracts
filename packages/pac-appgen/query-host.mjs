@@ -72,9 +72,17 @@ export async function bindQueryHost(plan,appRoles,path,source,commandPlan,config
       subscriptions=bindSubscriptions(config.subscriptionPlan,path,engine,authenticateHeaders,config);
     }catch(error){commands?.close();engine.close();throw error;}
   }
+  let media;
+  if(config.mediaPlan){
+    try{
+      const {bindPlayback}=await import('./media-host.mjs');
+      media=bindPlayback(config.mediaPlan,engine,authenticateHeaders,config.media);
+    }catch(error){subscriptions?.close();commands?.close();engine.close();throw error;}
+  }
   async function respond(req,res,host) {
     const isWrite=req.url?.startsWith('/commands/');
     try {
+      if(req.url?.startsWith('/playback/'))return await media.respond(req,res);
       if(req.url?.startsWith('/subscriptions/'))return await subscriptions.respond(req,res);
       const init={method:req.method,headers:req.headers};
       if(!['GET','HEAD'].includes(req.method)) {
@@ -91,5 +99,5 @@ export async function bindQueryHost(plan,appRoles,path,source,commandPlan,config
       res.end(JSON.stringify({ok:false,code:isWrite?'COMMAND_UNAVAILABLE':'QUERY_STORE_UNAVAILABLE'}));
     }
   }
-  return {respond,stopSubscriptions:()=>subscriptions?.close(),close:()=>{subscriptions?.close();commands?.close();engine.close();}};
+  return {respond,stopSubscriptions:()=>subscriptions?.close(),stopMedia:()=>media?.close(),close:()=>{media?.close();subscriptions?.close();commands?.close();engine.close();}};
 }

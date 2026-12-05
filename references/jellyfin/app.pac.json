@@ -1,0 +1,34 @@
+{
+  "schema": "pac.compose/v1",
+  "app": {
+    "id": "fieldlight_media",
+    "title": "Fieldlight Cinema",
+    "description": "Contract-generated synthetic media library and scoped playback",
+    "initial": "offline",
+    "terminal": [
+      "browsing"
+    ]
+  },
+  "imports": [
+    {
+      "path": "contracts/workflow.json",
+      "sha256": "45f7d3e7ba4aba4bddbec2977d9326be7e44bc1508630bfd567f83af39e51e91"
+    },
+    {
+      "path": "contracts/catalog.json",
+      "sha256": "675666b32011a7ababbe554ecdaae1ddf6ec467c1b06bb9c0d5f104963b9b05b"
+    },
+    {
+      "path": "contracts/playback.json",
+      "sha256": "2f247ce7b45dcd817374832ca6014f2fb4680aeb2cc420363022fefcc53cda33"
+    },
+    {
+      "path": "contracts/player.view.json",
+      "sha256": "162302be4c8f1bf5b3c5302528661b3e17f66ddec51e3bcf100de2b89c28a2bc"
+    },
+    {
+      "path": "contracts/DESIGN.md",
+      "sha256": "e468604a039ac4ee65eed7da7012c7ceb44662c0832725b93114f75afe5831c3"
+    }
+  ]
+}

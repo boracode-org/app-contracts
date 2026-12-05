@@ -14,15 +14,15 @@ const same=(a,b)=>a?.type===b?.type&&a?.currency===b?.currency;
 const unique=xs=>new Set(xs).size===xs.length;
 const labels=['brand','eyebrow','title','intro','collection','detail','detailEmpty','search','loading','empty','error','access','accessHint','continue','disconnect','footer'];
 
-export async function compileView(leaves,designs,query,command,legacySurface,subscriptions) {
+export async function compileView(leaves,designs,query,command,legacySurface,subscriptions,mediaCapability) {
   if(!leaves?.length){
     need(!designs?.length,'unused DESIGN.md import');
     return null;
   }
   need(leaves.length===1&&designs?.length===1,'exactly one view and DESIGN.md per app');
-  need(!legacySurface&&query?.plan&&command?.plan,'requires typed queries and commands, cannot override legacy product shell');
+  need(!legacySurface&&query?.plan&&(command?.plan||mediaCapability?.plan),'requires typed queries and commands or media, cannot override legacy product shell');
   const [{source,path,sha256}]=leaves,[design]=designs;
-  need(shape(source,['schema','id','design','roles','layout','labels','collection','action','focus'])&&
+  need(shape(source,['schema','id','design','roles','layout','labels','collection','focus'],['action','media'])&&
     source.schema===VIEW_PROFILE&&ident(source.id),path+' shape');
   need(source.design===design.path,'unresolved DESIGN.md pin');
   const qpos=name=>query.plan.queries.find(value=>value.name===name);
@@ -89,6 +89,19 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   }
 
   const action=source.action;
+  let actionPlan, mediaPlan;
+  if(own(source,'media')){
+    const allowedLabels=['heading','play','resume','restart','save','stop','seeking','loading','error','ready','direct','transcode','saved','initial'];
+    const spec=source.media;
+    need(shape(spec,['profile','labels'])&&shape(spec.labels,allowedLabels)&&allowedLabels.every(k=>text(spec.labels[k],100)),
+      'media labels / profile');
+    const profile=mediaCapability?.plan.profiles.find(x=>x.id===spec.profile);
+    need(profile&&profile.catalog.query===q.name&&profile.catalog.id===collection.id&&source.roles.every(role=>profile.roles.includes(role)),
+      'media view must use the exact typed query and admitted roles');
+    mediaPlan={route:'/playback/'+profile.id,accept:profile.delivery.portable,labels:spec.labels};
+  }
+  if(own(source,'action')){
+  need(command?.plan,'requires compiled commands for an action view');
   need(shape(action,['command','label','heading','copy','success','empty','records','input'],['availability','unavailable','followup'])&&
     ['label','heading','copy','success','empty'].every(key=>text(action[key])),'command controls');
   const act=command.plan.commands.find(x=>x.name===action.command);
@@ -156,20 +169,23 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       ...(field.type==='text'?{maxLength:field.maxLength}:{min:field.min,max:field.max}),
       ...(own(spec,'initial')?{initial:spec.initial}:{})};
   });
+  actionPlan={label:action.label,heading:action.heading,copy:action.copy,success:action.success,empty:action.empty,
+      route:'/commands/'+act.name,...(single?{single:true}:{}),...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
+        ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls};
+  }
+  need(actionPlan||mediaPlan,'must render a command or media panel');
   const {compileDesign}=await import('../pac-compiler/design-contract.mjs');
   const {dtcg,...theme}=compileDesign(design.source);
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{})},
-    action:{label:action.label,heading:action.heading,copy:action.copy,success:action.success,empty:action.empty,
-      route:'/commands/'+act.name,...(single?{single:true}:{}),...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
-        ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls}
+    ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{})
   };
   const bytes=json(plan),style=themeCss(theme,layout);
   return {plan,theme,files:{'pac.view.json':bytes,'pac.view-theme.css':style,'pac.view-tokens.json':json(dtcg)},
     provenance:{id:source.id,path,sha256,design:{path:design.path,sha256:design.sha256}},manifest:{schema:VIEW_PLAN,sha256:sha(bytes),themeSha256:sha(style),
-      queryPlanSha256:query.manifest.sha256,commandPlanSha256:command.manifest.sha256}};
+      queryPlanSha256:query.manifest.sha256,commandPlanSha256:command?.manifest.sha256??null,mediaPlanSha256:mediaPlan?mediaCapability.manifest.sha256:null}};
 }
 
 function themeCss(theme,layout) {

@@ -1,0 +1,43 @@
+{
+  "schema": "pac.fragment/v1",
+  "roles": {
+    "viewer": "Library viewer"
+  },
+  "services": {
+    "library": "Media catalog"
+  },
+  "fields": {
+    "library_open": {
+      "type": "boolean",
+      "initial": false,
+      "label": "Library opened",
+      "owner": "library"
+    }
+  },
+  "states": [
+    "offline",
+    "browsing"
+  ],
+  "edges": [
+    [
+      "offline",
+      "open_library",
+      "browsing"
+    ]
+  ],
+  "actions": {
+    "open_library": {
+      "label": "Open library",
+      "service": "library",
+      "roles": [
+        "viewer"
+      ],
+      "input": {},
+      "checks": [],
+      "set": {
+        "library_open": true
+      },
+      "emit": "library_opened"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {MediaView} from './media-view.jsx';
 import {observeProjection} from './subscription-view.mjs';
 import {StatusHistory, TrackedState} from './status-view.jsx';
 
@@ -106,7 +107,7 @@ function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
   </div>;
 }
 function App({plan}) {
-  const {labels,layout,collection,action,focus}=plan;
+  const {labels,layout,collection,focus}=plan,action=plan.action??{records:[],controls:[],availability:[]};
   const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
   const [live,setLive]=useState('connecting');
   const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
@@ -283,7 +284,8 @@ function App({plan}) {
         <h2 id="detail-heading" ref={detail} tabIndex="-1">{selected?selected[collection.title]:labels.detailEmpty}</h2>
         {selected&&<>
           <dl className="facts">{collection.detail.map(field=><div key={field.alias}><dt>{field.label}</dt><dd><Field field={field} row={selected}/></dd></div>)}</dl>
-          <section className="command" aria-labelledby="command-heading"><h3 id="command-heading">{action.heading}</h3><p>{action.copy}</p>
+          {plan.media&&<MediaView key={selected[collection.id]} profile={plan.media} token={token} id={selected[collection.id]}/>}
+          {plan.action&&<section className="command" aria-labelledby="command-heading"><h3 id="command-heading">{action.heading}</h3><p>{action.copy}</p>
             {relatedLoading&&<p className="loading" role="status">{labels.loading}</p>}
             {relatedError&&<p className="banner error" role="alert">{relatedError}</p>}
             {!relatedLoading&&!relatedError&&missing&&<p className="helper">{action.empty}</p>}
@@ -307,7 +309,7 @@ function App({plan}) {
             </form>
             {actionError&&<p className="banner error" role="alert">{actionError}</p>}
             {receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
-          </section>
+          </section>}
         </>}
         {!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
       </aside>}

@@ -1,0 +1,89 @@
+{
+  "schema": "pac.query-profile/v1",
+  "id": "video_catalog",
+  "roles": [
+    "viewer"
+  ],
+  "entities": {
+    "video": {
+      "id": "id",
+      "tenant": "library",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "library": {
+          "type": "id"
+        },
+        "asset": {
+          "type": "id"
+        },
+        "title": {
+          "type": "text",
+          "maxLength": 52
+        },
+        "story": {
+          "type": "text",
+          "maxLength": 140
+        },
+        "kind": {
+          "type": "text",
+          "maxLength": 20
+        },
+        "published": {
+          "type": "bool"
+        }
+      },
+      "access": {
+        "viewer": {
+          "read": [
+            "id",
+            "asset",
+            "title",
+            "story",
+            "kind"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        }
+      }
+    }
+  },
+  "queries": {
+    "viewable_titles": {
+      "entity": "video",
+      "roles": [
+        "viewer"
+      ],
+      "select": {
+        "id": "id",
+        "asset": "asset",
+        "title": "title",
+        "story": "story",
+        "kind": "kind"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ],
+        "title": [
+          "prefix"
+        ]
+      },
+      "sort": [
+        "title"
+      ],
+      "order": [
+        {
+          "field": "title",
+          "direction": "asc"
+        }
+      ],
+      "maxPage": 8
+    }
+  }
+}

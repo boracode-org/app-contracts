@@ -1,0 +1,35 @@
+{
+  "classification": "original_synthetic",
+  "width": 640,
+  "height": 360,
+  "seconds": 8,
+  "fps": 24,
+  "marker": {
+    "x": 64,
+    "y": 55,
+    "w": 128,
+    "h": 90
+  },
+  "clips": [
+    {
+      "asset": "coral_clip",
+      "file": "coral.webm",
+      "format": "webm",
+      "video": "vp8",
+      "audio": "opus",
+      "color": "0x152D55",
+      "markerColor": "0xFF6C24",
+      "toneHz": 310
+    },
+    {
+      "asset": "orbit_clip",
+      "file": "orbit.mkv",
+      "format": "matroska",
+      "video": "ffv1",
+      "audio": "pcm_s16le",
+      "color": "0x412454",
+      "markerColor": "0x42E9A0",
+      "toneHz": 490
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import {resolve,relative,dirname,sep} from 'node:path'
 import {createHash} from 'node:crypto'
 import {QUERY_PROFILE} from '../pac-compiler/query-profile.mjs'
 import {COMMAND_PROFILE} from './command-compile.mjs'
+import {MEDIA_PROFILE} from './media-compile.mjs'
 import {SUBSCRIPTION_PROFILE} from './subscription-compile.mjs'
 import {VIEW_PROFILE} from './view-compile.mjs'
 const digest=b=>createHash('sha256').update(b).digest('hex')
@@ -24,7 +25,7 @@ export async function compose(path){
  insist(Object.keys(cfg).sort().join()===['description','id','initial','terminal','title'].join(),'invalid app metadata')
  const parts={roles:{},services:{},fields:{},actions:{},states:[],edges:[]}
  let product,agent,operations,fixtures
- const seen=new Map(),active=new Set([await realpath(file)]),rows=[],queryProfiles=[],commandProfiles=[],viewProfiles=[],subscriptionProfiles=[],designs=[]
+ const seen=new Map(),active=new Set([await realpath(file)]),rows=[],queryProfiles=[],commandProfiles=[],viewProfiles=[],subscriptionProfiles=[],mediaProfiles=[],designs=[]
  function merge(o,name){
   for(const k of maps)if(o[k]!==undefined){
    insist(dict(o[k]),'invalid '+k+' in '+name)
@@ -57,8 +58,8 @@ export async function compose(path){
    return
   }
   const f=JSON.parse(data)
-  if(dict(f)&&[QUERY_PROFILE,COMMAND_PROFILE,VIEW_PROFILE,SUBSCRIPTION_PROFILE].includes(f.schema)){
-   const target=f.schema===QUERY_PROFILE?queryProfiles:f.schema===COMMAND_PROFILE?commandProfiles:f.schema===VIEW_PROFILE?viewProfiles:subscriptionProfiles
+  if(dict(f)&&[QUERY_PROFILE,COMMAND_PROFILE,VIEW_PROFILE,SUBSCRIPTION_PROFILE,MEDIA_PROFILE].includes(f.schema)){
+   const target=f.schema===QUERY_PROFILE?queryProfiles:f.schema===COMMAND_PROFILE?commandProfiles:f.schema===VIEW_PROFILE?viewProfiles:f.schema===SUBSCRIPTION_PROFILE?subscriptionProfiles:mediaProfiles
    target.push({source:f,path:r,sha256:entry.sha256})
    seen.set(actual,entry.sha256);rows.push({path:r,sha256:entry.sha256})
    return
@@ -72,5 +73,5 @@ export async function compose(path){
  const app={schema:'pac.app/v1',title:cfg.title,description:cfg.description,
   machine:{schema:'pac.machine/v1',id:cfg.id,initial:cfg.initial,states:parts.states,terminal:cfg.terminal,edges:parts.edges},
   roles:parts.roles,services:parts.services,fields:parts.fields,actions:parts.actions}
- return {app,product,agent,operations,fixtures,queryProfiles,commandProfiles,viewProfiles,subscriptionProfiles,designs,provenance:{rootSha256:digest(bytes),imports:rows}}
+ return {app,product,agent,operations,fixtures,queryProfiles,commandProfiles,viewProfiles,subscriptionProfiles,mediaProfiles,designs,provenance:{rootSha256:digest(bytes),imports:rows}}
 }

@@ -1,0 +1,15 @@
+[
+  {
+    "name": "Authorized library access",
+    "steps": [
+      [
+        "viewer",
+        "open_library"
+      ]
+    ],
+    "state": "browsing",
+    "fields": {
+      "library_open": true
+    }
+  }
+]

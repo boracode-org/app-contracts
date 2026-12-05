@@ -1,0 +1,40 @@
+{
+  "video": [
+    {
+      "id": "coral_coast",
+      "library": "fieldlight",
+      "asset": "coral_clip",
+      "title": "Coral Coast",
+      "story": "Amber markers over a midnight blue coast study.",
+      "kind": "Motion study",
+      "published": true
+    },
+    {
+      "id": "mint_orbit",
+      "library": "fieldlight",
+      "asset": "orbit_clip",
+      "title": "Mint Orbit",
+      "story": "A mint signal over a violet experimental loop.",
+      "kind": "Motion study",
+      "published": true
+    },
+    {
+      "id": "unreleased",
+      "library": "fieldlight",
+      "asset": "orbit_clip",
+      "title": "Unreleased Study",
+      "story": "This item is not published.",
+      "kind": "Motion study",
+      "published": false
+    },
+    {
+      "id": "mint_orbit",
+      "library": "secondary",
+      "asset": "coral_clip",
+      "title": "Different Library",
+      "story": "The same record ID is separate in another library.",
+      "kind": "Motion study",
+      "published": true
+    }
+  ]
+}

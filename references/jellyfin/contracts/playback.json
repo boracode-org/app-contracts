@@ -1,0 +1,18 @@
+{
+  "schema": "pac.media-profile/v1",
+  "id": "feature_playback",
+  "catalog": {
+    "query": "viewable_titles",
+    "id": "id",
+    "asset": "asset"
+  },
+  "roles": [
+    "viewer"
+  ],
+  "delivery": {
+    "portable": "webm_vp8_opus",
+    "fallback": "webm_vp8_opus",
+    "maxDurationMs": 15000,
+    "maxBytes": 4194304
+  }
+}

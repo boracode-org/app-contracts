@@ -1,0 +1,13 @@
+{
+  "profile": "synthetic_only",
+  "agentExecution": "off",
+  "effects": {
+    "open_library": {
+      "service": "library",
+      "roles": [
+        "viewer"
+      ],
+      "data": "synthetic"
+    }
+  }
+}

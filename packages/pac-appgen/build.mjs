@@ -11,6 +11,7 @@ import {compileApp} from './compile.mjs'
 import {composeQueryProfiles, mergeQueryOpenAPI} from './query-composition.mjs'
 import {composeCommandProfiles, mergeCommandOpenAPI} from './command-compile.mjs'
 import {compileSubscriptions,mergeSubscriptionOpenAPI} from './subscription-compile.mjs'
+import {compileMedia,mergeMediaOpenAPI} from './media-compile.mjs'
 import {compileView} from './view-compile.mjs'
 const here=fileURLToPath(new URL('./',import.meta.url))
 const [source='examples/commerce-checkout/product.pac.json',scenario='examples/commerce-checkout/scenarios.json',output='dist/shop']=process.argv.slice(2)
@@ -33,11 +34,16 @@ if(subscriptions){
  artifacts['subscription-plan.json']=subscriptions.bytes
  composition.provenance.subscriptionProfiles=subscriptions.profiles
 }
+const media=compileMedia(composition.mediaProfiles,query)
+if(media){
+ artifacts['media-plan.json']=media.bytes
+ composition.provenance.mediaProfiles=media.profiles
+}
 const allView=[]
 for(const leaf of composition.viewProfiles??[]){
  const design=composition.designs.find(d=>d.path===leaf.source.design)
  if(!design)throw Error('Invalid product view: unresolved DESIGN.md pin')
- allView.push(await compileView([leaf],[design],query,command,surface,subscriptions))
+ allView.push(await compileView([leaf],[design],query,command,surface,subscriptions,media))
 }
 if(new Set(allView.map(x=>x.plan.id)).size!==allView.length||allView.length>8||
    new Set(allView.map(x=>x.provenance.design.path)).size!==(composition.designs?.length??0))
@@ -67,8 +73,11 @@ if(command){
  composition.provenance.commandProfiles=command.profiles
 }
 if(subscriptions)artifacts['openapi.json']=mergeSubscriptionOpenAPI(artifacts['openapi.json'],subscriptions)
+if(media)artifacts['openapi.json']=mergeMediaOpenAPI(artifacts['openapi.json'],media)
 if(view){Object.assign(artifacts,view.files);composition.provenance.viewProfile=view.provenance}
 await mkdir(out,{recursive:true})
+if(media)for(const name of ['media-host.mjs','media-storage.mjs','media-ffmpeg.mjs'])
+ await copyFile(join(here,name),join(out,name))
 if(subscriptions)for(const name of ['subscription-host.mjs','subscription-sqlite.mjs'])
  await copyFile(join(here,name),join(out,name))
 if(command)await copyFile(join(here,'command-sqlite.mjs'),join(out,'command-sqlite.mjs'))
@@ -138,4 +147,4 @@ for(const [id,role] of ${JSON.stringify(roleChecks)})test('role denied: '+role+'
  assert.equal(app.dispatch({id:role,role},id,{key:'fixture_000',revision:0,input:{}}).code,'ROLE_DENIED');
  assert.deepEqual(app.read(),before);
 });\n`)
-await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),...(additionalViews.length?{additionalViews:additionalViews.map(v=>({id:v.plan.id,...v.manifest}))}:{}),...(subscriptions?{subscriptionProfile:subscriptions.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(subscriptions?['subscription-plan.json','subscription-host.mjs','subscription-sqlite.mjs']:[]),...additionalViews.flatMap(v=>[v.plan.id+'.html',...Object.keys(v.files).map(f=>v.plan.id+'.'+f)]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')
+await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),...(additionalViews.length?{additionalViews:additionalViews.map(v=>({id:v.plan.id,...v.manifest}))}:{}),...(subscriptions?{subscriptionProfile:subscriptions.manifest}:{}),...(media?{mediaProfile:media.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(media?['media-plan.json','media-host.mjs','media-storage.mjs','media-ffmpeg.mjs']:[]),...(subscriptions?['subscription-plan.json','subscription-host.mjs','subscription-sqlite.mjs']:[]),...additionalViews.flatMap(v=>[v.plan.id+'.html',...Object.keys(v.files).map(f=>v.plan.id+'.'+f)]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')

@@ -8,11 +8,12 @@ import {createApp} from './runtime.mjs'
 const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.url),'utf8'))
 const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
 const compiledManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')):{}
-const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest,additionalViews=[],subscriptionProfile}=compiledManifest
+const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest,additionalViews=[],subscriptionProfile,mediaProfile}=compiledManifest
 const viewContent=new Map()
 if(viewManifest){
- if(viewManifest.schema!=='pac.view-plan/v1'||!queryManifest||!commandManifest||
-  viewManifest.queryPlanSha256!==queryManifest.sha256||viewManifest.commandPlanSha256!==commandManifest.sha256||
+ if(viewManifest.schema!=='pac.view-plan/v1'||!queryManifest||(!commandManifest&&!mediaProfile)||
+  viewManifest.queryPlanSha256!==queryManifest.sha256||viewManifest.commandPlanSha256!==(commandManifest?.sha256??null)||
+  (viewManifest.mediaPlanSha256!=null&&viewManifest.mediaPlanSha256!==mediaProfile?.sha256)||
   ![viewManifest.sha256,viewManifest.themeSha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))throw Error('Invalid generated view binding')
  const staticFiles=[
   ['/', 'index.html','text/html'], ['/pac-view.js','pac-view.js','text/javascript'],
@@ -21,7 +22,8 @@ if(viewManifest){
  ]
  for(const {id,...extra} of additionalViews){
   if(!/^[a-z][a-z0-9_]{0,31}$/.test(id)||extra.schema!==viewManifest.schema||
-    extra.queryPlanSha256!==queryManifest.sha256||extra.commandPlanSha256!==commandManifest.sha256||
+    extra.queryPlanSha256!==queryManifest.sha256||extra.commandPlanSha256!==(commandManifest?.sha256??null)||
+    (extra.mediaPlanSha256!=null&&extra.mediaPlanSha256!==mediaProfile?.sha256)||
     ![extra.sha256,extra.themeSha256].every(x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)))throw Error('Invalid generated secondary view binding')
   staticFiles.push(['/views/'+id,id+'.html','text/html'],['/views/'+id+'/pac.view-theme.css',id+'.pac.view-theme.css','text/css',extra.themeSha256],
    ['/views/'+id+'/pac.view.json',id+'.pac.view.json','application/json',extra.sha256])
@@ -39,6 +41,11 @@ if(enableCommands!==undefined&&(enableCommands!=='synthetic'||!commandManifest||
  throw Error('Entity commands require explicit synthetic enablement and a bound host')
 if((queryDb||queryPrincipals)&&(!queryManifest||!queryDb||!queryPrincipals))
  throw Error('Query host requires a compiled plan, database, and explicit principals')
+const {PAC_MEDIA_STATE:mediaState,PAC_MEDIA_ASSET_ROOT:mediaRoot,PAC_MEDIA_ASSETS:mediaAssets,
+ PAC_MEDIA_CACHE:mediaCache,PAC_MEDIA_FFMPEG:ffmpeg='/usr/bin/ffmpeg',PAC_MEDIA_FFPROBE:ffprobe='/usr/bin/ffprobe'}=process.env
+const enableMedia=!!(mediaRoot||mediaState||mediaAssets||mediaCache)
+if(enableMedia&&(!mediaProfile||!queryDb||!mediaRoot||!mediaState||!mediaAssets||!mediaCache))
+ throw Error('Media host requires a compiled capability and explicitly bound local resources')
 let queryHost
 if(queryManifest){
  const {loadQueryPlan,bindQueryHost}=await import('./query-host.mjs')
@@ -53,10 +60,19 @@ if(queryManifest){
   if(createHash('sha256').update(bytes).digest('hex')!==subscriptionProfile.sha256)throw Error('Subscription plan integrity mismatch')
   subscriptionPlan=JSON.parse(bytes)
  }
+ let mediaPlan
+ if(mediaProfile){
+  if(mediaProfile.schema!=='pac.media-plan/v1'||mediaProfile.queryPlanSha256!==queryManifest.sha256)
+   throw Error('Invalid media manifest')
+  const bytes=readFileSync(new URL('./media-plan.json',import.meta.url))
+  if(createHash('sha256').update(bytes).digest('hex')!==mediaProfile.sha256)throw Error('Media plan integrity mismatch')
+  mediaPlan=JSON.parse(bytes)
+ }
  if(subscriptionMode&&(!subscriptionPlan||!queryDb||!['local','dapr'].includes(subscriptionMode)))throw Error('Invalid subscription host profile')
  if(subscriptionMode==='dapr'&&!process.env.PAC_DAPR_BROKER)throw Error('Missing Dapr broker address')
  if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null,{
   subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
+  ...(enableMedia?{mediaPlan,media:{state:mediaState,assetRoot:mediaRoot,assets:mediaAssets,cacheDirectory:mediaCache,ffmpeg,ffprobe}}:{}),
   ...(subscriptionMode==='dapr'?{broker:process.env.PAC_DAPR_BROKER,brokerToken:process.env.PAC_DAPR_BROKER_TOKEN}:{})
  })
 }
@@ -94,7 +110,11 @@ const server=createServer(async(req,res)=>{
  if(req.method==='GET'&&viewContent.has(req.url)){
   const {type,data}=viewContent.get(req.url)
   return res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
-   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}).end(data)
+   'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}).end(data)
+ }
+ if(mediaProfile&&req.url?.startsWith('/playback/')){
+  if(!queryHost||!enableMedia)return json(503,{ok:false,code:'MEDIA_UNAVAILABLE'})
+  return queryHost.respond(req,res,host)
  }
  if(commandManifest&&req.url?.startsWith('/commands/')){
   if(!queryHost||!enableCommands)return json(503,{ok:false,code:'COMMAND_UNAVAILABLE'})
@@ -156,4 +176,4 @@ server.once('close',()=>{app.close?.();retail?.close();queryHost?.close()})
 const fixturePort=process.env.PAC_QUERY_LISTEN_PORT
 if(fixturePort&&(!queryHost||!/^[1-9][0-9]{3,4}$/.test(fixturePort)||Number(fixturePort)>65535))throw Error('Invalid bound fixture port')
 server.listen(Number(fixturePort??0),'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail?{tokens}:{}),synthetic:true})))
-for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{queryHost?.stopSubscriptions();server.close()})
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{queryHost?.stopSubscriptions();queryHost?.stopMedia();server.close()})

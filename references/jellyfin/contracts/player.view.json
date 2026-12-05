@@ -1,0 +1,76 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "film_library",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "viewer"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 780
+  },
+  "labels": {
+    "brand": "Fieldlight Cinema",
+    "eyebrow": "FILM LIBRARY / ORIGINAL STUDIES",
+    "title": "A short evening at the cinema.",
+    "intro": "Two original motion studies. Pick a film, watch it, and save your place on this profile.",
+    "collection": "The screening room",
+    "detail": "NOW SELECTED",
+    "detailEmpty": "Choose a film",
+    "search": "Find a film",
+    "loading": "Finding what your profile can watch…",
+    "empty": "No films match this view.",
+    "error": "The screening room could not open.",
+    "access": "Enter the screening room",
+    "accessHint": "Use your fixture library key. Your progress belongs only to this profile.",
+    "continue": "Open the film library",
+    "disconnect": "Disconnect",
+    "footer": "Original synthetic footage / PAC reference"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "detail"
+  },
+  "collection": {
+    "query": "viewable_titles",
+    "id": "id",
+    "title": "title",
+    "search": "title",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "kind",
+        "label": "Collection",
+        "format": "badge"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "story",
+        "label": "About this film",
+        "format": "text"
+      }
+    ]
+  },
+  "media": {
+    "profile": "feature_playback",
+    "labels": {
+      "heading": "Film playback",
+      "play": "Play film",
+      "resume": "Resume film",
+      "restart": "Play from the beginning",
+      "save": "Save playback position",
+      "stop": "Close player",
+      "seeking": "Seek playback",
+      "loading": "Preparing your film…",
+      "error": "This film could not play. Check the connection and try again.",
+      "ready": "Saved at",
+      "direct": "Original stream",
+      "transcode": "Converted for this browser",
+      "saved": "Progress saved at",
+      "initial": "Start watching this film."
+    }
+  }
+}
