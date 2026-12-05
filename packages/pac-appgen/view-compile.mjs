@@ -112,12 +112,15 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   if(own(source,'media')){
     const allowedLabels=['heading','play','resume','restart','save','stop','seeking','loading','error','ready','direct','transcode','saved','initial'];
     const spec=source.media;
-    need(shape(spec,['profile','labels'])&&shape(spec.labels,allowedLabels)&&allowedLabels.every(k=>text(spec.labels[k],100)),
+    need(shape(spec,['profile','labels'],['trackLabels'])&&shape(spec.labels,allowedLabels)&&allowedLabels.every(k=>text(spec.labels[k],100)),
       'media labels / profile');
     const profile=mediaCapability?.plan.profiles.find(x=>x.id===spec.profile);
     need(profile&&profile.catalog.query===q.name&&profile.catalog.id===collection.id&&source.roles.every(role=>profile.roles.includes(role)),
       'media view must use the exact typed query and admitted roles');
-    mediaPlan={route:'/playback/'+profile.id,accept:profile.delivery.portable,labels:spec.labels};
+    const trackLabels=spec.trackLabels;
+    need(profile.tracks?shape(trackLabels,['audio','captions','off'])&&Object.values(trackLabels).every(x=>text(x,64)):
+      !own(spec,'trackLabels'),'track controls require authored labels and a compiled track profile');
+    mediaPlan={route:'/playback/'+profile.id,accept:profile.delivery.portable,labels:spec.labels,...(trackLabels?{trackLabels}:{})};
   }
   if(own(source,'action')){
   need(command?.plan,'requires compiled commands for an action view');

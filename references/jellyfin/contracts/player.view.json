@@ -103,6 +103,11 @@
       "transcode": "Converted for this browser",
       "saved": "Progress saved at",
       "initial": "Start watching this film."
+    },
+    "trackLabels": {
+      "audio": "Audio language",
+      "captions": "Captions",
+      "off": "Captions off"
     }
   }
 }

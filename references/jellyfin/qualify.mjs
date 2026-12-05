@@ -37,7 +37,9 @@ for(const item of fixture.clips) {
   'drawbox=x='+m.x+':y='+m.y+':w='+m.w+':h='+m.h+':color='+item.markerColor+':t=fill';
  const path=join(fixtures,item.file), direct=item.video==='vp8';
  run(ffmpeg,['-loglevel','error','-nostdin','-filter_threads','1','-f','lavfi','-i',src,'-f','lavfi','-i',
-  'sine=frequency='+item.toneHz+':sample_rate=48000:duration='+seconds,'-vf',art,'-map','0:v:0','-map','1:a:0',
+  'sine=frequency='+item.toneHz+':sample_rate=48000:duration='+seconds,
+  ...(item.alternateToneHz?['-f','lavfi','-i','sine=frequency='+item.alternateToneHz+':sample_rate=48000:duration='+seconds]:[]),
+  '-vf',art,'-map','0:v:0','-map','1:a:0',...(item.alternateToneHz?['-map','2:a:0']:[]),
   '-c:v',direct?'libvpx':'ffv1',...(direct?['-deadline','realtime','-cpu-used','5','-b:v','440k']:[]),
   '-threads','1','-c:a',direct?'libopus':'pcm_s16le','-pix_fmt','yuv420p','-f',item.format,'-n',path]);
  const measured=measure(path);
@@ -46,6 +48,11 @@ for(const item of fixture.clips) {
  const sha256=hash(readFileSync(path));
  assets[item.asset]={file:item.file,sha256};
  fixtureProof[item.asset]={sha256,probe:measured};
+}
+for(const item of fixture.captions){
+ const bytes=Buffer.from('WEBVTT\n\n'+item.start+' --> '+item.end+'\n'+item.cue+'\n');
+ writeFileSync(join(fixtures,item.file),bytes,{flag:'wx'});
+ assets[item.asset]={file:item.file,sha256:hash(bytes)};
 }
 run(process.execPath,[join(repo,'packages/pac-appgen/build.mjs'),join(here,'app.pac.json'),join(here,'scenarios.json'),out]);
 const manifest=read(join(out,'artifact-manifest.json'));
@@ -262,6 +269,16 @@ async function sampleStream(context,opened,name){
  writeFileSync(file,bytes,{flag:'wx'});
  return {sha256:hash(bytes),probe:measure(file),range:206};
 }
+function actualTone(name){
+ const file=join(work,name+'.webm');
+ const info=JSON.parse(run(ffprobe,['-v','error','-select_streams','a','-show_entries','stream=codec_name','-of','json',file]));
+ assert.equal(info.streams.length,1);
+ const decode=spawnSync(ffmpeg,['-v','error','-nostdin','-ss','0.4','-i',file,'-t','0.5','-ac','1','-ar','8000','-f','s16le','-'],{cwd:work,timeout:6000});
+ assert.equal(decode.status,0);const pcm=decode.stdout;assert(pcm.length>=7900);
+ let edges=0,previous=pcm.readInt16LE(0);
+ for(let i=2;i<pcm.length;i+=2){const n=pcm.readInt16LE(i);if(previous<=0&&n>0)edges++;previous=n;}
+ return Math.round(edges/(pcm.length/16000));
+}
 let host;
 try{
  host=await start();
@@ -300,6 +317,13 @@ try{
  assert(Math.abs(resumed.frame.mediaTime-backward.positionMs/1000)<1,JSON.stringify(resumed.frame));
  await screen(resumedContext,'resumed-phone.png');
  await closePlayer(resumedContext);
+ const trackedId='mint_orbit', trackInput={id:trackedId,accept:'webm_vp8_opus'};
+ const familyDefault=await post('resume',B,{id:trackedId});
+ assert.deepEqual(familyDefault.body.tracks.audio.map(x=>x.id),['original','alternate']);
+ assert.deepEqual(familyDefault.body.tracks.captions.map(x=>x.id),['english_cc']);
+ assert.deepEqual(familyDefault.body.tracks.selected,{audioTrackId:'original',captionTrackId:null});
+ assert.equal((await post('open',B,{...trackInput,audioTrackId:'unknown'})).status,403);
+ assert.equal((await post('open',B,{...trackInput,captionTrackId:'member_notes'})).status,403);
  await select(separate,'Mint Orbit');
  const forced=await play(separate,'Play film','orbit');
  assert.equal(forced.opened.delivery.mode,'transcode');assert.equal(forced.opened.delivery.transcoderStarted,true);
@@ -312,6 +336,39 @@ try{
  assert.equal((await post('resume',B,{id:'coral_coast'})).body.positionMs,0);
  await screen(separate,'transcoded-phone.png');await closePlayer(separate);
  assert.equal((await separate.ctx.request.get(base+forced.opened.path)).status(),403);
+ const originalHz=actualTone('observed-transcode');assert(Math.abs(originalHz-440)<=8,originalHz);
+ await separate.page.getByLabel('Audio language').selectOption('alternate');
+ await separate.page.getByLabel('Captions',{exact:true}).selectOption('english_cc');
+ const alternate=await play(separate,'Play film','orbit');
+ assert.equal(alternate.opened.delivery.encodeJob,2);
+ assert.deepEqual(alternate.opened.selection,{audioTrackId:'alternate',captionTrackId:'english_cc'});
+ const emitted=await sampleStream(separate.ctx,alternate.opened,'observed-alternate');
+ const alternateHz=actualTone('observed-alternate');assert(Math.abs(alternateHz-880)<=8,alternateHz);
+ assert.notEqual(converted.sha256,emitted.sha256);
+ const caption=await separate.ctx.request.get(base+alternate.opened.caption.path);
+ assert.equal(caption.status(),200);assert.match(await caption.text(),/Mint signal online/);
+ assert.equal((await resumedContext.ctx.request.get(base+alternate.opened.caption.path)).status(),403);
+ assert.equal((await separate.ctx.request.get(base+alternate.opened.path+'/captions/member_notes')).status(),403);
+ const video=separate.page.locator('video');
+ await video.evaluate(v=>{v.pause();v.currentTime=.4;});
+ await separate.page.waitForFunction(()=>{const v=document.querySelector('video');return !v.seeking&&v.currentTime<.8&&v.textTracks[0]?.mode==='showing'&&v.textTracks[0].activeCues?.length===0;});
+ await video.evaluate(v=>{v.currentTime=1.6;});
+ await separate.page.waitForFunction(()=>{const v=document.querySelector('video');return !v.seeking&&v.textTracks[0]?.mode==='showing'&&v.textTracks[0].activeCues?.[0]?.text==='Mint signal online.';});
+ await screen(separate,'selected-caption-phone.png');
+ await video.evaluate(v=>{v.currentTime=2.8;});
+ await separate.page.waitForFunction(()=>{const v=document.querySelector('video');return !v.seeking&&v.currentTime>2.5&&v.textTracks[0]?.activeCues?.length===0;});
+ await closePlayer(separate);
+ assert.equal((await separate.ctx.request.get(base+alternate.opened.caption.path)).status(),403);
+ await stop(host);host=await start();
+ const preference=(await post('resume',B,{id:trackedId})).body.tracks.selected;
+ const memberPreference=(await post('resume',A,{id:trackedId})).body.tracks.selected;
+ assert.deepEqual(preference,{audioTrackId:'alternate',captionTrackId:'english_cc'});
+ assert.deepEqual(memberPreference,{audioTrackId:'original',captionTrackId:null});
+ const trackedRestart=await open(B,390);await select(trackedRestart,'Mint Orbit');
+ await trackedRestart.page.getByLabel('Audio language').waitFor();
+ assert.equal(await trackedRestart.page.getByLabel('Audio language').inputValue(),'alternate');
+ assert.equal(await trackedRestart.page.getByLabel('Captions',{exact:true}).inputValue(),'english_cc');
+ assert.deepEqual(trackedRestart.errors,[]);assert.deepEqual(trackedRestart.external,[]);
  // Planted negative controls: fabricated frame or wrong marker cannot satisfy
  // the independent canvas oracle; an actual withheld stream shows visible error.
  assert.throws(()=>checkPresented({...forced.frame,presentedFrames:0},'orbit'),/no presented/);
@@ -330,6 +387,10 @@ try{
   runtimes:{browser:browser.version(),node:process.version,ffmpeg:run(ffmpeg,['-version']).split('\n')[0],ffprobe:run(ffprobe,['-version']).split('\n')[0]},
   fixtures:fixtureProof,
   catalog:catalogResult,
+  tracks:{decodedHz:[originalHz,alternateHz],captionTimeline:fixture.captions[0],
+    actualNativeTextTrack:true,unknownAndRestrictedDeniedBeforeEncode:true,foreignAndStoppedCaptionDenied:true,
+    persistedAfterRestartAndDifferentContext:true,otherProfileDefault:true,
+    selectionMode:'before starting or reopening playback, not streaming track changes'},
   generated:{root:manifest.composition.rootSha256,mediaPlan:manifest.mediaProfile.sha256,
     ui:hash(readFileSync(join(out,'pac-view.js'))),host:hash(readFileSync(join(out,'server.mjs')))},
   direct:{frame:direct.frame,ms:direct.clickToObservedPresentedMs,originalBytes:original,encoderJobs:0},

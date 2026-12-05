@@ -153,3 +153,5 @@ footer{padding:22px 0;border-top:1px solid var(--stroke);margin-top:35px;display
 .catalog-navigation nav [aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .catalog-sort{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .catalog-sort select{max-width:100%;min-width:10rem}
+
+.media-track-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0}.media-track-controls label{display:grid;gap:.25rem;flex:1 1 8rem}.media-track-controls select{max-width:100%}

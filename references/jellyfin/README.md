@@ -24,6 +24,12 @@ The authored catalog declares visible collections, the typed relation to each ti
 
 Keep the player hidden until a frame near the saved position is presented. The [repeat-run evidence](../../evidence/pac-jellyfin-resume-reliability-v0.1.json) records three first-frame failures in the initial release and 20 passing runs after the shared-player fix. Timing is for synthetic loopback use only.
 
+## Alternate audio and timed captions
+
+The authored media profile can bind role-scoped audio and timed-text track IDs for a title. Native generated controls select them before starting or reopening playback, and the chosen tracks persist with the viewer scope after restart. A multitrack source emits one authorized output audio track, never the raw multitrack file. Only the selected WebVTT sidecar is served under the existing playback grant. See the [independent gate](TRACKS-ACCEPTANCE.md) and [Chromium and tone-probe evidence](../../evidence/pac-jellyfin-track-selection-v0.1.json).
+
+    node --test references/jellyfin/track-contract.test.mjs
+
 ## Limits
 
 This is a bounded local playback profile: short admitted synthetic clips, SQLite checkpoints, fixture identities, and prebuffered CPU transcoding, not production adaptive streaming. No stock Jellyfin runtime comparison, native device qualification, HLS, DRM, production identity, or p95 performance is claimed. The input size override is scoped to this authored fixture profile. No full reference or new formal verification claim.

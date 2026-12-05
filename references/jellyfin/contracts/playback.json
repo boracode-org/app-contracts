@@ -15,5 +15,57 @@
     "fallback": "webm_vp8_opus",
     "maxDurationMs": 15000,
     "maxBytes": 4194304
+  },
+  "tracks": {
+    "assets": {
+      "orbit_clip": {
+        "defaultAudio": "original",
+        "audio": [
+          {
+            "id": "original",
+            "language": "en",
+            "label": "English original",
+            "index": 0,
+            "codec": "pcm_s16le",
+            "roles": [
+              "viewer",
+              "family_viewer"
+            ]
+          },
+          {
+            "id": "alternate",
+            "language": "fr",
+            "label": "French alternate",
+            "index": 1,
+            "codec": "pcm_s16le",
+            "roles": [
+              "viewer",
+              "family_viewer"
+            ]
+          }
+        ],
+        "captions": [
+          {
+            "id": "english_cc",
+            "language": "en",
+            "label": "English captions",
+            "asset": "orbit_cc",
+            "roles": [
+              "viewer",
+              "family_viewer"
+            ]
+          },
+          {
+            "id": "member_notes",
+            "language": "en",
+            "label": "Member notes",
+            "asset": "orbit_notes",
+            "roles": [
+              "viewer"
+            ]
+          }
+        ]
+      }
+    }
   }
 }

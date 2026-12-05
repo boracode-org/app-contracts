@@ -8,10 +8,11 @@ async function send(profile,action,key,body,signal,keepalive=false){
   return response.json();
 }
 export function MediaView({profile,token,id}){
-  const labels=profile.labels, video=useRef(null),button=useRef(null), generation=useRef(0),sequence=useRef(0), effect=useRef(null);
+  const labels=profile.labels,trackLabels=profile.trackLabels, video=useRef(null),button=useRef(null), generation=useRef(0),sequence=useRef(0), effect=useRef(null);
   const attached=useRef(null),pendingResume=useRef(null),resumeTimer=useRef(null);
   const [session,setSession]=useState(null),[resume,setResume]=useState(0),[message,setMessage]=useState(''),[problem,setProblem]=useState('');
   const [busy,setBusy]=useState(false),[offset,setOffset]=useState(0),[revealed,setRevealed]=useState(false);
+  const [tracks,setTracks]=useState(null),[choice,setChoice]=useState(null),[tracksReady,setTracksReady]=useState(!trackLabels);
   function releasePendingResume(){clearTimeout(resumeTimer.current);resumeTimer.current=null;pendingResume.current=null;}
   function closeSession(returnFocus=false){
     generation.current++;effect.current?.abort();effect.current=null;releasePendingResume();
@@ -23,7 +24,9 @@ export function MediaView({profile,token,id}){
   useEffect(()=>{
     const controller=new AbortController();
     send(profile,'resume',token,{id},controller.signal).then(data=>{
-      if(!controller.signal.aborted&&Number.isSafeInteger(data.positionMs))setResume(data.positionMs);
+      if(!controller.signal.aborted&&Number.isSafeInteger(data.positionMs)){
+        setResume(data.positionMs);setTracks(data.tracks??null);setChoice(data.tracks?.selected??null);setTracksReady(true);
+      }
     }).catch(()=>{if(!controller.signal.aborted)setProblem(labels.error);});
     return ()=>{
       controller.abort();effect.current?.abort();releasePendingResume();
@@ -32,17 +35,19 @@ export function MediaView({profile,token,id}){
     };
   },[id,token]);
   async function start(resuming){
-    if(busy)return;
+    if(busy||!tracksReady)return;
     closeSession();
     const g=generation.current, controller=new AbortController();effect.current=controller;
     setBusy(true);setProblem('');setMessage(labels.loading);
     try{
       const element=document.createElement('video');
       if(!element.canPlayType('video/webm; codecs="vp8, opus"'))throw Error('Unusable codec');
-      const next=await send(profile,'open',token,{id,accept:profile.accept},controller.signal);
+      const next=await send(profile,'open',token,{id,accept:profile.accept,...(tracks&&choice?choice:{})},controller.signal);
       if(controller.signal.aborted||generation.current!==g)return;
       if(!/^[a-f0-9]{32}$/.test(next.session)||next.path!=='/playback/file/'+next.session||!['direct','transcode'].includes(next.delivery?.mode))
         throw Error('Invalid media authority');
+      if(next.caption&&(!/^[a-z][a-z0-9_]{0,31}$/.test(next.caption.id)||
+        next.caption.path!==next.path+'/captions/'+next.caption.id))throw Error('Invalid caption authority');
       attached.current=next.session;sequence.current=0;
       setOffset(resuming?next.resumeMs:0);
       setRevealed(!resuming||next.resumeMs===0);setSession({...next,resuming});
@@ -99,10 +104,19 @@ export function MediaView({profile,token,id}){
   return <section className="command media-panel" aria-labelledby="media-heading">
     <h3 id="media-heading">{labels.heading}</h3>
     {!session&&<><p className="helper">{resume?labels.ready+' '+time(resume):labels.initial}</p>
+      {tracks&&choice&&trackLabels&&<div className="media-track-controls">
+        <label>{trackLabels.audio}<select aria-label={trackLabels.audio} value={choice.audioTrackId} disabled={busy}
+          onChange={e=>setChoice({...choice,audioTrackId:e.target.value})}>
+          {tracks.audio.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+        <label>{trackLabels.captions}<select aria-label={trackLabels.captions} value={choice.captionTrackId??''} disabled={busy}
+          onChange={e=>setChoice({...choice,captionTrackId:e.target.value||null})}>
+          <option value="">{trackLabels.off}</option>
+          {tracks.captions.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+      </div>}
       <div className="media-controls">
-        <button ref={button} type="button" className="primary" disabled={busy} onClick={()=>void start(resume>0)}>
+        <button ref={button} type="button" className="primary" disabled={busy||!tracksReady} onClick={()=>void start(resume>0)}>
           {resume?labels.resume:labels.play}</button>
-        {resume>0&&<button type="button" className="secondary" disabled={busy} onClick={()=>void start(false)}>{labels.restart}</button>}
+        {resume>0&&<button type="button" className="secondary" disabled={busy||!tracksReady} onClick={()=>void start(false)}>{labels.restart}</button>}
       </div></>}
     {session&&<>
       <div className="media-show">
@@ -112,7 +126,11 @@ export function MediaView({profile,token,id}){
           onTimeUpdate={e=>setOffset(Math.round(e.currentTarget.currentTime*1000))}
           onSeeked={e=>{setOffset(Math.round(e.currentTarget.currentTime*1000));finishSeek(e.currentTarget);}}
           onEnded={()=>setMessage(labels.ready+' '+time(resume))}
-          onError={playbackError}/>
+          onError={playbackError}>
+          {session.caption&&<track kind="captions" src={session.caption.path}
+            srcLang={session.caption.language} label={session.caption.label} default
+            onLoad={e=>{e.currentTarget.track.mode='showing';}}/>}
+        </video>
       </div>
       <label className="media-seek">{labels.seeking} <input aria-label={labels.seeking} type="range" disabled={!revealed}
         min="0" max={Math.max(0,session.delivery.output.durationMs-160)} step="100"

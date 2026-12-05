@@ -20,11 +20,11 @@
     },
     {
       "path": "contracts/playback.json",
-      "sha256": "1cf89ae7935f63b8881c5cedfff5d09abf25a27eb08895a3ed2e0c5b4e6c3020"
+      "sha256": "aa7d4f28214a28418192026ca49dc9b082bbef878cadd269f04536ec8a9773d5"
     },
     {
       "path": "contracts/player.view.json",
-      "sha256": "98bd1f20b5abc145787421eb4e75a62347963ead7bbc5f29e2bfbd02ba23bbd0"
+      "sha256": "3c7aab09af08a8061f4e682f398300db0966b8285d945eabe780a0b602703610"
     },
     {
       "path": "contracts/DESIGN.md",
