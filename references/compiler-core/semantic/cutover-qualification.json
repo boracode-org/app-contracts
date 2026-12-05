@@ -1,0 +1,46 @@
+{
+  "schema": "pac.machine-compiler-cutover-evidence/v1",
+  "baseCommit": "0a788788a33924a13b5ba369216a9a906abf1454",
+  "tests": {
+    "passed": 141,
+    "skipped": 0,
+    "failed": 0
+  },
+  "differential": {
+    "cases": 158,
+    "timingRoots": 15,
+    "legacyMedianMs": 0.8986,
+    "generatedMedianMs": 2.1858
+  },
+  "referenceBundles": {
+    "eshopondapr": {
+      "files": 23,
+      "inventorySha256": "f00f3ce7ba1949d35b2b0db226faa75f9680065efcfb90b0c6e79f759d5ec21d"
+    },
+    "jellyfin": {
+      "files": 39,
+      "inventorySha256": "8c51979800a6b3ecbe5d6c429a0097603e8c0ad2ba7a92b57848f6fd0ac303aa"
+    },
+    "pac-studio": {
+      "files": 23,
+      "inventorySha256": "56e0f0ccd08a32e7217e16f39713c53ba0b817ee89cf7d96306631f47b591c6a"
+    }
+  },
+  "browserCompiler": {
+    "browser": "151.0.7922.34",
+    "positiveArtifacts": 6,
+    "negative": "NONDETERMINISTIC",
+    "externalRequestsBlocked": true
+  },
+  "studioCliRebuild": true,
+  "studioBrowserRebuild": true,
+  "generatedVectors": 433,
+  "tlcModels": 10,
+  "tlcRejectedTerminalDrift": true,
+  "fullSelfHostQualified": false,
+  "limits": [
+    "Machine phase only. App composition and app target emission remain partially handwritten.",
+    "No production deployment or WASM-host qualification.",
+    "Warm timing of 15 in-process machine compiles; not a whole-app benchmark."
+  ]
+}

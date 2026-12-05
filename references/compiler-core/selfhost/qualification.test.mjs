@@ -41,7 +41,7 @@ test('the actual checkout may report blockers but cannot publish an unverified r
  assert.equal(status.qualified,false);
  assert.deepEqual(status.blockers.map(x=>x.code),codes);
  assert.equal(status.firstRejection,codes[0]);
- assert.ok(status.currentCompiler.remainingHostCode.length>=7);
+ assert.ok(status.currentCompiler.remainingHostCode.length>=6);
  assert.equal(execute('--require-self-hosted').status,1);
  assert.equal(execute('--assume-self-hosted').status,1);
 });

@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {compile as stageZeroMachine} from '../../../packages/pac-compiler/spec.mjs';
+import {compile as stageZeroMachine} from './legacy-spec.mjs';
 import {compose} from '../../../packages/pac-appgen/compose.mjs';
 import {checkFieldWrite} from '../../../packages/pac-appgen/ownership.mjs';
 import {seed} from './host.mjs';
@@ -17,7 +17,8 @@ const work=mkdtempSync(join(process.env.PAC_SEMANTIC_TEST_WORK??tmpdir(),'pac-se
 const modes=0o644;
 function stage(name,artifact){
  const dir=join(work,name);mkdirSync(dir);
- for(const path of ['host.mjs','stage.mjs'])copyFileSync(new URL(path,here),join(dir,path));
+ copyFileSync(new URL('packages/pac-compiler/machine/host.mjs',repo),join(dir,'host.mjs'));
+ copyFileSync(new URL('stage.mjs',here),join(dir,'stage.mjs'));
  writeFileSync(join(dir,'compiler.mjs'),artifact,{mode:modes,flag:'wx'});
  return dir;
 }

@@ -29,8 +29,10 @@ export async function loadBoundedJSON(root,key,cap) {
 export async function verifiedCompiler(repo,lock){
   const expected=['package-lock.json','packages/pac-appgen/build.mjs','packages/pac-appgen/compile.mjs',
     'packages/pac-appgen/compose.mjs','packages/pac-appgen/ownership.mjs','packages/pac-appgen/ownership.generated.json','packages/pac-appgen/policy.mjs','packages/pac-appgen/runtime.mjs',
-    'packages/pac-compiler/package-lock.json','packages/pac-compiler/spec.mjs'];
-  if(!exact(lock,['schema','sourceCommit','entries'])||lock.schema!=='pac.studio-stage-zero-lock/v2'||
+    'packages/pac-compiler/package-lock.json','packages/pac-compiler/spec.mjs',
+    'packages/pac-compiler/machine/host.mjs','packages/pac-compiler/machine/compiler.generated.mjs',
+    'references/compiler-core/semantic/semantic.pac.json'];
+  if(!exact(lock,['schema','sourceCommit','entries'])||lock.schema!=='pac.studio-stage-zero-lock/v3'||
       !/^[a-f0-9]{40}$/.test(lock.sourceCommit)||!exact(lock.entries,expected))
     throw fail('COMPILER_LOCK_INVALID','The compiler lock is not admitted.');
   for(const key of expected){
@@ -48,7 +50,7 @@ export function diagnostic(error,fallback='STUDIO_FAILED',stage){
 // conservative fingerprint. This is stronger than the historical source lock,
 // but is not a hermetic proof of the Node executable or installed dependencies.
 export async function compilerFingerprint(repo) {
-  const files=['package.json','package-lock.json'];
+  const files=['package.json','package-lock.json','references/compiler-core/semantic/semantic.pac.json'];
   async function collect(dir){
     for(const row of (await readdir(resolve(repo,dir),{withFileTypes:true})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){
       if(row.name==='node_modules'||row.name.startsWith('.'))continue;
