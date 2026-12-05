@@ -1,0 +1,472 @@
+{
+  "schema": "pac.compiler-contract/v1",
+  "hostAbi": "pac.semantic-host/v1",
+  "programs": {
+    "compiler": [
+      {
+        "code": "UNSUPPORTED_COMPILER_SCHEMA",
+        "path": "schema",
+        "unless": [
+          "eq",
+          [
+            "get",
+            "input",
+            "schema"
+          ],
+          "pac.compiler-contract/v1"
+        ],
+        "halt": true
+      },
+      {
+        "code": "UNSUPPORTED_HOST_ABI",
+        "path": "hostAbi",
+        "unless": [
+          "eq",
+          [
+            "get",
+            "input",
+            "hostAbi"
+          ],
+          "pac.semantic-host/v1"
+        ],
+        "halt": true
+      }
+    ],
+    "machine": [
+      {
+        "code": "SHAPE",
+        "path": "$",
+        "unless": [
+          "and",
+          [
+            "shape",
+            [
+              "get",
+              "input"
+            ],
+            "schema,id,initial,states,terminal,edges"
+          ],
+          [
+            "eq",
+            [
+              "get",
+              "input",
+              "schema"
+            ],
+            "pac.machine/v1"
+          ]
+        ],
+        "halt": true
+      },
+      {
+        "code": "BAD_ID",
+        "path": "id",
+        "unless": [
+          "identifier",
+          [
+            "get",
+            "input",
+            "id"
+          ]
+        ]
+      },
+      {
+        "code": "BAD_ID",
+        "path": "initial",
+        "unless": [
+          "identifier",
+          [
+            "get",
+            "input",
+            "initial"
+          ]
+        ]
+      },
+      {
+        "code": "BAD_STATE_LIST",
+        "path": "states",
+        "unless": [
+          "identList",
+          [
+            "get",
+            "input",
+            "states"
+          ],
+          1,
+          16,
+          true
+        ]
+      },
+      {
+        "code": "BAD_STATE_LIST",
+        "path": "terminal",
+        "unless": [
+          "identList",
+          [
+            "get",
+            "input",
+            "terminal"
+          ],
+          1,
+          16,
+          true
+        ]
+      },
+      {
+        "code": "BAD_EDGES",
+        "path": "edges",
+        "unless": [
+          "tuples",
+          [
+            "get",
+            "input",
+            "edges"
+          ],
+          1,
+          48,
+          3
+        ],
+        "barrier": true
+      },
+      {
+        "code": "BAD_INITIAL",
+        "path": "initial",
+        "unless": [
+          "and",
+          [
+            "contains",
+            [
+              "get",
+              "input",
+              "states"
+            ],
+            [
+              "get",
+              "input",
+              "initial"
+            ]
+          ],
+          [
+            "not",
+            [
+              "contains",
+              [
+                "get",
+                "input",
+                "terminal"
+              ],
+              [
+                "get",
+                "input",
+                "initial"
+              ]
+            ]
+          ]
+        ]
+      },
+      {
+        "code": "UNKNOWN_TERMINAL",
+        "path": [
+          "join",
+          "terminal.",
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "unless": [
+          "contains",
+          [
+            "get",
+            "input",
+            "states"
+          ],
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "each": [
+          "get",
+          "input",
+          "terminal"
+        ]
+      },
+      {
+        "each": [
+          "get",
+          "input",
+          "edges"
+        ],
+        "checks": [
+          {
+            "code": "UNKNOWN_STATE",
+            "path": [
+              "join",
+              "edges.",
+              [
+                "get",
+                "index"
+              ]
+            ],
+            "unless": [
+              "and",
+              [
+                "contains",
+                [
+                  "get",
+                  "input",
+                  "states"
+                ],
+                [
+                  "get",
+                  "item",
+                  0
+                ]
+              ],
+              [
+                "contains",
+                [
+                  "get",
+                  "input",
+                  "states"
+                ],
+                [
+                  "get",
+                  "item",
+                  2
+                ]
+              ]
+            ]
+          },
+          {
+            "code": "TERMINAL_WRITE",
+            "path": [
+              "join",
+              "edges.",
+              [
+                "get",
+                "index"
+              ]
+            ],
+            "unless": [
+              "not",
+              [
+                "contains",
+                [
+                  "get",
+                  "input",
+                  "terminal"
+                ],
+                [
+                  "get",
+                  "item",
+                  0
+                ]
+              ]
+            ]
+          },
+          {
+            "code": "NONDETERMINISTIC",
+            "path": [
+              "join",
+              "edges.",
+              [
+                "get",
+                "index"
+              ]
+            ],
+            "unless": [
+              "not",
+              [
+                "priorTuple",
+                [
+                  "get",
+                  "input",
+                  "edges"
+                ],
+                [
+                  "get",
+                  "index"
+                ],
+                [
+                  "get",
+                  "item",
+                  0
+                ],
+                [
+                  "get",
+                  "item",
+                  1
+                ]
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "code": "UNREACHABLE",
+        "path": [
+          "join",
+          "states.",
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "unless": [
+          "contains",
+          [
+            "closure",
+            [
+              "get",
+              "input",
+              "edges"
+            ],
+            [
+              "singleton",
+              [
+                "get",
+                "input",
+                "initial"
+              ]
+            ],
+            false
+          ],
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "each": [
+          "get",
+          "input",
+          "states"
+        ]
+      },
+      {
+        "code": "NO_TERMINAL_PATH",
+        "path": [
+          "join",
+          "states.",
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "unless": [
+          "contains",
+          [
+            "closure",
+            [
+              "get",
+              "input",
+              "edges"
+            ],
+            [
+              "get",
+              "input",
+              "terminal"
+            ],
+            true
+          ],
+          [
+            "get",
+            "item"
+          ]
+        ],
+        "each": [
+          "get",
+          "input",
+          "states"
+        ]
+      }
+    ],
+    "write": [
+      {
+        "code": "BAD_INPUT",
+        "path": "$",
+        "unless": [
+          "integerRecord",
+          [
+            "get",
+            "input"
+          ],
+          "writer_service,field_id,owner_service",
+          -1,
+          39
+        ],
+        "halt": true
+      },
+      {
+        "code": "UNKNOWN_ACTION_SERVICE",
+        "path": "writer_service",
+        "unless": [
+          "gte",
+          [
+            "get",
+            "input",
+            "writer_service"
+          ],
+          0
+        ],
+        "halt": true
+      },
+      {
+        "code": "UNKNOWN_STATE_FIELD",
+        "path": "field_id",
+        "unless": [
+          "gte",
+          [
+            "get",
+            "input",
+            "field_id"
+          ],
+          0
+        ],
+        "halt": true
+      },
+      {
+        "code": "UNKNOWN_STATE_OWNER",
+        "path": "owner_service",
+        "unless": [
+          "gte",
+          [
+            "get",
+            "input",
+            "owner_service"
+          ],
+          0
+        ],
+        "halt": true
+      },
+      {
+        "code": "FIELD_WRITE_OWNER_MISMATCH",
+        "path": "writer_service",
+        "unless": [
+          "eq",
+          [
+            "get",
+            "input",
+            "writer_service"
+          ],
+          [
+            "get",
+            "input",
+            "owner_service"
+          ]
+        ]
+      }
+    ]
+  },
+  "normalization": {
+    "machine": {
+      "schema": "keep",
+      "id": "keep",
+      "initial": "keep",
+      "states": "sort",
+      "terminal": "sort",
+      "edges": "sort-tuples"
+    }
+  }
+}
