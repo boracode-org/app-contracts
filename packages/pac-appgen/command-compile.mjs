@@ -206,6 +206,8 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
     }
     const properties=Object.fromEntries(cmd.input.map(f=>[f.name,fieldSchema(f)]));
     if(cmd.collection){
+      const payment=cmd.collection.lifecycle?.payment;
+      if(payment)properties[payment.input]={...properties[payment.input],enum:Object.keys(payment.fixtures).sort(cmp)};
       const snapshot={type:'string',pattern:'^[a-f0-9]{64}$'};
       const row=obj(Object.fromEntries(cmd.project.map(i=>readPlan.entities[cmd.entity].fields[i]).map(f=>[f.name,fieldSchema(f)])));
       const review={ok:{const:true},snapshot,items:{type:'array',maxItems:cmd.collection.limit,items:row},
@@ -223,8 +225,8 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
           if(own(api.paths,path+'/'+kind)||seen.has(operation))throw Error('Collection lifecycle API collision: '+operation);
           seen.add(operation);
         }
-        const inputs=[l.cancel,l.expire,l.accept], results=[...inputs,l.reject];
-        api.paths[path+'/pending']={post:{operationId:cmd.name+'_pending',...protect(roleSet(l.expire,l.accept)),
+        const inputs=[l.cancel,l.expire,l.accept,...(l.payment?[l.payment.yes]:[])], results=[...inputs,l.reject,...(l.payment?[l.payment.no]:[])];
+        api.paths[path+'/pending']={post:{operationId:cmd.name+'_pending',...protect(roleSet(l.expire,l.accept,...(l.payment?[l.payment.yes]:[]))),
           requestBody:{required:true,...payload(obj({limit:{type:'integer',minimum:1,maximum:25}}))},
           responses:{200:{description:'Due authority-scoped work only',...payload(obj({ok:{const:true},items:{type:'array',maxItems:25,items:obj({id:idSchema})}}))},...failures}}};
         api.paths[path+'/resolve']={post:{operationId:cmd.name+'_resolve',...protect(roleSet(...inputs)),

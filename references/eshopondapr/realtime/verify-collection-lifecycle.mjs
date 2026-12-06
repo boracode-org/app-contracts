@@ -10,7 +10,7 @@ assert(generated&&jar,'usage: verify-collection-lifecycle.mjs GENERATED_DIR TLA2
 const plan=JSON.parse(readFileSync(join(generated,'command-plan.json')));
 const command=plan.commands.find(c=>c.name==='submit_reviewed_basket');
 const results=[];
-for(const [fault,violates] of [['none',null],['late_cancel','DeadlineWinner'],['partial_hold','AtomicHold'],['double_hold','AtomicHold']]){
+for(const [fault,violates] of [['none',null],['late_cancel','DeadlineWinner'],['partial_hold','AtomicHold'],['double_hold','AtomicHold'],...(command.collection.lifecycle.payment?[['early_pay','AtomicHold'],['lost_release','AtomicHold']]:[])]){
   const work=mkdtempSync(join(tmpdir(),'pac-checkout-tlc-'));
   const {name,artifacts}=collectionLifecycleModel(command,{fault});
   for(const [file,bytes] of Object.entries(artifacts)){

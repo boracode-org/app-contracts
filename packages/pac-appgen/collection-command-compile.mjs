@@ -41,7 +41,7 @@ export function compileCollectionCommand(name,cmd,query,app,path){
   let lifecycle=null;
   if(own(cmd,'lifecycle')){
     const l=cmd.lifecycle;
-    need(shape(l,['submit','cancel','expire','reserve']),'lifecycle shape');
+    need(shape(l,['submit','cancel','expire','reserve'],['dispatch','payment']),'lifecycle shape');
     const action=(name,from)=>{
       const edges=app.machine.edges.filter(e=>e[1]===name), spec=own(app.actions,name)?app.actions[name]:null;
       need(identifier(name)&&edges.length===1&&spec&&(!from||edges[0][0]===from)&&identifier(spec.emit)&&(!from||Object.keys(spec.input).length===0&&spec.checks.length===0&&Object.keys(spec.set).length===0),'unbound lifecycle action');
@@ -67,7 +67,33 @@ export function compileCollectionCommand(name,cmd,query,app,path){
       accept.roles.every(r=>target.access[r].read.includes(available)), 'invalid available inventory field');
     need([submit,cancel,expire,accept,reject].every(x=>x.roles.length>0)&&
       new Set([cancel.name,expire.name,accept.name,reject.name]).size===4,'ambiguous lifecycle');
-    lifecycle={submit,cancel,expire,accept,reject,stock,key:l.reserve.key,quantity:l.reserve.quantity,available};
+    const phases=[submit.to,expire.to,accept.to,cancel.to,reject.to];
+    need(new Set(phases.slice(0,3)).size===3&&phases.slice(3).every(x=>!phases.slice(0,3).includes(x)),'non-progressing lifecycle');
+    let dispatch,payment;
+    if(own(l,'dispatch')){
+      const d=l.dispatch;
+      need(shape(d,['driver','batch'])&&d.driver==='dapr_signal'&&Number.isInteger(d.batch)&&d.batch>=1&&d.batch<=8,
+        'bounded Dapr dispatch');
+      dispatch={...d};
+    }
+    if(own(l,'payment')){
+      const p=l.payment;
+      need(shape(p,['adapter','accept','reject','input','fixtures'])&&p.adapter==='synthetic'&&input.some(f=>f.name===p.input&&f.type==='id'),
+        'synthetic payment binding');
+      const yes=action(p.accept,accept.to),no=action(p.reject,accept.to);
+      need(same(yes.roles,no.roles)&&yes.roles.length>0&&
+        yes.roles.every(r=>![...roles,...expire.roles,...accept.roles].includes(r)&&own(target.access,r)&&target.access[r].read.includes(available))&&
+        !phases.slice(0,3).includes(yes.to)&&!phases.slice(0,3).includes(no.to)&&yes.to!==no.to&&
+        ![cancel.to,reject.to].includes(yes.to)&&new Set([cancel.name,expire.name,accept.name,reject.name,yes.name,no.name]).size===6,
+        'payment must use an independent service and terminal fixture outcomes');
+      const fixtures=p.fixtures;
+      need(object(fixtures)&&Object.keys(fixtures).length>=2&&Object.keys(fixtures).length<=8&&
+        Object.keys(fixtures).every(k=>identifier(k)&&['accept','reject'].includes(fixtures[k]))&&
+        new Set(Object.values(fixtures)).size===2,'explicit accept/reject fixtures required');
+      payment={adapter:p.adapter,yes,no,input:p.input,fixtures};
+    }
+    lifecycle={submit,cancel,expire,accept,reject,stock,key:l.reserve.key,quantity:l.reserve.quantity,available,
+      ...(dispatch?{dispatch}:{}),...(payment?{payment}:{})};
   }
   return {name,entity,owner,roles,input,set:[{at}],project:c.fields.map(slot).sort((a,b)=>a-b),
     collection:{active:{at,op:c.active.op,value:c.active.value},consume:c.consume,limit:c.limit,total,effect:cmd.effect,...(lifecycle?{lifecycle}:{})},

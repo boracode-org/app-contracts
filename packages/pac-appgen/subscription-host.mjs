@@ -68,7 +68,15 @@ export function bindSubscriptions(plan,path,query,authenticate,config) {
     const event='id: '+cursor+'\nevent: projection\ndata: '+JSON.stringify({mode,data})+'\n\n';
     if(Buffer.byteLength(event)>lineLimit||!c.res.write(event))closeClient(c);
   }
-  const onSignal=()=>{for(const c of clients)try{deliver(c);}catch{closeClient(c);}};
+  function processDue(){
+    if(!alive||!broker.isReady()||!config.dispatchDue)return;
+    try{if(config.dispatchDue())void drain();}
+    catch{/* Committed stages remain durable and will be reconciled on the next heartbeat. */}
+  }
+  const onSignal=()=>{
+    for(const c of clients)try{deliver(c);}catch{closeClient(c);}
+    processDue();
+  };
   broker.onSignal(onSignal);
   broker.onDisconnect(()=>{for(const c of clients)closeClient(c);});
   const heartbeat=setInterval(()=>{
@@ -77,6 +85,7 @@ export function bindSubscriptions(plan,path,query,authenticate,config) {
         c.res.write('event: revoked\ndata: {}\n\n');closeClient(c);
       }else if(!c.res.write(': keepalive\n\n'))closeClient(c);
     }catch{closeClient(c);}
+    processDue();
   },5000);
   heartbeat.unref?.();
   setImmediate(()=>void drain());

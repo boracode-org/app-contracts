@@ -215,6 +215,20 @@
           "key": "item_id",
           "quantity": "units",
           "available": "on_hand"
+        },
+        "dispatch": {
+          "driver": "dapr_signal",
+          "batch": 4
+        },
+        "payment": {
+          "adapter": "synthetic",
+          "accept": "payment_succeeded",
+          "reject": "payment_failed",
+          "input": "payment_fixture",
+          "fixtures": {
+            "fixture_accept": "accept",
+            "fixture_decline": "reject"
+          }
         }
       }
     }

@@ -90,7 +90,9 @@ const principals={
  shop:[principal('mina_fixture','buyer','north'),principal('warehouse_fixture','fulfillment_operator','north'),
    principal('qualification_desk','payment_service','north'),principal('another_buyer','buyer','north'),
    principal('mina_fixture','buyer','south'),principal('other_desk','fulfillment_operator','north'),
-   principal('warehouse_fixture','fulfillment_operator','south'),principal('checkout_neighbor','buyer','north')],
+   principal('warehouse_fixture','fulfillment_operator','south'),principal('checkout_neighbor','buyer','north'),
+   principal('dispatch_clock','clock_service','north'),principal('dispatch_catalog','catalog_service','north'),
+   principal('dispatch_payment','payment_service','north')],
  appointment:[principal('patient_fixture','patient','willow'),principal('clinic_fixture','clinic_staff','willow'),
    principal('patient_fixture','patient','other')]
 };
@@ -130,7 +132,7 @@ async function host(f){
   const me=await start(f.kind+'-host',process.execPath,[join(f.out,'server.mjs')],{
     PAC_QUERY_DB:f.store,PAC_QUERY_PRINCIPALS:JSON.stringify(f.users),PAC_ENABLE_ENTITY_COMMANDS:'synthetic',
     PAC_QUERY_LISTEN_PORT:String(f.port),PAC_QUERY_REVOCATIONS:f.revocations,PAC_CURSOR_KEY:f.appKey,
-    PAC_SUBSCRIPTION_PROFILE:mode,...(mode==='dapr'?{PAC_DAPR_BROKER:brokerBase,PAC_DAPR_BROKER_TOKEN:brokerKey}:{})
+    PAC_SUBSCRIPTION_PROFILE:mode,...(f.workerBindings?{PAC_COLLECTION_WORKERS:JSON.stringify(f.workerBindings)}:{}),...(mode==='dapr'?{PAC_DAPR_BROKER:brokerBase,PAC_DAPR_BROKER_TOKEN:brokerKey}:{})
   },out=>{try{return JSON.parse(out.split('\n')[0]).port;}catch{ return null; }});
   assert.equal(me.value,f.port);f.child=me.child;
 }
@@ -312,7 +314,7 @@ async function checkoutRun(f){
     await retry.waitFor();
     assert.deepEqual(await read(buyer),before);
     assert.deepEqual(counts(),beforeCounts);
-    await keypress(retry,context.p);
+    await until(()=>retry.isEnabled()); await keypress(retry,context.p);
     await until(()=>interceptedReceipt);
     await ui.getByRole('alert').waitFor();
     assert.equal((await read(buyer)).items.length,0);
@@ -320,7 +322,7 @@ async function checkoutRun(f){
     await stop(f.child);await host(f);
     const newer=await add(target._pac_revision+2,'checkout_newer_basket');
     const received=context.p.waitForResponse(r=>r.url()===f.base+route&&r.status()===202);
-    await keypress(retry,context.p);
+    await until(()=>retry.isEnabled()); await keypress(retry,context.p);
     assert.deepEqual(await (await received).json(),interceptedReceipt);
     await ui.getByText('Order submitted. Payment pending.',{exact:true}).waitFor();
     assert.deepEqual(seen,[seen[0],seen[0],seen[0]]);
@@ -362,6 +364,77 @@ async function checkoutRun(f){
       cancellation:{buyerKeyboardFlow:true,sameTenantOtherBuyerDenied:true,otherTenantDenied:true,lostReplyReplayAfterRestart:true,
         durableSteps:1,holds:0,statusCopy:'Order cancelled. No payment taken.'}};
   } finally {db.close();if(context)await clean(context);}
+}
+async function automaticCheckoutRun(f){
+  assert.equal(mode,'dapr');
+  const route='/commands/submit_reviewed_basket',buyer=f.users[7],clock=f.users[8],catalog=f.users[9],pay=f.users[10];
+  const db=new DatabaseSync(f.store),enc=x=>Buffer.from(x,'utf16le').swap16(),tenant=enc('north');
+  const s1=enc('paging_1'),s2=enc('paging_2'),s3=enc('paging_3');
+  const select=db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?');
+  const status=db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?');
+  const receipts=db.prepare('SELECT count(*) AS n FROM pac_q_collection_steps WHERE id=?');
+  const holds=db.prepare('SELECT units,status FROM pac_q_collection_holds WHERE id=?');
+  const settlement=db.prepare('SELECT status FROM pac_q_collection_payment WHERE id=?');
+  const sessions=[];
+  try {
+    for(const [sku,n] of [[s1,1],[s2,2],[s3,2]]){
+      assert.equal(db.prepare('UPDATE pac_q_data_product SET on_hand=? WHERE store=? AND sku=?').run(n,tenant,sku).changes,1);
+    }
+    for(const [label,sku,paymentFixture] of [
+      ['cancelled',s2,'fixture_accept'],['short',s1,'fixture_accept'],
+      ['paid',s2,'fixture_accept'],['declined',s3,'fixture_decline']
+    ]){
+      for(const i of [1,2])db.prepare('INSERT INTO pac_q_data_basket_line (id,buyer_id,store,item_id,units,unit_price) VALUES (?,?,?,?,?,?)')
+        .run(enc('automatic_'+label+i),enc(buyer.id),tenant,sku,1,i===1?799:999);
+      const reviewed=await post(f,route+'/revision',buyer,{});
+      assert.equal(reviewed.body.total,1798);
+      const checkout=await post(f,route,buyer,{snapshot:reviewed.body.snapshot,key:'auto_checkout_'+label,
+        input:{shipping_reference:'fixture_shipping',payment_fixture:paymentFixture}});
+      assert.equal(checkout.status,202);
+      sessions.push(checkout.body.id);
+      if(label==='cancelled')assert.equal((await post(f,route+'/resolve',buyer,{id:checkout.body.id,decision:'buyer_cancel'})).status,200);
+    }
+    const [cancelled,short,paid,declined]=sessions;
+    assert.deepEqual(sessions.map(id=>status.get(id).state),['cancelled','submitted','submitted','submitted']);
+    await stop(f.child);
+    // Advance only the synthetic fixture while the application is down; no manual service API runs.
+    for(const id of sessions)assert.equal(db.prepare('UPDATE pac_q_collection_outbox SET due_at=? WHERE id=?').run(Date.now()-1,id).changes,1);
+    const revoked=JSON.parse(readFileSync(f.revocations,'utf8'));
+    const payHash=createHash('sha256').update(Buffer.from(pay.token,'hex')).digest('hex');
+    writeFileSync(f.revocations,JSON.stringify([...revoked,payHash]));
+    const binding={command:'submit_reviewed_basket',tenant:'north',workers:{expire:clock.id,reserve:catalog.id,payment:pay.id}};
+    f.workerBindings=[{...binding,workers:{...binding.workers,expire:buyer.id}}];
+    await assert.rejects(host(f),/Invalid Dapr collection worker binding/);
+    f.workerBindings=[binding];
+    await stop(dapr.child);
+    await host(f);
+    await sleep(5200);
+    assert.deepEqual(sessions.map(id=>status.get(id).state),['cancelled','submitted','submitted','submitted']);
+    await startDapr();
+    await until(()=>status.get(short).state==='cancelled'&&status.get(paid).state==='validated'&&status.get(declined).state==='validated',14000);
+    assert.deepEqual(sessions.map(id=>settlement.get(id)?.status),[undefined,undefined,'queued','queued']);
+    assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,2,2]);
+    assert.deepEqual(holds.all(short),[]);assert.deepEqual(holds.all(cancelled),[]);
+    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,0]);
+    await stop(f.child);
+    // Original worker identity and durable state are reused after explicit synthetic unrevocation.
+    writeFileSync(f.revocations,JSON.stringify(revoked));
+    await host(f);
+    await until(()=>status.get(paid).state==='paid'&&settlement.get(declined)?.status==='declined',14000);
+    assert.deepEqual(sessions.map(id=>status.get(id).state),['cancelled','cancelled','paid','cancelled']);
+    assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,3,3]);
+    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,2]);
+    assert.deepEqual([{...holds.get(paid)},{...holds.get(declined)}],[{units:2,status:'committed'},{units:2,status:'released'}]);
+    const head=watermark(f);
+    await injectHint(head.epoch,head.head);await injectHint(head.epoch,head.head);
+    await sleep(400);
+    assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,3,3]);
+    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,2]);
+    return {automatic:true,fixtureDeadlineAdvancedWhileOffline:true,roleRevocationPreventedSettlement:true,
+      unavailableBrokerFailedClosedThenRecovered:true,wrongRoleBindingRefused:true,
+      resumedAcrossTwoGeneratedHostStarts:true,perOrderTransitions:[1,2,3,3],duplicateHintsDidNotRepeatHoldsOrPayment:true,
+      cancelledAndShortOrdersNeverEnteredPayment:true,syntheticDeclineRestoredStock:true,realPayment:false};
+  }finally{db.close();}
 }
 async function shopRun(f){
   const [client,worker,,other,cross,wrongDesk,wrongTenant]=f.users;
@@ -556,6 +629,7 @@ try{
   evidence.browser.basket=await basketRun(shop);
   evidence.browser.shop=await shopRun(shop);
   evidence.browser.checkout=await checkoutRun(shop);
+  if(mode==='dapr')evidence.checkoutDispatch=await automaticCheckoutRun(shop);
   evidence.browser.appointment=await appointmentRun(app);
   capture(mode+'-qualification.json',evidence);
   console.log(JSON.stringify(evidence,null,2));

@@ -1,0 +1,117 @@
+{
+  "schema": "pac.checkout-dispatch-evidence/v1",
+  "testedParent": "75d852fb6a95f490ac1f208522e25fbe19bafcdf",
+  "engine": "Dapr Embedded v1.17.2 signal plus bounded reconciliation heartbeat; SQLite authoritative checkout",
+  "proof": {
+    "chromium": "151.0.7922.34",
+    "browserCancellationRegression": {
+      "buyerKeyboardFlow": true,
+      "sameTenantOtherBuyerDenied": true,
+      "otherTenantDenied": true,
+      "lostReplyReplayAfterRestart": true,
+      "durableSteps": 1,
+      "holds": 0,
+      "statusCopy": "Order cancelled. No payment taken."
+    },
+    "dispatch": {
+      "automatic": true,
+      "fixtureDeadlineAdvancedWhileOffline": true,
+      "roleRevocationPreventedSettlement": true,
+      "unavailableBrokerFailedClosedThenRecovered": true,
+      "wrongRoleBindingRefused": true,
+      "resumedAcrossTwoGeneratedHostStarts": true,
+      "perOrderTransitions": [
+        1,
+        2,
+        3,
+        3
+      ],
+      "duplicateHintsDidNotRepeatHoldsOrPayment": true,
+      "cancelledAndShortOrdersNeverEnteredPayment": true,
+      "syntheticDeclineRestoredStock": true,
+      "realPayment": false
+    },
+    "clinicProjectionRegression": true,
+    "contract": {
+      "root": "336d7fe326f321f44b64ac3cd9f17e2db06c48876530207c8f427374eb235c4a",
+      "imports": 11,
+      "subscriptions": "857afc3a690c08884af17f1e4881dc9ff1603a6d0300dcec10861753b8464d20",
+      "compiled": [
+        [
+          "pac-view.js",
+          "2908a9360fc99ea2568cc47263283eaaac6ad9c82396c9a3be4d138b583e3907"
+        ],
+        [
+          "query-host.mjs",
+          "33b3bfa1618f920104a414138bce9b518a8250d372442bbcd04c5800491cb281"
+        ],
+        [
+          "subscription-host.mjs",
+          "c51daad92155bc0ddbe583198fc1d3c50711d05be1d118dd0e4cbaebc11fe967"
+        ],
+        [
+          "subscription-sqlite.mjs",
+          "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+        ],
+        [
+          "server.mjs",
+          "24bc5a210a6489138bcdaeef2612ebd1edc23a04a9a820e6fb4af49f1727fbd4"
+        ],
+        [
+          "command-sqlite.mjs",
+          "52eef7480fc8053a7cd2ee6ff1823003e49e133262c4df202c504e84ecb8d68e"
+        ]
+      ]
+    },
+    "orderLabels": [
+      "buyer_cancelled",
+      "stock_short",
+      "fixture_paid",
+      "fixture_declined"
+    ],
+    "repositoryTests": 45,
+    "referenceTests": 3,
+    "settlementRollbackTest": "SQLite abort at payment finalization leaves queued payment, held stock, unchanged balance and no final step; authorized retry succeeds",
+    "tlc": {
+      "scope": "Committed-state bounded model only; no storage, adapter, or liveness refinement",
+      "results": [
+        {
+          "fault": "none",
+          "violates": null,
+          "observed": true
+        },
+        {
+          "fault": "late_cancel",
+          "violates": "DeadlineWinner",
+          "observed": true
+        },
+        {
+          "fault": "partial_hold",
+          "violates": "AtomicHold",
+          "observed": true
+        },
+        {
+          "fault": "double_hold",
+          "violates": "AtomicHold",
+          "observed": true
+        },
+        {
+          "fault": "early_pay",
+          "violates": "AtomicHold",
+          "observed": true
+        },
+        {
+          "fault": "lost_release",
+          "violates": "AtomicHold",
+          "observed": true
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "synthetic fixture deadlines advanced while stopped, not a measured production clock SLA",
+    "no external payment calls",
+    "single SQLite authority; no distributed broker or Dapr Jobs assert",
+    "no upgrade migration or frontend integration with paid/fulfillment history"
+  ]
+}

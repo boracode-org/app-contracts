@@ -46,6 +46,9 @@ const {PAC_MEDIA_STATE:mediaState,PAC_MEDIA_ASSET_ROOT:mediaRoot,PAC_MEDIA_ASSET
 const enableMedia=!!(mediaRoot||mediaState||mediaAssets||mediaCache)
 if(enableMedia&&(!mediaProfile||!queryDb||!mediaRoot||!mediaState||!mediaAssets||!mediaCache))
  throw Error('Media host requires a compiled capability and explicitly bound local resources')
+const collectionWorkers=process.env.PAC_COLLECTION_WORKERS
+if(collectionWorkers!==undefined&&(!queryDb||!enableCommands||subscriptionMode!=='dapr'))
+ throw Error('Collection worker requires a synthetic entity host and explicit Dapr adapter')
 let queryHost
 if(queryManifest){
  const {loadQueryPlan,bindQueryHost}=await import('./query-host.mjs')
@@ -71,7 +74,7 @@ if(queryManifest){
  if(subscriptionMode&&(!subscriptionPlan||!queryDb||!['local','dapr'].includes(subscriptionMode)))throw Error('Invalid subscription host profile')
  if(subscriptionMode==='dapr'&&!process.env.PAC_DAPR_BROKER)throw Error('Missing Dapr broker address')
  if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null,{
-  subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
+  collectionWorkers,subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
   ...(enableMedia?{mediaPlan,media:{state:mediaState,assetRoot:mediaRoot,assets:mediaAssets,cacheDirectory:mediaCache,ffmpeg,ffprobe}}:{}),
   ...(subscriptionMode==='dapr'?{broker:process.env.PAC_DAPR_BROKER,brokerToken:process.env.PAC_DAPR_BROKER_TOKEN}:{})
  })

@@ -15,6 +15,7 @@ const principals={
   other:{id:'other_buyer',role:'buyer',tenant:'north'},
   clock:{id:'order_clock',role:'clock_service',tenant:'north'},
   catalog:{id:'stock_worker',role:'catalog_service',tenant:'north'},
+  payment:{id:'fixture_payer',role:'payment_service',tenant:'north'},
   south:{id:'order_clock',role:'clock_service',tenant:'south'}
 };
 test('generated collection executor enforces deadline winner and reserves grouped demand all or none',async(t)=>{
@@ -23,7 +24,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
   assert.equal(build.status,0,build.stderr);
   const api=parse(join(out,'openapi.json'));
   assert.deepEqual(api.paths['/commands/submit_reviewed_basket/resolve'].post['x-pac-decision-roles'],
-    {buyer_cancel:['buyer'],expire_grace_period:['clock_service'],stock_confirmed:['catalog_service']});
+    {buyer_cancel:['buyer'],expire_grace_period:['clock_service'],stock_confirmed:['catalog_service'],payment_succeeded:['payment_service']});
   const {createSQLiteCommandFixture,createSQLiteCommandEngine}=await import(pathToFileURL(join(out,'command-sqlite.mjs')));
   const {createCommandFetchHandler}=await import(pathToFileURL(join(out,'query-http.mjs')));
   const q=parse(join(out,'query-plan.json')),c=parse(join(out,'command-plan.json'));
@@ -33,6 +34,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
     {name:'cancel',stock:[2],cancel:true},
     {name:'same_sku_short',stock:[1]},
     {name:'same_sku_exact',stock:[2]},
+    {name:'synthetic_decline',stock:[2,1],decline:true},
     {name:'multi_short_rollback',stock:[2,0]},
     {name:'multi_failure_then_exact',stock:[2,1],fail:true}
   ]) {
@@ -54,15 +56,17 @@ test('generated collection executor enforces deadline winner and reserves groupe
     const stock=()=>refs.map(p=>db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?').get(enc('north'),enc(p.sku)).on_hand);
     const holds=()=>db.prepare('SELECT units FROM pac_q_collection_holds ORDER BY sku').all().map(x=>x.units);
     const steps=()=>db.prepare('SELECT count(*) AS n FROM pac_q_collection_steps').get().n;
+    const payment=()=>db.prepare('SELECT status FROM pac_q_collection_payment').get()?.status;
     try{
       const review=await call('/revision',{});
-      const order=await call('',{snapshot:review.body.snapshot,key:'checkout_request',input:{shipping_reference:'ship_fixture',payment_fixture:'pay_fixture'}});
+      const order=await call('',{snapshot:review.body.snapshot,key:'checkout_request',input:{shipping_reference:'ship_fixture',payment_fixture:fixture.decline?'fixture_decline':'fixture_accept'}});
       assert.equal(order.status,202);const {id,effect}=order.body;
       const act=(decision,role)=>call('/resolve',{id,decision},role);
       assert.equal((await act('buyer_cancel','other')).status,403);
       assert.equal((await act('expire_grace_period','south')).status,403);
       assert.equal((await act('expire_grace_period','buyer')).status,403);
       assert.equal((await act('stock_rejected','catalog')).status,400);
+      assert.equal((await act('payment_succeeded','payment')).status,409);
       assert.deepEqual((await call('/pending',{limit:10},'clock')).body.items,[]);
       assert.equal((await act('expire_grace_period','clock')).status,409);
       t.mock.timers.setTime(effect.dueAt-(fixture.cancel?1:0));
@@ -73,7 +77,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
         t.mock.timers.setTime(effect.dueAt);
         assert.deepEqual(await act('buyer_cancel','buyer'),cancelled);
         assert.equal((await act('expire_grace_period','clock')).status,409);
-        assert.deepEqual(stock(),fixture.stock);assert.deepEqual(holds(),[]);assert.equal(steps(),1);
+        assert.deepEqual(stock(),fixture.stock);assert.deepEqual(holds(),[]);assert.equal(steps(),1);assert.equal(payment(),undefined);
         continue;
       }
       assert.equal((await act('buyer_cancel','buyer')).status,409);
@@ -101,6 +105,27 @@ test('generated collection executor enforces deadline winner and reserves groupe
       assert.equal((await act('buyer_cancel','buyer')).status,409);
       assert.deepEqual((await call('/pending',{limit:10},'catalog')).body.items,[]);
       assert.equal(db.prepare('SELECT count(*) n FROM pac_q_collection_outbox').get().n,1);
+      assert.equal(payment(),success?'queued':undefined);
+      assert.equal((await act('payment_succeeded','catalog')).status,403);
+      if(fixture.decline){
+        db.exec("CREATE TRIGGER fixture_abort_decline BEFORE UPDATE ON pac_q_collection_payment BEGIN SELECT RAISE(ABORT,'fixture payment finalization failure'); END");
+        await assert.rejects(act('payment_succeeded','payment'),/fixture payment finalization failure/);
+        assert.equal(payment(),'queued');assert.equal(steps(),2);
+        assert.deepEqual(stock(),fixture.stock.map((n,i)=>n-(i===0?2:1)));
+        assert.deepEqual(db.prepare('SELECT DISTINCT status FROM pac_q_collection_holds').all().map(x=>x.status),['held']);
+        db.exec('DROP TRIGGER fixture_abort_decline');
+      }
+      const paid=await act('payment_succeeded','payment');
+      if(!success)assert.equal(paid.status,409);
+      else{
+        assert.equal(paid.body.state,fixture.decline?'cancelled':'paid');
+        assert.equal(payment(),fixture.decline?'declined':'accepted');
+        assert.deepEqual(stock(),fixture.decline?fixture.stock:fixture.stock.map((n,i)=>n-(i===0?2:1)));
+        assert.deepEqual(db.prepare('SELECT DISTINCT status FROM pac_q_collection_holds').all().map(x=>x.status),[fixture.decline?'released':'committed']);
+        engine.close();engine=createSQLiteCommandEngine(q,c,path);
+        assert.deepEqual(await act('payment_succeeded','payment'),paid);
+        assert.equal(steps(),3);
+      }
     }finally{engine.close();db.close();}
   }
 });

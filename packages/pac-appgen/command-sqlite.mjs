@@ -73,7 +73,8 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     if(commandPlan.commands.some(c=>c.collection?.lifecycle)){
       db.prepare('SELECT id, state FROM pac_q_collection_state LIMIT 0');
       db.prepare('SELECT id, operation, actor, response FROM pac_q_collection_steps LIMIT 0');
-      db.prepare('SELECT id, sku, units FROM pac_q_collection_holds LIMIT 0');
+      db.prepare('SELECT id, sku, units, status FROM pac_q_collection_holds LIMIT 0');
+      db.prepare('SELECT id, status FROM pac_q_collection_payment LIMIT 0');
     }
     if(commandPlan.commands.some(c=>c.defer))db.prepare('SELECT command, id, target, linked, put_back, outcome, response FROM pac_q_decisions LIMIT 0');
   }catch(error){db.close();throw error;}
@@ -383,11 +384,13 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
        typeof input.key!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(input.key)||!shape(input.input,cmd.input.map(f=>f.name)))return err('COMMAND_INPUT');
     const args=cmd.input.map(f=>input.input[f.name]);
     if(!args.every((v,i)=>validValue(cmd.input[i],v)))return err('COMMAND_INPUT');
+    const payment=cmd.collection.lifecycle?.payment;
     const keys=[toStore(genericId,actor.tenant),toStore(genericId,actor.id),input.key];
     const digest=sha(JSON.stringify([cmd.name,actor.role,input.snapshot,args]));
     return transact(true,()=>{
       const retained=prior(keys,digest);
       if(retained)return retained;
+      if(payment&&!own(payment.fixtures,input.input[payment.input]))return err('COMMAND_INPUT');
       const reviewed=collectionReview(actor,entity,cmd);
       if(!reviewed.ok)return reviewed;
       if(reviewed.view.snapshot!==input.snapshot)return err('COMMAND_STALE');
@@ -410,7 +413,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
   function dueCollections(actor,cmd,input) {
     if(!validActor(actor))return denied();
     const l=cmd.collection.lifecycle;
-    const step=l.expire.roles.includes(actor.role)?l.expire:l.accept.roles.includes(actor.role)?l.accept:null;
+    const step=[l.expire,l.accept,l.payment?.yes].find(x=>x?.roles.includes(actor.role));
     if(!step)return denied();
     if(!shape(input,['limit'])||!Number.isInteger(input.limit)||input.limit<1||input.limit>25)return err('COMMAND_INPUT');
     const tenant=toStore(genericId,actor.tenant);
@@ -438,15 +441,41 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     }
     return plan;
   }
+  function settleFixture(l,actor,id,input) {
+    const payment=l.payment, fixture=input[payment.input];
+    if(!own(payment.fixtures,fixture))throw Error('Unknown immutable payment fixture');
+    const job=db.prepare('SELECT status FROM pac_q_collection_payment WHERE id=?').get(id);
+    if(job?.status!=='queued')throw Error('Synthetic payment must have a durable queued result');
+    const holds=db.prepare('SELECT sku,units,status FROM pac_q_collection_holds WHERE id=? ORDER BY sku').all(id);
+    if(!holds.length||holds.some(h=>h.status!=='held'))throw Error('Synthetic payment requires unresolved holds');
+    const accept=payment.fixtures[fixture]==='accept';
+    if(!accept){
+      const record={entity:l.stock,owner:null,set:[{at:l.available}]}, entity=readPlan.entities[l.stock];
+      const restores=[];
+      for(const hold of holds){
+        const row=scopedRow(actor,entity,record,fromStore(genericId,hold.sku));
+        const field=entity.fields[l.available], next=row?.before[l.available]+hold.units;
+        if(!row||row.revision===MAX_REVISION||!validValue(field,next))return null;
+        restores.push([row,toStore(field,next)]);
+      }
+      for(const [row,next] of restores)update(record,row,[next]);
+    }
+    const finalized=db.prepare("UPDATE pac_q_collection_holds SET status=? WHERE id=? AND status='held'")
+      .run(accept?'committed':'released',id);
+    const updated=db.prepare("UPDATE pac_q_collection_payment SET status=? WHERE id=? AND status='queued'")
+      .run(accept?'accepted':'declined',id);
+    if(finalized.changes!==holds.length||updated.changes!==1)throw Error('Unexpected synthetic settlement race');
+    return accept?payment.yes:payment.no;
+  }
   function resolveCollection(actor,cmd,input) {
     if(!validActor(actor))return denied();
     if(!shape(input,['id','decision'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');
-    const l=cmd.collection.lifecycle, step=[l.cancel,l.expire,l.accept].find(x=>x.name===input.decision);
+    const l=cmd.collection.lifecycle, step=[l.cancel,l.expire,l.accept,l.payment?.yes].find(x=>x?.name===input.decision);
     if(!step)return err('COMMAND_INPUT');
     if(!step.roles.includes(actor.role))return denied();
     const tenant=toStore(genericId,actor.tenant), principal=toStore(genericId,actor.id);
     return transact(true,()=>{
-      const row=db.prepare('SELECT r.actor,r.snapshot,s.state,o.due_at FROM pac_q_collection_results r JOIN pac_q_collection_state s USING(id) JOIN pac_q_collection_outbox o USING(id) WHERE r.id=? AND r.tenant=? AND r.command=?')
+      const row=db.prepare('SELECT r.actor,r.snapshot,r.input,s.state,o.due_at FROM pac_q_collection_results r JOIN pac_q_collection_state s USING(id) JOIN pac_q_collection_outbox o USING(id) WHERE r.id=? AND r.tenant=? AND r.command=?')
         .get(input.id,tenant,cmd.name);
       if(!row||step===l.cancel&&!Buffer.from(row.actor).equals(principal))return denied();
       const retained=db.prepare('SELECT response,actor FROM pac_q_collection_steps WHERE id=? AND operation=?').get(input.id,step.name);
@@ -454,10 +483,17 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       const now=Date.now();
       if(row.state!==step.from||(step===l.cancel?now>=row.due_at:now<row.due_at))return err('COMMAND_STALE');
       const plan=step===l.accept?planStock(l,actor,JSON.parse(row.snapshot)):null;
-      const outcome=step===l.accept&&!plan?l.reject:step;
+      let outcome=step===l.accept&&!plan?l.reject:step;
       for(const hold of plan??[]){
         update(hold.record,hold.row,[hold.next]);
-        db.prepare('INSERT INTO pac_q_collection_holds VALUES (?,?,?)').run(input.id,hold.row.key,hold.units);
+        db.prepare('INSERT INTO pac_q_collection_holds (id,sku,units) VALUES (?,?,?)').run(input.id,hold.row.key,hold.units);
+      }
+      if(l.payment&&step===l.accept&&plan)
+        db.prepare("INSERT INTO pac_q_collection_payment VALUES (?,'queued')").run(input.id);
+      if(l.payment&&step===l.payment.yes){
+        const result=settleFixture(l,actor,input.id,JSON.parse(row.input));
+        if(!result)return err('COMMAND_UNAVAILABLE');
+        outcome=result;
       }
       const response={ok:true,id:input.id,decision:outcome.name,state:outcome.to,event:outcome.event};
       const changed=db.prepare('UPDATE pac_q_collection_state SET state=? WHERE id=? AND state=?').run(outcome.to,input.id,step.from);

@@ -58,7 +58,17 @@ The [composed realtime profile](realtime/app.pac.json) is separate from the sing
 
 - Submit creates the immutable reviewed basket, Submitted state, deadline and retained response together. The buyer can cancel only before the authority's deadline and only their own order. At the exact deadline the clock role wins; cancellation does not restore basket lines.
 - The clock and catalog roles have separate pending queues and cannot act as the buyer. The catalog decision groups the captured demand by product, checks every requested quantity under one transaction, and records either all the holds and a stock-confirmed receipt or zero holds and a stock-rejected receipt. A retained response is scoped to the same principal.
-- The fixture uses a single SQLite authority. The generated clock and catalog endpoints **do not yet schedule themselves** or call payments. Dapr transports existing projection invalidations, not these business effects. Secure wall-clock operation, migrations, background delivery, reservation release/commit, payment and lifecycle projections remain separate gates.
+- The synthetic host can bind the contract's clock, catalog and payment roles to existing admitted principals for one tenant. The existing Dapr signal stream wakes that host; its existing heartbeat reconciles missed or delayed signals. Neither path trusts a payload to authorize an order. A single SQLite authority owns the deadline, current phase, immutable rows, holds and retained receipts.
+- A successful hold queues one synthetic payment in the same transaction. The immutable fixture choice selects accept or decline; the payment worker never trusts a caller-supplied outcome. Accept commits the holds; decline restores the exact held stock and records released holds without deleting the audit rows. A cancelled or insufficient order never queues payment.
+- This is not Dapr Jobs, a business-event replay log, a real payment rail or a distributed scheduler. Settlement fails closed if restoring stock violates scope or bounds. Durable multi-host operation, production clock discipline, migrations and the live buyer/fulfillment projection are distinct gates.
+
+For a synthetic host using the existing Dapr profile, set PAC_COLLECTION_WORKERS on the host to an array of explicit bindings. This example uses the fixture principals:
+
+```json
+[{"command":"submit_reviewed_basket","tenant":"north","workers":{"expire":"dispatch_clock","reserve":"dispatch_catalog","payment":"dispatch_payment"}}]
+```
+
+Without this flag no due work executes automatically. Bindings for unknown roles, actors, tenants or commands fail closed; revocations are checked before each phase. Each wake attempts at most 16 transitions, with an authored per-stage batch limit.
 
 ```sh
 node --test tests/eshop-collection-lifecycle.test.mjs
