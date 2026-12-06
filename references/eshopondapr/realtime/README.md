@@ -77,3 +77,18 @@ rewrite the unit price. The independent generated SQLite test exercises a
 catalog-only reprice, replay after reopening, buyer isolation, and rejection
 of an attempted client-supplied price. This does not implement an aggregate
 basket revision, checkout submission, reservation or payment.
+
+### Generated checkout submission
+
+The basket now generates a whole-basket review and a Submitted receipt
+from a bounded collection command. The HTTP transport returns 202; the
+receipt is not a payment approval or a stock reservation. The generated host
+captures the exact displayed values, consumes only the reviewed active
+rows, and saves one deadline and one logical outbox record in the same
+SQLite commit. After an ambiguous reply, the browser's retry keeps the
+original request key and snapshot rather than forming another order.
+
+This slice uses synthetic references, fresh fixture stores, and the existing
+Dapr invalidation adapter. The durable effect is not yet dispatched.
+Cancellation, post-grace reservation, simulated settlement, full app parity,
+existing-database migration, and browser Embedded WASM remain unqualified.

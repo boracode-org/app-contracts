@@ -125,6 +125,48 @@ function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
     </section>}
   </div>;
 }
+function CollectionReview({config,token,reload,revoke}) {
+  const [view,setView]=useState(null),[receipt,setReceipt]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const request=useRef(null), live=useRef(true), title=useRef(null);
+  const {labels}=config;
+  useEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
+  useEffect(()=>{if(view||receipt)title.current?.focus();},[view,receipt]);
+  async function open() {
+    if(busy||request.current)return;
+    setBusy(true);setError('');setReceipt(null);
+    try{const got=await post(config.route+'/revision',{},token,AbortSignal.timeout(5000)); if(live.current)setView(got);}
+    catch(e){if(!live.current)return;if([401,403].includes(e.status))revoke();else setError(e.message);}
+    finally{if(live.current)setBusy(false);}
+  }
+  async function commit(e) {
+    e.preventDefault();
+    if(busy||!view?.items.length)return;
+    setBusy(true);setError('');
+    request.current??={snapshot:view.snapshot,key:crypto.randomUUID(),input:config.input};
+    try{
+      const got=await post(config.route,request.current,token,AbortSignal.timeout(5000));
+      if(!live.current)return;
+      request.current=null;setReceipt(got);setView(null);reload();
+    }catch(e){
+      if(!live.current)return;
+      if([401,403].includes(e.status)){revoke();return;}
+      if(e.status&&e.status<500){request.current=null;setView(null);setError(e.message);}
+      else setError(labels.pending);
+    }finally{if(live.current)setBusy(false);}
+  }
+  return <section className="panel collection-review" aria-labelledby="review-title" aria-busy={busy}>
+    <h2 id="review-title" tabIndex="-1" ref={title}>{labels.heading}</h2><p>{labels.copy}</p>
+    {error&&<p className="banner error" role="alert">{error}</p>}
+    {!request.current&&<button type="button" className="secondary" onClick={open} disabled={busy}>{labels.open}</button>}
+    {view&&(!view.items.length?<p role="status">{labels.empty}</p>:<form onSubmit={commit}>
+      <ol>{view.items.map(row=><li key={row[config.id]}><dl>{config.fields.map(f=><div key={f.alias}><dt>{f.label}</dt><dd><Field field={f} row={row}/></dd></div>)}</dl></li>)}</ol>
+      {config.currency&&<p><strong>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={view}/></strong></p>}
+      <button className="primary" disabled={busy} type="submit">{request.current?labels.retry:labels.confirm}</button>
+    </form>)}
+    {receipt&&<div className="receipt" role="status"><strong>{labels.saved}</strong>
+      <p>{labels.receipt}: {receipt.id}</p>{config.currency&&<p>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={receipt}/></p>}</div>}
+  </section>;
+}
 function App({plan}) {
   const {labels,layout,collection,focus}=plan,action=plan.action??{records:[],controls:[],availability:[]};
   const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
@@ -388,6 +430,7 @@ function App({plan}) {
       </aside>}
       {layout.kind==='cards'&&!selected&&receipt&&<Receipt value={receipt} focus={receiptFocus} label={action.success} followup={action.followup} readback={readback} readError={readError} reload={reload} lock={lock}/>}
     </div>}
+    {token&&plan.review&&<CollectionReview key={token} config={plan.review} token={token} reload={reload} revoke={revoke}/>}
     {token&&action.followup?.tracking&&<StatusHistory followup={action.followup} token={token} version={version} revoke={revoke}
       reload={reload} lock={lock} post={post} Field={Field}/>}
     <footer>{labels.footer} <span>{labels.brand}</span></footer>

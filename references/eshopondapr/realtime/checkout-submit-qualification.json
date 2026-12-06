@@ -1,0 +1,190 @@
+{
+  "schema": "pac.reference-evidence/v1",
+  "scope": "Generated synthetic checkout submission and exact retry, not reservation or payment",
+  "inputHashes": {
+    "packages/pac-appgen/collection-command-compile.mjs": "822b15569fd94d4aa599f400aaeefdf1f240168b5d541a7bccfd4eae1178f91c",
+    "packages/pac-appgen/command-compile.mjs": "5b4768ed4b6575e6d709ee382351f45a25e94b1772feca613fd17f754f2ebc79",
+    "packages/pac-appgen/command-sqlite.mjs": "1b04b106fbc670fee875a083adab54f037649cd0e4156dde42669a47b76726f1",
+    "packages/pac-appgen/product-view.css": "836bdb9b9af56020f283015e8cf40298c8fa6a65888bb2b02111367bd11ca665",
+    "packages/pac-appgen/product-view.jsx": "137416b7607da28b9a3c0e67c9a1c21bd5debc0c32f715bb36306176ef7ae482",
+    "packages/pac-appgen/query-sqlite.mjs": "48d383abdd21e5e9b8628b2018c8341325024c38eee657c5fbf90ce0c3957434",
+    "packages/pac-appgen/view-compile.mjs": "e4697c99f33fff8fd448839e2760ed52f742356646c105b22ad0eb0796351cf7",
+    "packages/pac-compiler/query-http.mjs": "b73eac777965f3c8ae6b9576267378ddb5c363466ac52c7a68ef52a69fc3defe",
+    "reference/dapr-query-subscriptions/qualify.mjs": "b2c5cb6b75f4f07aa17d38a797c4da1bc535aea9d1ff002ba8de6c0f65f51b6c",
+    "references/compiler-core/composition/baseline.json": "79ce1b9e9fea6fc75b639320985ad26db7774672a110597c4ab17fbdc6df39eb",
+    "references/eshopondapr/realtime/app.pac.json": "9065de3771b27fddb767b471b9cca3080d1db9c55bfcd3b135d3a6490344dd04",
+    "references/eshopondapr/realtime/contracts/basket.commands.json": "1b90f32b6589fe034e706d99a4b03de065297770167ce246519e124af635ee65",
+    "references/eshopondapr/realtime/contracts/basket.view.json": "4134b8d73c6c6b70d164039b415427f135203a91e973bdf9ce50cf1ff7d2cc82",
+    "references/eshopondapr/realtime/contracts/composed.json": "781e1ada5806fd1dd9574c53169481894f2d5daeab802532d1e496cf4e100bdf",
+    "references/eshopondapr/realtime/release-policy.json": "b0bc641a67f63a201c335dd4597d9b99d5bc1945e1ec09a9bfbc639a054a06c6",
+    "references/eshopondapr/reference.pac.json": "ef9ca6555ff23195d29417b644ed7f58291588e622164830b966ba12d85b1fd8",
+    "tests/eshop-collection-submit.test.mjs": "6356eae6da9246f2bdbcee4728372375d51b048973853dbd1b47c113e8e6e2d8"
+  },
+  "repositoryTests": {
+    "passed": 44,
+    "failed": 0,
+    "skipped": 0
+  },
+  "authoringTests": {
+    "passed": 3,
+    "failed": 0
+  },
+  "nativeRuntime": {
+    "browser": {
+      "chromium": "151.0.7922.34",
+      "basket": {
+        "addedTwoDistinctSkus": true,
+        "retainedFirstQuantity": 4,
+        "removedSecondFromActiveView": true,
+        "recoveredAfterHostRestart": true,
+        "exactCreateAndRemovalReplay": true,
+        "buyerAndTenantScope": true,
+        "staleRevisionRejected": true,
+        "noStockReservation": true,
+        "phoneWidth": 390
+      },
+      "eshopDualFacet": {
+        "bothSelectionOrders": true,
+        "emptyIntersection": true,
+        "independentClear": true,
+        "keyboard": true,
+        "typedRequestResetOffset": true
+      },
+      "eshopBrandNavigation": {
+        "brandMatches": true,
+        "privateAndOtherTenantExcluded": true,
+        "sortConfirmed": true,
+        "keyboardAndPressedState": true,
+        "viewport": 390,
+        "filterMs": 21,
+        "smokeBudgetMs": 3000
+      },
+      "shop": {
+        "actualCreatedOrders": 3,
+        "staffGuardedUi": true,
+        "staffBrowserAdvancedWhileBuyerDisconnected": true,
+        "liveMilliseconds": 1332,
+        "scopedOwners": true,
+        "wrongDesk": true,
+        "crossTenant": true,
+        "cursorReplayAndReset": true,
+        "noNavigationRefresh": true,
+        "duplicatesAndOutOfOrder": true,
+        "revokedClearedWithoutProjection": true,
+        "exactReceiptRetry": true,
+        "revision": 2,
+        "recovery": {
+          "state": true,
+          "notification": true,
+          "recoveredWithoutOriginalProcess": true
+        },
+        "buyerWidth": 390,
+        "staffWidth": 1365,
+        "freshCursorMode": "reset"
+      },
+      "checkout": {
+        "browserFaultBeforeCommit": true,
+        "browserFaultAfterCommit": true,
+        "exactReplayAfterHostRestart": true,
+        "preservedNewerBasket": true,
+        "logicalOutboxRows": 1,
+        "paymentCalls": 0,
+        "stockUnchanged": true,
+        "reviewedTotalMinor": 1798,
+        "sameSkuQuantities": [
+          1,
+          1
+        ],
+        "viewport": 390,
+        "receiptCopy": "Order submitted. Payment pending."
+      },
+      "appointment": {
+        "staffChangedAvailability": true,
+        "patientSawWithoutRefresh": true,
+        "closedSlotBlocksRequest": true,
+        "sameIdDifferentTenantUnchanged": true,
+        "duration": 2067
+      }
+    },
+    "contracts": {
+      "shop": {
+        "root": "9065de3771b27fddb767b471b9cca3080d1db9c55bfcd3b135d3a6490344dd04",
+        "imports": 11,
+        "subscriptions": "bec4672ed520474cc62ccad294605523358e022d170905551e9f948d45688b62",
+        "compiled": [
+          [
+            "pac-view.js",
+            "a3b8f3beb2c838f719431ab7125feed227d383f51839de836d8b191fb5f3dbbc"
+          ],
+          [
+            "query-host.mjs",
+            "a08dde2dde716a2a1a66c3afccecf4f700897f6ddb6df343b75907ebd85d91e3"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+          ],
+          [
+            "command-sqlite.mjs",
+            "1b04b106fbc670fee875a083adab54f037649cd0e4156dde42669a47b76726f1"
+          ]
+        ]
+      },
+      "appointment": {
+        "root": "8e7b26bead2d6ebde064fbbfa9b1c99b744830a335b6c05355371ed1555e4c4f",
+        "imports": 7,
+        "subscriptions": "b3023d17a7cc3711cb62fd2e07f05cd64a37ddcc0783b2dcfd0abc002047f037",
+        "compiled": [
+          [
+            "pac-view.js",
+            "a3b8f3beb2c838f719431ab7125feed227d383f51839de836d8b191fb5f3dbbc"
+          ],
+          [
+            "query-host.mjs",
+            "a08dde2dde716a2a1a66c3afccecf4f700897f6ddb6df343b75907ebd85d91e3"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+          ],
+          [
+            "command-sqlite.mjs",
+            "1b04b106fbc670fee875a083adab54f037649cd0e4156dde42669a47b76726f1"
+          ]
+        ]
+      }
+    },
+    "limits": {
+      "fixtures": "synthetic_only",
+      "componentReplay": "bounded latest-projection, not event-log replay"
+    },
+    "profile": "dapr",
+    "compiledImplementationsIdentical": true
+  },
+  "notQualified": [
+    "deadline dispatch",
+    "buyer cancellation",
+    "all-or-nothing stock reservation",
+    "payment",
+    "database migration",
+    "detached browser retry",
+    "Dapr WASM",
+    "formal implementation proof"
+  ]
+}

@@ -91,6 +91,44 @@
         "id",
         "units"
       ]
+    },
+    "submit_reviewed_basket": {
+      "collection": {
+        "entity": "basket_line",
+        "owner": "buyer_id",
+        "active": {
+          "field": "units",
+          "op": "gt",
+          "value": 0
+        },
+        "consume": 0,
+        "fields": [
+          "id",
+          "item_id",
+          "units",
+          "unit_price"
+        ],
+        "limit": 100
+      },
+      "roles": [
+        "buyer"
+      ],
+      "input": {
+        "shipping_reference": {
+          "type": "id"
+        },
+        "payment_fixture": {
+          "type": "id"
+        }
+      },
+      "effect": {
+        "type": "checkout_submitted",
+        "delayMs": 900000
+      },
+      "total": {
+        "quantity": "units",
+        "unit": "unit_price"
+      }
     }
   }
 }

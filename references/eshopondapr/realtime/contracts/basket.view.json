@@ -90,5 +90,38 @@
         "placeholder": "0 to remove"
       }
     }
+  },
+  "review": {
+    "command": "submit_reviewed_basket",
+    "labels": {
+      "heading": "Checkout",
+      "copy": "Review the full basket before submitting. Stock and payment are not confirmed at submission.",
+      "open": "Review full basket",
+      "confirm": "Submit reviewed basket",
+      "retry": "Retry same checkout",
+      "empty": "There is nothing to submit.",
+      "saved": "Order submitted. Payment pending.",
+      "pending": "No confirmed reply. Retry to check the same submission.",
+      "total": "Reviewed total",
+      "receipt": "Submission receipt"
+    },
+    "fields": [
+      {
+        "field": "item_id",
+        "label": "SKU"
+      },
+      {
+        "field": "units",
+        "label": "Units"
+      },
+      {
+        "field": "unit_price",
+        "label": "Unit price"
+      }
+    ],
+    "input": {
+      "shipping_reference": "fixture_shipping",
+      "payment_fixture": "fixture_accept"
+    }
   }
 }

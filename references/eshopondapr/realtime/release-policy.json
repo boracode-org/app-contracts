@@ -168,6 +168,42 @@
         "field": "buyer_id"
       },
       "data": "synthetic"
+    },
+    "submit_reviewed_basket": {
+      "data": "synthetic",
+      "roles": [
+        "buyer"
+      ],
+      "entity": "basket_line",
+      "scope": {
+        "kind": "owner",
+        "field": "buyer_id"
+      },
+      "collection": {
+        "entity": "basket_line",
+        "owner": "buyer_id",
+        "active": {
+          "field": "units",
+          "op": "gt",
+          "value": 0
+        },
+        "consume": 0,
+        "fields": [
+          "id",
+          "item_id",
+          "units",
+          "unit_price"
+        ],
+        "limit": 100
+      },
+      "effect": {
+        "type": "checkout_submitted",
+        "delayMs": 900000
+      },
+      "total": {
+        "quantity": "units",
+        "unit": "unit_price"
+      }
     }
   }
 }

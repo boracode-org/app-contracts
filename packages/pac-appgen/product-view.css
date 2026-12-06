@@ -155,3 +155,12 @@ footer{padding:22px 0;border-top:1px solid var(--stroke);margin-top:35px;display
 .catalog-sort select{max-width:100%;min-width:10rem}
 
 .media-track-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin:.75rem 0}.media-track-controls label{display:grid;gap:.25rem;flex:1 1 8rem}.media-track-controls select{max-width:100%}
+.collection-review{margin-top:24px;padding:clamp(16px,3vw,30px);display:grid;gap:12px;justify-items:start}
+.collection-review>p{color:var(--muted)}
+.collection-review form{display:grid;gap:12px;width:100%}
+.collection-review ol{padding-inline-start:24px;margin:0;display:grid;gap:8px}
+.collection-review li{padding:10px;background:var(--tint);border-radius:9px}
+.collection-review dl{display:flex;flex-wrap:wrap;gap:8px 20px}
+.collection-review dt{font-size:.75rem;color:var(--muted)}
+.collection-review dd{margin:0;overflow-wrap:anywhere}
+.collection-review .receipt{margin:0}

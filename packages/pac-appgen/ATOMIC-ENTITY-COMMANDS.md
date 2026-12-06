@@ -40,3 +40,32 @@ Browser and TLC tests explicitly skip if their executable path variables are abs
 ## Deliberate limits
 
 Existing rows only; no entity creation/deletion, checkout orchestration, durable external events/outbox, process-to-process principal delegation, cross-tenant or cross-database transaction, live payment, auth change or generated UI. The reference test is a reusable platform proof, not a fully shipped eShop or CRM implementation. The next gate is to compose and generate usable views that read and invoke the same authorized contracts.
+
+## Bounded owner collection submission
+
+A collection command is a separate form in `pac.command-profile/v1`. It
+declares one typed owner-scoped entity, a bounded active predicate, a typed
+value that clears that predicate, a readable snapshot projection, and a
+named deadline effect. Optional totals multiply a projected nonnegative
+integer quantity by a projected exact minor-unit amount, then sum within
+the compiler-checked bound. The independent release policy must match
+the collection shape, scope, inputs' effect boundary, and event identity.
+No caller-supplied row subset, tenant, owner, price, or total is accepted.
+
+The generated review endpoint returns the entire bounded active collection
+with a version digest; the generated submit endpoint takes that digest,
+the request key, and typed inputs. In one authority transaction it records
+the immutable result, one logical deadline/outbox row with the result ID,
+consumes the reviewed rows, and retains the response. An authenticated
+exact retry looks up its owner-scoped receipt before looking at current
+basket rows. This is critical when the original active rows are gone or a
+newer collection exists. Distinct actors cannot reuse that receipt.
+Cap overflow, stale content, malformed input, incompatible reuse, and
+database failure fail closed.
+
+The configurable React review panel consumes the same compiled routes and
+uses the same key on an ambiguous reply. The synthetic eShop uses fixture
+shipping/payment references. This form does not run or publish the
+deadline, reserve inventory, call a payment service, or migrate previous
+database versions. Its app outbox is distinct from the Dapr projection
+invalidation path. Browser-side retry state stays in the open tab.

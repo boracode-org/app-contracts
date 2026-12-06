@@ -55,7 +55,7 @@ function createJSONHandler(engine, authenticate, write) {
       ?engine[operation](actor,match[1],parsed.value):{ok:false,code:operation==='revision'?'COMMAND_UNAVAILABLE':'NOT_FOUND'};
     const statuses=write?{COMMAND_DENIED:403,COMMAND_INPUT:400,COMMAND_STALE:409,COMMAND_KEY_REUSED:409,COMMAND_TARGET_MISMATCH:409,COMMAND_UNAVAILABLE:503,NOT_FOUND:404}:
       {QUERY_DENIED:403,QUERY_INPUT:400};
-    const status=body.ok?(write&&operation==='run'&&body.job?.status==='pending'?202:200):Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
+    const status=body.ok?(write&&operation==='run'&&(body.job?.status==='pending'||body.effect?.dueAt!==undefined)?202:200):Object.hasOwn(statuses,body.code)?statuses[body.code]:write?422:400;
     return response(status,body);
   };
 }

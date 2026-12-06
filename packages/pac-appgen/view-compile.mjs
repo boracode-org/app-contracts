@@ -22,7 +22,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(leaves.length===1&&designs?.length===1,'exactly one view and DESIGN.md per app');
   need(!legacySurface&&query?.plan&&(command?.plan||mediaCapability?.plan),'requires typed queries and commands or media, cannot override legacy product shell');
   const [{source,path,sha256}]=leaves,[design]=designs;
-  need(shape(source,['schema','id','design','roles','layout','labels','collection','focus'],['action','media'])&&
+  need(shape(source,['schema','id','design','roles','layout','labels','collection','focus'],['action','media','review'])&&
     source.schema===VIEW_PROFILE&&ident(source.id),path+' shape');
   need(source.design===design.path,'unresolved DESIGN.md pin');
   const qpos=name=>query.plan.queries.find(value=>value.name===name);
@@ -219,14 +219,32 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       route:'/commands/'+act.name,...(single?{single:true}:{}),...(followup?{followup}:{}),availability,...(availability.length?{unavailable:action.unavailable}:{}),records:bindings.map(({query,...rest})=>({...rest,
         ...(rest.mode==='related'?{route:'/queries/'+query.name,limit:query.maxPage}:{})})),controls};
   }
-  need(actionPlan||mediaPlan,'must render a command or media panel');
+  let reviewPlan;
+  if(own(source,'review')){
+    const r=source.review, keys=['heading','copy','open','confirm','retry','empty','saved','pending','total','receipt'];
+    need(shape(r,['command','labels','fields','input'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
+    const cmd=command?.plan.commands.find(c=>c.name===r.command);
+    need(cmd?.collection&&cmd.entity===q.entity&&source.roles.every(role=>cmd.roles.includes(role)),'collection review must target the same entity and authorized roles');
+    need(shape(r.input,cmd.input.map(x=>x.name))&&cmd.input.every(x=>validValue(x,r.input[x.name])),'collection review input requires exact typed fixture values');
+    const e=query.plan.entities[cmd.entity];
+    need(cmd.project.includes(e.id)&&list(r.fields,12)&&r.fields.length&&r.fields.every(x=>shape(x,['field','label'])&&text(x.label,64))&&unique(r.fields.map(x=>x.field)),'collection review projected fields');
+    const fields=r.fields.map(x=>{
+      const at=e.fields.findIndex(f=>f.name===x.field);
+      need(cmd.project.includes(at),'collection review field not in snapshot');
+      const f=e.fields[at],format=f.type==='money'?'money':f.type==='int'?'number':f.type==='bool'?'boolean':'text';
+      return {alias:x.field,label:x.label,format,...(f.currency?{currency:f.currency}:{})};
+    });
+    reviewPlan={route:'/commands/'+cmd.name,labels:r.labels,fields,id:e.fields[e.id].name,input:r.input,
+      ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{})};
+  }
+  need(actionPlan||mediaPlan||reviewPlan,'must render a command or media panel');
   const {compileDesign}=await import('../pac-compiler/design-contract.mjs');
   const {dtcg,...theme}=compileDesign(design.source);
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{}),...(predicates?{predicates}:{})},
-    ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{})
+    ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{}),...(reviewPlan?{review:reviewPlan}:{})
   };
   const bytes=json(plan),style=themeCss(theme,layout);
   return {plan,theme,files:{'pac.view.json':bytes,'pac.view-theme.css':style,'pac.view-tokens.json':json(dtcg)},

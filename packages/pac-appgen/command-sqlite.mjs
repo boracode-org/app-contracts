@@ -52,7 +52,7 @@ function canAct(entity,cmd,row,actor) {
 // including the receipt ledger and its plan binding, are created in a new DB transaction.
 export function createSQLiteCommandFixture(readPlan,commandPlan,snapshot,path,subscriptions) {
   commandScope(readPlan,commandPlan);
-  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan),deferred:commandPlan.commands.some(c=>c.defer),subscriptions});
+  createSQLiteQueryFixture(readPlan,snapshot,path,{commandHash:fingerprint(commandPlan),deferred:commandPlan.commands.some(c=>c.defer),collections:commandPlan.commands.some(c=>c.collection),subscriptions});
 }
 export function createSQLiteCommandEngine(readSource,commandSource,path) {
   commandScope(readSource,commandSource);
@@ -65,6 +65,10 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     for(const [name,hash] of [['pac_q_manifest',fingerprint(readPlan)],['pac_q_command_manifest',fingerprint(commandPlan)]]) {
       const seen=db.prepare('SELECT plan_hash FROM '+quote(name)+' LIMIT 2').all();
       if(seen.length!==1||seen[0].plan_hash!==hash)throw Error('Command store plan binding mismatch');
+    }
+    if(commandPlan.commands.some(c=>c.collection)){
+      db.prepare('SELECT id, tenant, actor, command, input, snapshot FROM pac_q_collection_results LIMIT 0');
+      db.prepare('SELECT id, type, due_at FROM pac_q_collection_outbox LIMIT 0');
     }
     if(commandPlan.commands.some(c=>c.defer))db.prepare('SELECT command, id, target, linked, put_back, outcome, response FROM pac_q_decisions LIMIT 0');
   }catch(error){db.close();throw error;}
@@ -342,9 +346,64 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       return response;
     });
   }
+  function collectionReview(actor,entity,cmd) {
+    const c=cmd.collection,columns=entity.fields.map(f=>quote(f.name));
+    const keySQL=columns[entity.tenant]+' = ? AND '+columns[entity.id]+' = ?';
+    const tenant=toStore(genericId,actor.tenant), owner=toStore(genericId,actor.id);
+    const params=[tenant,owner,toStore(entity.fields[c.active.at],c.active.value)];
+    const where=[columns[entity.tenant]+' = ?',columns[cmd.owner]+' = ?',
+      columns[c.active.at]+(c.active.op==='gt'?' > ?':' = ?')];
+    for(const test of entity.access[actor.role].where){
+      where.push(columns[test.index]+' = ?');
+      params.push(toStore(entity.fields[test.index],test.actor?actor.id:test.value));
+    }
+    const raw=db.prepare('SELECT '+columns.join(', ')+', "_pac_revision" FROM '+table(entity)+' WHERE '+where.join(' AND ')+' ORDER BY '+columns[entity.id]+' LIMIT ?')
+      .all(...params,c.limit+1);
+    if(raw.length>c.limit)return err('COMMAND_CONSTRAINT');
+    const rows=raw.map(item=>({tenant,key:item[entity.fields[entity.id].name],columns,keySQL,
+      revision:item._pac_revision,before:entity.fields.map(f=>fromStore(f,item[f.name]))}));
+    if(rows.some(row=>!canAct(entity,cmd,row.before,actor)))return denied();
+    const items=rows.map(row=>Object.fromEntries(cmd.project.map(i=>[entity.fields[i].name,row.before[i]])));
+    const total=c.total?rows.reduce((sum,row)=>sum+BigInt(row.before[c.total.quantity])*BigInt(row.before[c.total.unit]),0n):null;
+    if(total!==null&&total>BigInt(MAX_REVISION))return err('COMMAND_CONSTRAINT');
+    const snapshot=sha(JSON.stringify([cmd.name,actor.tenant,actor.id,rows.map(r=>[r.before[entity.id],r.revision]),items]));
+    return {ok:true,rows,view:{ok:true,snapshot,items,...(total===null?{}:{total:Number(total),currency:c.total.currency})}};
+  }
+  function collect(actor,entity,cmd,input) {
+    if(!shape(input,['snapshot','key','input'])||typeof input.snapshot!=='string'||!/^[a-f0-9]{64}$/.test(input.snapshot)||
+       typeof input.key!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(input.key)||!shape(input.input,cmd.input.map(f=>f.name)))return err('COMMAND_INPUT');
+    const args=cmd.input.map(f=>input.input[f.name]);
+    if(!args.every((v,i)=>validValue(cmd.input[i],v)))return err('COMMAND_INPUT');
+    const keys=[toStore(genericId,actor.tenant),toStore(genericId,actor.id),input.key];
+    const digest=sha(JSON.stringify([cmd.name,actor.role,input.snapshot,args]));
+    return transact(true,()=>{
+      const retained=prior(keys,digest);
+      if(retained)return retained;
+      const reviewed=collectionReview(actor,entity,cmd);
+      if(!reviewed.ok)return reviewed;
+      if(reviewed.view.snapshot!==input.snapshot)return err('COMMAND_STALE');
+      if(!reviewed.rows.length||reviewed.rows.some(r=>r.revision===MAX_REVISION))return err('COMMAND_CONSTRAINT');
+      const id=randomUUID(),effect={id,type:cmd.collection.effect.type,dueAt:Date.now()+cmd.collection.effect.delayMs};
+      const response={...reviewed.view,id,effect};
+      const bytes=prepareReceipt(response);
+      if(typeof bytes!=='string')return bytes;
+      db.prepare('INSERT INTO pac_q_collection_results VALUES (?,?,?,?,?,?)')
+        .run(id,keys[0],keys[1],cmd.name,JSON.stringify(input.input),JSON.stringify(reviewed.view));
+      db.prepare('INSERT INTO pac_q_collection_outbox VALUES (?,?,?)').run(id,effect.type,effect.dueAt);
+      const next=toStore(entity.fields[cmd.collection.active.at],cmd.collection.consume);
+      for(const row of reviewed.rows)update(cmd,row,[next]);
+      retain(keys,digest,bytes);
+      return response;
+    });
+  }
   function revision(actor,name,input) {
     const auth=authority(actor,name);
     if(!auth)return denied();
+    if(auth.cmd.collection){
+      if(!shape(input,[]))return err('COMMAND_INPUT');
+      const r=transact(false,()=>collectionReview(actor,auth.entity,auth.cmd));
+      return r.view??r;
+    }
     if(auth.cmd.atomic||auth.cmd.creation)return atomicRevision(actor,auth.cmd,input);
     if(!shape(input,['id'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');
     const row=scopedRow(actor,auth.entity,auth.cmd,input.id);
@@ -354,6 +413,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const auth=authority(actor,name);
     if(!auth)return denied();
     const {entity,cmd}=auth;
+    if(cmd.collection)return collect(actor,entity,cmd,input);
     if(cmd.creation)return createRun(actor,cmd,input);
     if(cmd.atomic)return atomicRun(actor,cmd,input);
     const args=request(cmd,input);

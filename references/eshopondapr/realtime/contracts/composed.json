@@ -27,7 +27,7 @@
     },
     {
       "path": "basket.commands.json",
-      "sha256": "9a840030ca9c2ca5fbe02fb15bc79c93d141a226fa5d8bf2a6111a91c05c8b6d"
+      "sha256": "1b90f32b6589fe034e706d99a4b03de065297770167ce246519e124af635ee65"
     },
     {
       "path": "basket-add.view.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "basket.view.json",
-      "sha256": "c7fde5a58f265dad8848de427089a4d5e8858154efc8b9428d1eac4c2ad47ef7"
+      "sha256": "4134b8d73c6c6b70d164039b415427f135203a91e973bdf9ce50cf1ff7d2cc82"
     }
   ],
   "roles": {

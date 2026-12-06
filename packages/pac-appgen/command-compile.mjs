@@ -1,3 +1,4 @@
+import {compileCollectionCommand,sameCollectionAuthority} from './collection-command-compile.mjs';
 import {createHash} from 'node:crypto';
 import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
 import {compileCreateCommand,sameCreateAuthority} from './create-command-compile.mjs';
@@ -35,6 +36,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
       const where=path+':'+name;
       const cmd=source.commands[name];
       need(!commands.has(name),where+' duplicate command');
+      if(object(cmd)&&own(cmd,'collection')){
+        commands.set(name,compileCollectionCommand(name,cmd,query.plan,app,where));
+        continue;
+      }
       if(object(cmd)&&own(cmd,'create')){
         commands.set(name,compileCreateCommand(name,cmd,query.plan,app,where));
         continue;
@@ -149,6 +154,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
   if(!object(rules)||Object.keys(rules).length!==commands.size) throw Error('Incomplete entity command release policy');
   for(const [name,cmd] of commands){
     const r=rules[name], want=cmd.authority;
+    if(cmd.collection){
+      if(!own(rules,name)||!sameCollectionAuthority(r,want))throw Error('Collection command release authority mismatch: '+name);
+      continue;
+    }
     if(cmd.creation){
       if(!own(rules,name)||!sameCreateAuthority(r,want))throw Error('Create entity command release authority mismatch: '+name);
       continue;
@@ -191,6 +200,17 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       seen.add(operation);
     }
     const properties=Object.fromEntries(cmd.input.map(f=>[f.name,fieldSchema(f)]));
+    if(cmd.collection){
+      const snapshot={type:'string',pattern:'^[a-f0-9]{64}$'};
+      const row=obj(Object.fromEntries(cmd.project.map(i=>readPlan.entities[cmd.entity].fields[i]).map(f=>[f.name,fieldSchema(f)])));
+      const review={ok:{const:true},snapshot,items:{type:'array',maxItems:cmd.collection.limit,items:row},
+        ...(cmd.collection.total?{total:{type:'integer',minimum:0},currency:{const:cmd.collection.total.currency}}:{})};
+      const failures={400:{description:'Invalid command input'},401:{description:'Missing principal'},403:{description:'Not authorized'},409:{description:'Snapshot stale or key reused'},422:{description:'Collection empty or above bound'},503:{description:'Authority unavailable'}};
+      const shared={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-collection':cmd.authority.collection};
+      api.paths[revisionPath]={post:{operationId:revisionId,...shared,requestBody:{required:true,...payload(obj({}))},responses:{200:{description:'Read-only authoritative review',...payload(obj(review))},...failures}}};
+      api.paths[path]={post:{operationId:cmd.name,...shared,requestBody:{required:true,...payload(obj({snapshot,key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},responses:{202:{description:'Snapshot and effect committed, or exact retained receipt',...payload(obj({...review,id:idSchema,effect:obj({id:idSchema,type:{const:cmd.collection.effect.type},dueAt:{type:'integer',minimum:0}})}))},...failures}}};
+      continue;
+    }
     if(cmd.atomic||cmd.creation){
       const keyed=spec=>obj(Object.fromEntries(cmd.records.map(record=>[record.alias,obj(spec(record))])));
       const metadata={id:idSchema,revision:rev};

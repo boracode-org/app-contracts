@@ -268,6 +268,72 @@ async function basketRun(f){
     recoveredAfterHostRestart:true,exactCreateAndRemovalReplay:true,buyerAndTenantScope:true,
     staleRevisionRejected:true,noStockReservation:true,phoneWidth:390};
 }
+async function checkoutRun(f){
+  const buyer=f.users[3], other=f.users[4], route='/commands/submit_reviewed_basket';
+  const db=new DatabaseSync(f.store);
+  const enc=x=>Buffer.from(x,'utf16le').swap16(), tenant=enc('north');
+  const target=db.prepare('SELECT sku,on_hand,_pac_revision FROM pac_q_data_product WHERE store=? AND name=? AND published=1')
+    .get(tenant,enc('Alpine Trail Cap'));
+  assert(target);
+  const sku=Buffer.from(target.sku).swap16().toString('utf16le');
+  const price=(amount,revision,after)=>assert.equal(db.prepare('UPDATE pac_q_data_product SET price=?, _pac_revision=? WHERE store=? AND sku=? AND _pac_revision=?')
+    .run(amount,after,tenant,target.sku,revision).changes,1);
+  const add=async(revision,key)=>{
+    const response=await post(f,'/commands/basket_add_line',buyer,{records:{item:{id:sku,revision}},key,input:{quantity:1}});
+    assert.equal(response.status,200,JSON.stringify(response.body));return response.body.records.created.id;
+  };
+  const counts=()=>['pac_q_collection_results','pac_q_collection_outbox','pac_q_decisions'].map(t=>db.prepare('SELECT count(*) n FROM '+t).get().n);
+  const read=async who=>(await post(f,route+'/revision',who,{})).body;
+  let context;
+  try{
+    price(799,target._pac_revision,target._pac_revision+1);
+    await add(target._pac_revision+1,'checkout_price_first');
+    price(999,target._pac_revision+1,target._pac_revision+2);
+    await add(target._pac_revision+2,'checkout_price_second');
+    const before=await read(buyer), beforeCounts=counts();
+    assert.equal(before.total,1798);assert.equal(before.items.length,2);
+    assert.equal((await read(other)).items.length,0);
+    context=await page(f,buyer,'/views/basket','Open my basket',390);
+    const ui=context.p.getByRole('region',{name:'Checkout',exact:true}), seen=[];
+    let interceptedReceipt;
+    await context.ctx.route('**'+route,async intercepted=>{
+      seen.push(intercepted.request().postDataJSON());
+      if(seen.length===1){await intercepted.abort();return;}
+      if(seen.length===2){
+        const result=await intercepted.fetch();assert.equal(result.status(),202);
+        interceptedReceipt=await result.json();await intercepted.abort();return;
+      }
+      await intercepted.continue();
+    });
+    await keypress(ui.getByRole('button',{name:'Review full basket'}),context.p);
+    await ui.getByText('Reviewed total: $17.98',{exact:true}).waitFor();
+    await keypress(ui.getByRole('button',{name:'Submit reviewed basket'}),context.p);
+    const retry=ui.getByRole('button',{name:'Retry same checkout'});
+    await retry.waitFor();
+    assert.deepEqual(await read(buyer),before);
+    assert.deepEqual(counts(),beforeCounts);
+    await keypress(retry,context.p);
+    await until(()=>interceptedReceipt);
+    await ui.getByRole('alert').waitFor();
+    assert.equal((await read(buyer)).items.length,0);
+    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
+    await stop(f.child);await host(f);
+    const newer=await add(target._pac_revision+2,'checkout_newer_basket');
+    const received=context.p.waitForResponse(r=>r.url()===f.base+route&&r.status()===202);
+    await keypress(retry,context.p);
+    assert.deepEqual(await (await received).json(),interceptedReceipt);
+    await ui.getByText('Order submitted. Payment pending.',{exact:true}).waitFor();
+    assert.deepEqual(seen,[seen[0],seen[0],seen[0]]);
+    assert.deepEqual((await read(buyer)).items.map(x=>x.id),[newer]);
+    assert.equal((await read(other)).items.length,0);
+    assert.equal(db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?').get(tenant,target.sku).on_hand,target.on_hand);
+    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
+    await screen(context.p,'eshop-checkout-submitted-390.png');
+    return {browserFaultBeforeCommit:true,browserFaultAfterCommit:true,exactReplayAfterHostRestart:true,
+      preservedNewerBasket:true,logicalOutboxRows:1,paymentCalls:0,stockUnchanged:true,reviewedTotalMinor:1798,
+      sameSkuQuantities:[1,1],viewport:390,receiptCopy:'Order submitted. Payment pending.'};
+  } finally {db.close();if(context)await clean(context);}
+}
 async function shopRun(f){
   const [client,worker,,other,cross,wrongDesk,wrongTenant]=f.users;
   const patients=await page(f,client,'/','Open trail catalog',390);
@@ -460,6 +526,7 @@ try{
   await host(shop);await host(app);
   evidence.browser.basket=await basketRun(shop);
   evidence.browser.shop=await shopRun(shop);
+  evidence.browser.checkout=await checkoutRun(shop);
   evidence.browser.appointment=await appointmentRun(app);
   capture(mode+'-qualification.json',evidence);
   console.log(JSON.stringify(evidence,null,2));
