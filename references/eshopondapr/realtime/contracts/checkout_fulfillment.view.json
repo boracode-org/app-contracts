@@ -69,7 +69,41 @@
       }
     ],
     "subscription": "checkout_desk_live",
-    "recordLabel": "Order ID"
+    "recordLabel": "Order ID",
+    "detailList": {
+      "query": "checkout_staff_lines",
+      "parent": "order_id",
+      "id": "id",
+      "fields": [
+        {
+          "alias": "item_name",
+          "label": "Product at checkout",
+          "format": "text"
+        },
+        {
+          "alias": "sku",
+          "label": "SKU",
+          "format": "text"
+        },
+        {
+          "alias": "units",
+          "label": "Quantity",
+          "format": "number"
+        },
+        {
+          "alias": "unit_price",
+          "label": "Unit price",
+          "format": "money"
+        }
+      ],
+      "labels": {
+        "heading": "Items at checkout",
+        "loading": "Loading the original items…",
+        "empty": "No items recorded.",
+        "error": "Could not load the original items.",
+        "retry": "Retry items"
+      }
+    }
   },
   "action": {
     "command": "ship_checkout_order",

@@ -22,7 +22,7 @@ test('generated checkout HTTP freezes the reviewed collection and replays the ex
   const q=parse(join(out,'query-plan.json')),c=parse(join(out,'command-plan.json'));
   const seed=parse(source+'/fixtures/snapshot.json');
   const sku=seed.product.find(x=>x.store==='north'&&x.published).sku;
-  const line=(id,owner,price)=>({id,buyer_id:owner,store:'north',item_id:sku,units:1,unit_price:price});
+  const line=(id,owner,price)=>({id,buyer_id:owner,store:'north',item_id:sku,item_name:'Reviewed product',units:1,unit_price:price});
   seed.basket_line=[line('one',buyer.id,799),line('two',buyer.id,999),line('other',another.id,7)];
   createSQLiteCommandFixture(q,c,seed,path);
   let engine=createSQLiteCommandEngine(q,c,path);
@@ -46,12 +46,20 @@ test('generated checkout HTTP freezes the reviewed collection and replays the ex
     assert.deepEqual(await review(),init);
     assert.equal(count('pac_q_collection_results'),0);assert.equal(count('pac_q_collection_outbox'),0);assert.equal(count('pac_q_command_receipts'),0);
     db.exec('DROP TRIGGER fail_second');
+    assert.equal(count('pac_q_data_checkout_order'),0);
+    assert.equal(count('pac_q_data_checkout_order_line'),0);
+    db.exec("CREATE TRIGGER fail_second_item BEFORE INSERT ON pac_q_data_checkout_order_line WHEN NEW.unit_price=999 BEGIN SELECT RAISE(ABORT,'fixture order line write failure'); END");
+    await assert.rejects(call('submit_reviewed_basket',request),/fixture order line write failure/);
+    assert.deepEqual(await review(),init);
+    for(const table of ['pac_q_collection_results','pac_q_collection_outbox','pac_q_command_receipts','pac_q_data_checkout_order','pac_q_data_checkout_order_line'])
+      assert.equal(count(table),0,table);
+    db.exec('DROP TRIGGER fail_second_item');
     const started=Date.now(), ignored=await call('submit_reviewed_basket',request);
     assert.equal(ignored.status,202);
     // Caller discards the response and the authority process is re-opened before retry.
     engine.close();
-    const add=db.prepare('INSERT INTO pac_q_data_basket_line (id, buyer_id, store, item_id, units, unit_price) VALUES (?,?,?,?,?,?)');
-    add.run(enc('newer'),enc(buyer.id),enc('north'),enc(sku),1,999);
+    const add=db.prepare('INSERT INTO pac_q_data_basket_line (id, buyer_id, store, item_id, item_name, units, unit_price) VALUES (?,?,?,?,?,?,?)');
+    add.run(enc('newer'),enc(buyer.id),enc('north'),enc(sku),enc('Newly reviewed product'),1,999);
     engine=createSQLiteCommandEngine(q,c,path);
     const revised=await review();assert.deepEqual(revised.items.map(x=>x.id),['newer']);
     const retry=await call('submit_reviewed_basket',request);assert.equal(retry.status,202);
@@ -67,5 +75,6 @@ test('generated checkout HTTP freezes the reviewed collection and replays the ex
     assert.equal((await call('submit_reviewed_basket',{...request,input:{...request.input,payment_fixture:'changed'}})).status,409);
     assert.equal(count('pac_q_collection_results'),1);assert.equal(count('pac_q_collection_outbox'),1);assert.equal(count('pac_q_command_receipts'),1);
     assert.equal(count('pac_q_decisions'),0);assert.equal(avail(),stock);
+    assert.equal(count('pac_q_data_checkout_order'),1);assert.equal(count('pac_q_data_checkout_order_line'),2);
   }finally{db.close();engine.close();}
 });

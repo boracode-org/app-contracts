@@ -107,6 +107,10 @@
     },
     "fields": [
       {
+        "field": "item_name",
+        "label": "Product"
+      },
+      {
         "field": "item_id",
         "label": "SKU"
       },

@@ -164,3 +164,8 @@ footer{padding:22px 0;border-top:1px solid var(--stroke);margin-top:35px;display
 .collection-review dt{font-size:.75rem;color:var(--muted)}
 .collection-review dd{margin:0;overflow-wrap:anywhere}
 .collection-review .receipt{margin:0}
+
+.order-detail-lines{list-style:none;padding:0;margin:0;display:grid;gap:.65rem}
+.order-detail-lines>li{border:1px solid var(--stroke);border-radius:.65rem;padding:.6rem}
+.order-detail-lines .facts{margin:0}
+.order-detail-lines dd{overflow-wrap:anywhere}

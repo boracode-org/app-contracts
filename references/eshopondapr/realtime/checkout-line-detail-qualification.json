@@ -1,0 +1,95 @@
+{
+  "schema": "pac.checkout-line-detail-evidence/v1",
+  "base": "731c033122fbb6a67348cd652fae8b09efc2de99",
+  "runtime": "Dapr Embedded v1.17.2, SQLite authority, Chromium 151.0.7922.34",
+  "contract": {
+    "root": "8f8ea80585b443dad15f939bfa4a475e7e1e7043711cbd59869f5bbd1d175866",
+    "imports": 13,
+    "subscriptions": "472d16fb0e6428276e879ae7625debccb637ba0f65ece4f49525be6ddde99a61",
+    "compiled": [
+      [
+        "pac-view.js",
+        "889f0598cc0dda3e667f402016ec6081438ab6e2d95162cf614f28fab0535193"
+      ],
+      [
+        "query-host.mjs",
+        "33b3bfa1618f920104a414138bce9b518a8250d372442bbcd04c5800491cb281"
+      ],
+      [
+        "subscription-host.mjs",
+        "c51daad92155bc0ddbe583198fc1d3c50711d05be1d118dd0e4cbaebc11fe967"
+      ],
+      [
+        "subscription-sqlite.mjs",
+        "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+      ],
+      [
+        "server.mjs",
+        "24bc5a210a6489138bcdaeef2612ebd1edc23a04a9a820e6fb4af49f1727fbd4"
+      ],
+      [
+        "command-sqlite.mjs",
+        "90759463df1a1838128bb1ee178f39b8c648999e8e8acd056120390c9eefa789"
+      ]
+    ]
+  },
+  "browser": {
+    "sameCanonicalSubmittedId": true,
+    "paidOnly": true,
+    "wrongBuyerTenantDeskDenied": true,
+    "staleWriteRejected": true,
+    "buyerSawShippedLiveAndAfterRestart": true,
+    "shipmentReplayDidNotDuplicate": true,
+    "visibleReviewedTotalMinor": 3198,
+    "immutableLinesAfterCatalogDrift": true,
+    "buyerAndStaffViewsMatch": true,
+    "scopedLineReads": true,
+    "lineRecordsStableAcrossRestart": true
+  },
+  "authorityCaptureOnSeparateAdds": true,
+  "paidReference": {
+    "twoSkus": true,
+    "unitPricesMinor": [
+      1099,
+      1199,
+      450,
+      450
+    ],
+    "subtotalMinor": 3198
+  },
+  "negativeChecks": {
+    "changedCatalogNamesAndPricesNotRendered": true,
+    "wrongBuyerTenantDeskDenied": true,
+    "lineWriteFailureRollback": "abort on second projection row leaves no order, lines, outbox or receipt and the reviewed basket unchanged",
+    "compilerRejected": [
+      "missing child actor scope",
+      "missing parent visibility",
+      "incoming relationship to protected line"
+    ]
+  },
+  "repository": {
+    "passed": 45,
+    "skipped": 0
+  },
+  "boundedPriorModelRegressions": {
+    "models": 2,
+    "seededFaultsCaught": 8,
+    "claims": "Not a proof of line-projection security"
+  },
+  "screenshots": [
+    {
+      "file": "checkout-order-lines-390.png",
+      "sha256": "7a1f1216b0b6a3ae58aba31a2dc02fc383cd83defffb1dce2b4c5388d2cdedea"
+    },
+    {
+      "file": "checkout-fulfillment-1365.png",
+      "sha256": "e32802eb146e3f8bffe8c4a33da6a619591ed9a3e3a2225ee9f986b89b777963"
+    }
+  ],
+  "limits": [
+    "synthetic only",
+    "existing schema requires migration before upgrades",
+    "no live identity provider, carrier or payment credentials",
+    "full upstream and platform parity tracked separately"
+  ]
+}

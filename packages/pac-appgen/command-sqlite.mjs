@@ -76,6 +76,13 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       db.prepare('SELECT id, sku, units, status FROM pac_q_collection_holds LIMIT 0');
       db.prepare('SELECT id, status FROM pac_q_collection_payment LIMIT 0');
     }
+    for(const cmd of commandPlan.commands){
+      const projection=cmd.collection?.lifecycle?.projection;
+      for(const target of [projection,projection?.lines])if(target){
+        const e=readPlan.entities[target.entity];
+        db.prepare('SELECT '+e.fields.map(f=>quote(f.name)).join(',')+' FROM '+table(e)+' LIMIT 0');
+      }
+    }
     if(commandPlan.commands.some(c=>c.defer))db.prepare('SELECT command, id, target, linked, put_back, outcome, response FROM pac_q_decisions LIMIT 0');
   }catch(error){db.close();throw error;}
   function authority(actor,name){
@@ -390,6 +397,20 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const columns=entity.fields.map(f=>quote(f.name));
     db.prepare('INSERT INTO '+table(entity)+' ('+columns.join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')').run(...values);
   }
+  function insertOrderLines(l, actor, order, items) {
+    const p=l.projection, shape=p.lines, entity=readPlan.entities[shape.entity];
+    const cols=entity.fields.map(f=>quote(f.name));
+    const stmt=db.prepare('INSERT INTO '+table(entity)+' ('+cols.join(',')+') VALUES ('+cols.map(()=>'?').join(',')+')');
+    for(const item of items){
+      const values=[];
+      for(const [pos,value] of [[entity.id,randomUUID()],[entity.tenant,actor.tenant],[shape.parent,order],[shape.owner,actor.id],
+        [shape.assigned,p.assignment],...shape.fields.map(x=>[x.at,item[x.source]])]){
+        if(!validValue(entity.fields[pos],value))throw Error('Order line does not fit typed projection');
+        values[pos]=toStore(entity.fields[pos],value);
+      }
+      stmt.run(...values);
+    }
+  }
   function projectOrder(projection,tenant,id,from,to) {
     if(!projection)return;
     const entity=readPlan.entities[projection.entity], field=entity.fields[projection.status], c=quote(field.name);
@@ -424,7 +445,10 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       if(cmd.collection.lifecycle){
         const l=cmd.collection.lifecycle;
         db.prepare('INSERT INTO pac_q_collection_state VALUES (?,?)').run(id,l.submit.to);
-        if(l.projection)insertOrder(l.projection,actor,id,l.submit.to,reviewed.view.total);
+        if(l.projection){
+          insertOrder(l.projection,actor,id,l.submit.to,reviewed.view.total);
+          if(l.projection.lines)insertOrderLines(l,actor,id,reviewed.view.items);
+        }
       }
       const next=toStore(entity.fields[cmd.collection.active.at],cmd.collection.consume);
       for(const row of reviewed.rows)update(cmd,row,[next]);

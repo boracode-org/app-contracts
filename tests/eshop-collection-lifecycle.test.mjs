@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
+import {compileCollectionCommand} from '../packages/pac-appgen/collection-command-compile.mjs';
 
 const parse=p=>JSON.parse(readFileSync(p,'utf8')), enc=s=>Buffer.from(s,'utf16le').swap16();
 const source='references/eshopondapr/realtime';
@@ -29,6 +30,18 @@ test('generated collection executor enforces deadline winner and reserves groupe
   const {createSQLiteCommandFixture,createSQLiteCommandEngine}=await import(pathToFileURL(join(out,'command-sqlite.mjs')));
   const {createCommandFetchHandler}=await import(pathToFileURL(join(out,'query-http.mjs')));
   const q=parse(join(out,'query-plan.json')),c=parse(join(out,'command-plan.json'));
+  const author=parse(source+'/contracts/basket.commands.json').commands.submit_reviewed_basket;
+  const app=parse(join(out,'app.generated.json'));
+  const child=q.entities.findIndex(e=>e.name==='checkout_order_line');
+  const forbidden=[
+    [(plan)=>{plan.entities[child].access.buyer.where=[];},/order-line access must match parent visibility/],
+    [(plan)=>{plan.queries.find(q=>q.name==='checkout_buyer_lines').visibleRelations=[];},/order-line access must match parent visibility/],
+    [(plan)=>{plan.entities[0].relations.push({name:'unsafe',entity:child,using:0});},/no incoming relation/]
+  ];
+  for(const [mutate,expected] of forbidden){
+    const plan=structuredClone(q);mutate(plan);
+    assert.throws(()=>compileCollectionCommand('submit_reviewed_basket',author,plan,app,'independent safety mutation'),expected);
+  }
   const origin=1_800_000_000_000;
   t.mock.timers.enable({apis:['Date'],now:origin});
   for(const fixture of [
@@ -48,7 +61,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
     const lines=fixture.catalogDrift?[['a_first',refs[0].sku,1099],['a_second',refs[0].sku,1199],
       ['b_first',refs[1].sku,450],['b_second',refs[1].sku,450]]:
       [['one',refs[0].sku,799],['two',refs[0].sku,999],...(refs[1]?[['three',refs[1].sku,799]]:[])];
-    seed.basket_line=lines.map(([id,item_id,unit_price])=>({id,item_id,unit_price,buyer_id:principals.buyer.id,store:'north',units:1}));
+    seed.basket_line=lines.map(([id,item_id,unit_price])=>({id,item_id,item_name:refs.find(r=>r.sku===item_id).name,unit_price,buyer_id:principals.buyer.id,store:'north',units:1}));
     const demand=refs.map(ref=>lines.filter(line=>line[1]===ref.sku).length);
     createSQLiteCommandFixture(q,c,seed,path);
     let engine=createSQLiteCommandEngine(q,c,path);

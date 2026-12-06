@@ -124,18 +124,23 @@ export function composeCommandProfiles(leaves,query,app,release) {
     need(!deferred.has(entity),command.name+' only one lifecycle per typed entity is supported');
     deferred.set(entity,command.defer.at);
   }
-  const projections=new Map();
+  const projections=new Map(), protectedLines=new Set();
   for(const command of commands.values()){
     const p=command.collection?.lifecycle?.projection;
     if(!p)continue;
     need(!deferred.has(p.entity)&&!projections.has(p.entity),command.name+' conflicting projection writer');
     projections.set(p.entity,command);
+    if(p.lines){
+      need(!protectedLines.has(p.lines.entity)&&!deferred.has(p.lines.entity),command.name+' duplicate order-line authority');
+      protectedLines.add(p.lines.entity);
+    }
   }
+  for(const index of protectedLines)need(!projections.has(index),'order-lines cannot also be a lifecycle root');
   const usedProjection=new Set();
   for(const command of commands.values()){
     const link=command.collectionTransition;
     if(link===undefined){
-      need([...participants(command),...(command.creation?[command.create]:[])].every(r=>!projections.has(r.entity)),
+      need([...participants(command),...(command.creation?[command.create]:[])].every(r=>!projections.has(r.entity)&&!protectedLines.has(r.entity)),
         command.name+' only the bound lifecycle may write a collection projection');
       continue;
     }

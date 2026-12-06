@@ -183,6 +183,30 @@ function CollectionReview({config,token,reload,revoke}) {
       {config.cancel&&!cancelled&&!closed&&<button className="secondary" type="button" onClick={cancel} disabled={busy}>{config.cancel.labels.button}</button>}</div>}
   </section>;
 }
+function OrderLines({config,id,token,revoke}){
+  const [state,setState]=useState({loading:true}),[attempt,retry]=useState(0),{labels}=config;
+  React.useEffect(()=>{
+    let active=true;const abort=new AbortController();
+    setState({loading:true});
+    post(config.route,{filters:[{field:config.parent,op:'eq',value:id}],limit:config.limit},token,
+      AbortSignal.any([abort.signal,AbortSignal.timeout(5000)])).then(body=>{
+        if(active)setState({items:body.items});
+      }).catch(err=>{
+        if(!active)return;
+        if([401,403].includes(err.status)){revoke();return;}
+        setState({error:true});
+      });
+    return ()=>{active=false;abort.abort();};
+  },[config,id,token,attempt]);
+  return <section className="receipt-readback" aria-label={labels.heading} aria-busy={!!state.loading}>
+    <h3>{labels.heading}</h3>
+    {state.loading?<p role="status">{labels.loading}</p>:state.error?<div role="alert">
+      <p>{labels.error}</p><button className="secondary" type="button" onClick={()=>retry(i=>i+1)}>{labels.retry}</button>
+    </div>:!state.items?.length?<p role="status">{labels.empty}</p>:
+      <ul className="order-detail-lines">{state.items.map(row=><li key={row[config.id]}><dl className="facts">{config.fields.map(f=>
+        <div key={f.alias}><dt>{f.label}</dt><dd><Field field={f} row={row}/></dd></div>)}</dl></li>)}</ul>}
+  </section>;
+}
 function App({plan}) {
   const {labels,layout,collection,focus}=plan,action=plan.action??{records:[],controls:[],availability:[]};
   const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
@@ -415,6 +439,7 @@ function App({plan}) {
         <h2 id="detail-heading" ref={detail} tabIndex="-1">{selected?selected[collection.title]:labels.detailEmpty}</h2>
         {selected&&<>
           <dl className="facts">{collection.detail.map(field=><div key={field.alias}><dt>{field.label}</dt><dd><Field field={field} row={selected}/></dd></div>)}</dl>
+          {collection.detailList&&<OrderLines key={selected[collection.id]} config={collection.detailList} id={selected[collection.id]} token={token} revoke={revoke}/>}
           {plan.media&&<MediaView key={selected[collection.id]} profile={plan.media} token={token} id={selected[collection.id]}/>}
           {plan.action&&<section className="command" aria-labelledby="command-heading"><h3 id="command-heading">{action.heading}</h3><p>{action.copy}</p>
             {relatedLoading&&<p className="loading" role="status">{labels.loading}</p>}

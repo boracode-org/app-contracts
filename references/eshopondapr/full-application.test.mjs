@@ -93,3 +93,17 @@ test('negative controls: missing journey, dangling check, omitted reservation, r
     assert.throws(() => check(bad), { name: 'AssertionError' })
   }
 })
+
+test('runtime gap matrix covers the complete pinned inventory without converting exclusions into passes', () => {
+  const matrix=load('coverage-matrix.json');
+  assert.equal(matrix.sourceRevision,source.revision);
+  assert.deepEqual(Object.keys(matrix.journeys).sort(),journeys.map(x=>x.id).sort());
+  for(const journey of journeys){
+    const row=matrix.journeys[journey.id];
+    assert.ok(['synthetic','partial','source_excluded','not_qualified'].includes(row.status),journey.id);
+    assert.equal(row.status==='source_excluded',journey.classification==='not_found',journey.id);
+    assert.ok(row.remaining.length>20,journey.id);
+    assert.match(row.proof,/^(?:realtime\/|contracts\/|journeys\.json)/);
+    assert.ok(read(row.proof).length>0,journey.id);
+  }
+});

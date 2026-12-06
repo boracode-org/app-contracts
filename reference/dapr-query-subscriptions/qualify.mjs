@@ -278,8 +278,8 @@ async function checkoutRun(f){
     .get(tenant,enc('Alpine Trail Cap'));
   assert(target);
   const sku=Buffer.from(target.sku).swap16().toString('utf16le');
-  const price=(amount,revision,after)=>assert.equal(db.prepare('UPDATE pac_q_data_product SET price=?, _pac_revision=? WHERE store=? AND sku=? AND _pac_revision=?')
-    .run(amount,after,tenant,target.sku,revision).changes,1);
+  const price=(amount,revision,after,name='Alpine Trail Cap')=>assert.equal(db.prepare('UPDATE pac_q_data_product SET price=?, name=?, _pac_revision=? WHERE store=? AND sku=? AND _pac_revision=?')
+    .run(amount,enc(name),after,tenant,target.sku,revision).changes,1);
   const add=async(revision,key)=>{
     const response=await post(f,'/commands/basket_add_line',buyer,{records:{item:{id:sku,revision}},key,input:{quantity:1}});
     assert.equal(response.status,200,JSON.stringify(response.body));return response.body.records.created.id;
@@ -290,10 +290,11 @@ async function checkoutRun(f){
   try{
     price(799,target._pac_revision,target._pac_revision+1);
     await add(target._pac_revision+1,'checkout_price_first');
-    price(999,target._pac_revision+1,target._pac_revision+2);
+    price(999,target._pac_revision+1,target._pac_revision+2,'Alpine Trail Cap revised');
     await add(target._pac_revision+2,'checkout_price_second');
     const before=await read(buyer), beforeCounts=counts();
     assert.equal(before.total,1798);assert.equal(before.items.length,2);
+    assert.deepEqual(before.items.map(i=>[i.unit_price,i.item_name]).sort((a,b)=>a[0]-b[0]),[[799,'Alpine Trail Cap'],[999,'Alpine Trail Cap revised']]);
     assert.equal((await read(other)).items.length,0);
     context=await page(f,buyer,'/views/basket','Open my basket',390);
     const ui=context.p.getByRole('region',{name:'Checkout',exact:true}), seen=[];
@@ -320,7 +321,8 @@ async function checkoutRun(f){
     assert.equal((await read(buyer)).items.length,0);
     assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
     await stop(f.child);await host(f);
-    const newer=await add(target._pac_revision+2,'checkout_newer_basket');
+    price(3999,target._pac_revision+2,target._pac_revision+3,'New current catalog label');
+    const newer=await add(target._pac_revision+3,'checkout_newer_basket');
     const received=context.p.waitForResponse(r=>r.url()===f.base+route&&r.status()===202);
     await until(()=>retry.isEnabled()); await keypress(retry,context.p);
     assert.deepEqual(await (await received).json(),interceptedReceipt);
@@ -361,7 +363,7 @@ async function checkoutRun(f){
     await screen(context.p,'eshop-checkout-cancelled-390.png');
     return {browserFaultBeforeCommit:true,browserFaultAfterCommit:true,exactReplayAfterHostRestart:true,
       preservedNewerBasket:true,logicalOutboxRows:1,paymentCalls:0,stockUnchanged:true,reviewedTotalMinor:1798,
-      sameSkuQuantities:[1,1],viewport:390,receiptCopy:'Order submitted. Payment pending.',
+      sameSkuQuantities:[1,1],authoritativeNamesCapturedOnSeparateAdds:true,viewport:390,receiptCopy:'Order submitted. Payment pending.',
       cancellation:{buyerKeyboardFlow:true,sameTenantOtherBuyerDenied:true,otherTenantDenied:true,lostReplyReplayAfterRestart:true,
         durableSteps:1,holds:0,statusCopy:'Order cancelled. No payment taken.'}};
   } finally {db.close();if(context)await clean(context);}
@@ -370,7 +372,7 @@ async function automaticCheckoutRun(f){
   assert.equal(mode,'dapr');
   const route='/commands/submit_reviewed_basket',buyer=f.users[7],clock=f.users[8],catalog=f.users[9],pay=f.users[10];
   const db=new DatabaseSync(f.store),enc=x=>Buffer.from(x,'utf16le').swap16(),tenant=enc('north');
-  const s1=enc('paging_1'),s2=enc('paging_2'),s3=enc('paging_3');
+  const s1=enc('paging_1'),s2=enc('paging_2'),s3=enc('paging_3'),s4=enc('paging_4');
   const select=db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?');
   const status=db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?');
   const receipts=db.prepare('SELECT count(*) AS n FROM pac_q_collection_steps WHERE id=?');
@@ -378,17 +380,20 @@ async function automaticCheckoutRun(f){
   const settlement=db.prepare('SELECT status FROM pac_q_collection_payment WHERE id=?');
   const sessions=[];
   try {
-    for(const [sku,n] of [[s1,1],[s2,2],[s3,2]]){
+    for(const [sku,n] of [[s1,1],[s2,2],[s3,2],[s4,2]]){
       assert.equal(db.prepare('UPDATE pac_q_data_product SET on_hand=? WHERE store=? AND sku=?').run(n,tenant,sku).changes,1);
     }
     for(const [label,sku,paymentFixture] of [
       ['cancelled',s2,'fixture_accept'],['short',s1,'fixture_accept'],
       ['paid',s2,'fixture_accept'],['declined',s3,'fixture_decline']
     ]){
-      for(const i of [1,2])db.prepare('INSERT INTO pac_q_data_basket_line (id,buyer_id,store,item_id,units,unit_price) VALUES (?,?,?,?,?,?)')
-        .run(enc('automatic_'+label+i),enc(buyer.id),tenant,sku,1,i===1?799:999);
+      const lines=label==='paid'?[[s2,'Original woven cap',1099],[s2,'Original woven cap',1199],
+        [s4,'Original camp mug',450],[s4,'Original camp mug',450]]:[[sku,'Named gear before checkout',799],[sku,'Named gear before checkout',999]];
+      for(const [i,[item,name,price]] of lines.entries())
+        db.prepare('INSERT INTO pac_q_data_basket_line (id,buyer_id,store,item_id,item_name,units,unit_price) VALUES (?,?,?,?,?,?,?)')
+          .run(enc('automatic_'+label+i),enc(buyer.id),tenant,item,enc(name),1,price);
       const reviewed=await post(f,route+'/revision',buyer,{});
-      assert.equal(reviewed.body.total,1798);
+      assert.equal(reviewed.body.total,label==='paid'?3198:1798);
       const checkout=await post(f,route,buyer,{snapshot:reviewed.body.snapshot,key:'auto_checkout_'+label,
         input:{shipping_reference:'fixture_shipping',payment_fixture:paymentFixture}});
       assert.equal(checkout.status,202);
@@ -398,6 +403,8 @@ async function automaticCheckoutRun(f){
     const [cancelled,short,paid,declined]=sessions;
     assert.deepEqual(sessions.map(id=>status.get(id).state),['cancelled','submitted','submitted','submitted']);
     await stop(f.child);
+    for(const sku of [s2,s4])db.prepare('UPDATE pac_q_data_product SET name=?,price=8999 WHERE store=? AND sku=?')
+      .run(enc('Repriced after checkout'),tenant,sku);
     // Advance only the synthetic fixture while the application is down; no manual service API runs.
     for(const id of sessions)assert.equal(db.prepare('UPDATE pac_q_collection_outbox SET due_at=? WHERE id=?').run(Date.now()-1,id).changes,1);
     const revoked=JSON.parse(readFileSync(f.revocations,'utf8'));
@@ -416,7 +423,7 @@ async function automaticCheckoutRun(f){
     assert.deepEqual(sessions.map(id=>settlement.get(id)?.status),[undefined,undefined,'queued','queued']);
     assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,2,2]);
     assert.deepEqual(holds.all(short),[]);assert.deepEqual(holds.all(cancelled),[]);
-    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,0]);
+    assert.deepEqual([s1,s2,s3,s4].map(sku=>select.get(tenant,sku).on_hand),[1,0,0,0]);
     await stop(f.child);
     // Original worker identity and durable state are reused after explicit synthetic unrevocation.
     writeFileSync(f.revocations,JSON.stringify(revoked));
@@ -424,22 +431,33 @@ async function automaticCheckoutRun(f){
     await until(()=>status.get(paid).state==='paid'&&settlement.get(declined)?.status==='declined',14000);
     assert.deepEqual(sessions.map(id=>status.get(id).state),['cancelled','cancelled','paid','cancelled']);
     assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,3,3]);
-    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,2]);
-    assert.deepEqual([{...holds.get(paid)},{...holds.get(declined)}],[{units:2,status:'committed'},{units:2,status:'released'}]);
+    assert.deepEqual([s1,s2,s3,s4].map(sku=>select.get(tenant,sku).on_hand),[1,0,2,0]);
+    assert.deepEqual(holds.all(paid).map(x=>({...x})),[{units:2,status:'committed'},{units:2,status:'committed'}]);
+    assert.deepEqual(holds.all(declined).map(x=>({...x})),[{units:2,status:'released'}]);
     const head=watermark(f);
     await injectHint(head.epoch,head.head);await injectHint(head.epoch,head.head);
     await sleep(400);
     assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,3,3]);
-    assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,2]);
+    assert.deepEqual([s1,s2,s3,s4].map(sku=>select.get(tenant,sku).on_hand),[1,0,2,0]);
     const desk=f.users[1], otherBuyer=f.users[3], unassigned=f.users[5], wrongTenant=f.users[6];
     const command='/commands/ship_checkout_order';
     const fetchOrder=(who,id,query='checkout_history')=>post(f,'/queries/'+query,who,{filters:[{field:'id',op:'eq',value:id}],limit:1});
     const ownOrder=await fetchOrder(buyer,paid);
-    assert.deepEqual(ownOrder.body.items,[{code:paid,id:paid,status:'paid',subtotal:1798}]);
+    assert.deepEqual(ownOrder.body.items,[{code:paid,id:paid,status:'paid',subtotal:3198}]);
     assert.deepEqual((await fetchOrder(otherBuyer,paid)).body.items,[]);
     assert.deepEqual((await fetchOrder(f.users[11],paid)).body.items,[]);
     assert.deepEqual((await fetchOrder(unassigned,paid,'checkout_desk')).body.items,[]);
     assert.deepEqual((await fetchOrder(wrongTenant,paid,'checkout_desk')).body.items,[]);
+    const fetchLines=(who,kind)=>post(f,'/queries/checkout_'+kind+'_lines',who,{filters:[{field:'order_id',op:'eq',value:paid}],limit:100});
+    const buyerLines=(await fetchLines(buyer,'buyer')).body.items;
+    const staffLines=(await fetchLines(desk,'staff')).body.items;
+    assert.deepEqual(buyerLines,staffLines);
+    assert.deepEqual(buyerLines.map(x=>[x.item_name,x.units,x.unit_price]).sort((a,b)=>a[2]-b[2]),
+      [['Original camp mug',1,450],['Original camp mug',1,450],['Original woven cap',1,1099],['Original woven cap',1,1199]]);
+    assert(buyerLines.every(x=>x.order_id===paid));
+    for(const [who,kind] of [[otherBuyer,'buyer'],[f.users[11],'buyer'],[unassigned,'staff'],[wrongTenant,'staff']])
+      assert.deepEqual((await fetchLines(who,kind)).body.items,[]);
+    assert.equal((await fetchLines(buyer,'staff')).status,403);
     for(const who of [buyer,unassigned,wrongTenant])
       assert.equal((await post(f,command+'/revision',who,{id:paid})).status,403);
     const revision=(await post(f,command+'/revision',desk,{id:paid})).body.revision;
@@ -454,11 +472,19 @@ async function automaticCheckoutRun(f){
     try{
       const shopperRow=row(shopper,paid), operatorRow=row(worker,paid);
       await shopperRow.getByText('Paid',{exact:true}).waitFor();
-      await shopperRow.getByText('$17.98',{exact:true}).waitFor();
+      await shopperRow.getByText('$31.98',{exact:true}).waitFor();
       const blocked=row(worker,declined);
       await keypress(blocked.getByRole('button',{name:'Inspect '+declined}),worker.p);
       assert.equal(await worker.p.getByRole('button',{name:'Mark shipped',exact:true}).isDisabled(),true);
       await keypress(operatorRow.getByRole('button',{name:'Inspect '+paid}),worker.p);
+      await keypress(shopperRow.getByRole('button',{name:'Inspect '+paid}),shopper.p);
+      for(const ui of [shopper,worker]){
+        const detail=ui.p.getByRole('region',{name:'Items at checkout',exact:true});
+        await detail.getByText('$10.99',{exact:true}).waitFor();
+        await detail.getByText('$11.99',{exact:true}).waitFor();
+        await until(async()=>await detail.getByText('Original camp mug',{exact:true}).count()===2);
+        assert.equal(await detail.getByText('Repriced after checkout',{exact:true}).count(),0);
+      }
       const apply=worker.p.getByRole('button',{name:'Mark shipped',exact:true});
       await until(()=>apply.isEnabled());
       const sent=worker.p.waitForRequest(r=>r.url()===f.base+command&&r.method()==='POST');
@@ -466,7 +492,8 @@ async function automaticCheckoutRun(f){
       const body=(await sent).postDataJSON();
       assert.equal(body.id,paid);
       await shopperRow.getByText('Shipped',{exact:true}).waitFor();
-      await screen(shopper.p,'checkout-order-shipped-390.png');
+      await shopper.p.getByRole('region',{name:'Items at checkout',exact:true}).scrollIntoViewIfNeeded();
+      await screen(shopper.p,'checkout-order-lines-390.png');
       await screen(worker.p,'checkout-fulfillment-1365.png');
       const canonical=()=>db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?').get(paid).state;
       assert.equal(canonical(),'shipped');
@@ -479,6 +506,9 @@ async function automaticCheckoutRun(f){
       await shopper.p.getByRole('button',{name:'Open my orders',exact:true}).click();
       await row(shopper,paid).getByText('Shipped',{exact:true}).waitFor();
       assert.equal(canonical(),'shipped');
+      assert.deepEqual((await fetchLines(buyer,'buyer')).body.items,buyerLines);
+      await keypress(row(shopper,paid).getByRole('button',{name:'Inspect '+paid}),shopper.p);
+      await shopper.p.getByRole('region',{name:'Items at checkout',exact:true}).getByText('$11.99',{exact:true}).waitFor();
       assert.equal((await fetchOrder(buyer,paid)).body.items[0].status,'shipped');
     }finally{await clean(shopper,worker);}
     return {automatic:true,fixtureDeadlineAdvancedWhileOffline:true,roleRevocationPreventedSettlement:true,
@@ -486,7 +516,7 @@ async function automaticCheckoutRun(f){
       resumedAcrossTwoGeneratedHostStarts:true,perOrderTransitionsBeforeFulfillment:[1,2,3,3],duplicateHintsDidNotRepeatHoldsOrPayment:true,
       cancelledAndShortOrdersNeverEnteredPayment:true,syntheticDeclineRestoredStock:true,realPayment:false,
       fulfilled:{sameCanonicalSubmittedId:true,paidOnly:true,wrongBuyerTenantDeskDenied:true,staleWriteRejected:true,
-        buyerSawShippedLiveAndAfterRestart:true,shipmentReplayDidNotDuplicate:true,visibleReviewedTotalMinor:1798}};
+        buyerSawShippedLiveAndAfterRestart:true,shipmentReplayDidNotDuplicate:true,visibleReviewedTotalMinor:3198,immutableLinesAfterCatalogDrift:true,buyerAndStaffViewsMatch:true,scopedLineReads:true,lineRecordsStableAcrossRestart:true}};
   }finally{db.close();}
 }
 async function shopRun(f){

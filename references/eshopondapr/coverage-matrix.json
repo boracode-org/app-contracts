@@ -1,0 +1,25 @@
+{
+  "schema": "pac.reference.coverage/v1",
+  "sourceRevision": "ad9a07b4d2b4aa564c53bcefcca25744642dc243",
+  "claim": "Synthetic reference coverage, not full upstream parity or production qualification.",
+  "journeys": {
+    "catalog_browse": {"status":"synthetic","proof":"realtime/checkout-fulfillment-qualification.json","remaining":"Upstream visual parity and measured load."},
+    "catalog_lookup": {"status":"synthetic","proof":"realtime/checkout-fulfillment-qualification.json","remaining":"Direct product route parity and cross-platform navigation."},
+    "catalog_text_search": {"status":"source_excluded","proof":"journeys.json","remaining":"Not present in pinned upstream. The bounded fixture filter is not a full-text feature."},
+    "catalog_admin": {"status":"source_excluded","proof":"journeys.json","remaining":"Not present in pinned upstream."},
+    "identity": {"status":"partial","proof":"realtime/checkout-fulfillment-qualification.json","remaining":"OIDC sign-in, sign-out, return URL, least-privilege browser sessions and role provisioning. Current key-based fixture is not production identity."},
+    "add_to_basket": {"status":"partial","proof":"realtime/checkout-line-detail-qualification.json","remaining":"One-line display and increment UX for identical-price/name units while retaining distinct reviewed price/name components."},
+    "edit_basket": {"status":"synthetic","proof":"realtime/checkout-submit-qualification.json","remaining":"Full original navigation, offline drafts and acceptance on shipped clients."},
+    "submit_checkout": {"status":"partial","proof":"realtime/checkout-line-detail-qualification.json","remaining":"Validated shipping-address workflow and safe production bridge; shipping and payment references remain fixtures."},
+    "submit_projection": {"status":"synthetic","proof":"realtime/checkout-fulfillment-qualification.json","remaining":"Distributed and offline/resume parity across deployment modes."},
+    "grace_then_stock": {"status":"partial","proof":"realtime/checkout-dispatch-qualification.json","remaining":"Measured natural deadline, competing last-SKU authorities, multi-host/durable broker. Positive restart fixture advances the synthetic deadline."},
+    "payment_and_inventory": {"status":"partial","proof":"realtime/checkout-dispatch-qualification.json","remaining":"Below/equal/above threshold fixture policy, provider uncertain outcomes and signed callback parity. No live payment rail."},
+    "order_history_and_detail": {"status":"synthetic","proof":"realtime/checkout-line-detail-qualification.json","remaining":"Direct scoped order URL/deep link, stable chronology, original checkout navigation and cross-platform visual/accessibility parity."},
+    "customer_cancel": {"status":"synthetic","proof":"realtime/checkout-lifecycle-qualification.json","remaining":"Run signed client entitlement and operator auditing outside the fixture."},
+    "ship_api": {"status":"synthetic","proof":"realtime/checkout-fulfillment-qualification.json","remaining":"Dynamic desk assignment and a carrier adapter only if separately approved."},
+    "status_callbacks": {"status":"partial","proof":"realtime/checkout-dispatch-qualification.json","remaining":"Durable multi-host business-event delivery and external signed callbacks with retry reconciliation. The current Dapr signal is not a business event."},
+    "ui_states": {"status":"partial","proof":"realtime/checkout-line-detail-qualification.json","remaining":"Full navigation and loading/offline/accessibility coverage across browser, mobile and desktop."},
+    "deployment_modes": {"status":"not_qualified","proof":"contracts/full-application.reference.json","remaining":"Existing database migration, WASM embedded, durable multi-node Postgres/broker, failure and performance qualification."},
+    "production_delta": {"status":"not_qualified","proof":"contracts/full-application.reference.json","remaining":"Production controls, telemetry, human approval, and exact scoped negative evidence before release."}
+  }
+}

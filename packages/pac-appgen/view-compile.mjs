@@ -44,7 +44,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates','recordLabel']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates','recordLabel','detailList']),'collection');
   if(own(collection,'recordLabel'))need(text(collection.recordLabel,32),'collection record label');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
@@ -73,6 +73,18 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
     });
   }
   const display=fields(collection.fields,'collection'), detail=fields(collection.detail,'detail');
+  let detailList;
+  if(own(collection,'detailList')){
+    const d=collection.detailList;
+    need(shape(d,['query','parent','id','fields','labels'])&&shape(d.labels,['heading','loading','empty','error','retry'])&&
+      Object.values(d.labels).every(x=>text(x,88)),'typed detail-list shape');
+    const child=qpos(d.query);
+    const lines=command?.plan.commands.find(c=>c.collection?.lifecycle?.projection?.entity===q.entity)?.collection.lifecycle.projection.lines;
+    const parent=child&&asked(child,d.parent);
+    need(lines&&allowed(child)&&child.entity===lines.entity&&primary(child,d.id)&&parent?.relation===null&&
+      parent.index===lines.parent&&parent.ops.includes('eq')&&child.maxPage>=lines.limit,'detail list must target scoped immutable children');
+    detailList={route:'/queries/'+child.name,parent:d.parent,id:d.id,limit:lines.limit,labels:d.labels,fields:fields(d.fields,'detail list',child)};
+  }
   let predicates;
   if(own(collection,'predicates')){
     const xs=collection.predicates;
@@ -258,7 +270,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
-      ...(collection.recordLabel?{recordLabel:collection.recordLabel}:{}),
+      ...(collection.recordLabel?{recordLabel:collection.recordLabel}:{}),...(detailList?{detailList}:{}),
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{}),...(predicates?{predicates}:{})},
     ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{}),...(reviewPlan?{review:reviewPlan}:{})
   };

@@ -78,7 +78,7 @@ test('frozen sparse brand/type oracle agrees with generated SQLite and portable 
       product('a1','a','x',100),product('a2','a','x',100),product('a3','a','y',110),product('b1','b','x',90),
       product('unpublished','a','x',80,'north',false),product('hidden_type','a','hidden',80),
       product('hidden_brand','hidden','x',80),product('remote','a','x',80,'south')
-    ],purchase_order:[],basket_line:[],checkout_order:[]
+    ],purchase_order:[],basket_line:[],checkout_order:[],checkout_order_line:[]
   };
   const path=join(work,'oracle.sqlite');createSQLiteQueryFixture(plan,data,path);
   const sql=createSQLiteQueryEngine(plan,path), portable=createQueryEngine(plan,data);

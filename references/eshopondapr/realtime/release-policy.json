@@ -145,6 +145,7 @@
         "owner": "buyer_id",
         "fields": [
           "item_id",
+          "item_name",
           "units",
           "unit_price"
         ]
@@ -191,6 +192,7 @@
         "fields": [
           "id",
           "item_id",
+          "item_name",
           "units",
           "unit_price"
         ],
@@ -240,7 +242,19 @@
             "field": "fulfillment_desk",
             "id": "warehouse_fixture"
           },
-          "finalize": "ship_order"
+          "finalize": "ship_order",
+          "lines": {
+            "entity": "checkout_order_line",
+            "order": "order_id",
+            "owner": "buyer_id",
+            "assigned": "fulfillment_desk",
+            "fields": {
+              "sku": "item_id",
+              "item_name": "item_name",
+              "units": "units",
+              "unit_price": "unit_price"
+            }
+          }
         }
       }
     },

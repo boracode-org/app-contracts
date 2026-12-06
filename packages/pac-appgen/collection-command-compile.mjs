@@ -95,7 +95,7 @@ export function compileCollectionCommand(name,cmd,query,app,path){
     let projection;
     if(own(l,'projection')){
       const p=l.projection;
-      need(payment&&total&&shape(p,['entity','owner','state','amount','display','assignment','finalize'])&&
+      need(payment&&total&&shape(p,['entity','owner','state','amount','display','assignment','finalize'],['lines'])&&
         shape(p.assignment,['field','id']),'typed order projection');
       const index=query.entities.findIndex(x=>x.name===p.entity), dest=query.entities[index];
       need(dest&&index!==entity&&index!==stock&&dest.fields.length===7&&!dest.relations.length,'dedicated typed order entity');
@@ -115,7 +115,34 @@ export function compileCollectionCommand(name,cmd,query,app,path){
         final.roles.every(r=>![...roles,...expire.roles,...accept.roles,...payment.yes.roles].includes(r)&&scoped(r,assigned))&&
         Object.keys(dest.access).every(r=>roles.includes(r)||final.roles.includes(r)),
         'projection roles must use buyer ownership or independent assignment');
-      projection={entity:index,owner,status,amount,display,assigned,assignment:p.assignment.id,final};
+      let lines;
+      if(own(p,'lines')){
+        const l=p.lines;
+        need(shape(l,['entity','order','owner','assigned','fields'])&&object(l.fields)&&Object.keys(l.fields).length>=1&&Object.keys(l.fields).length<=8,
+          'order-line projection shape');
+        const target=query.entities.findIndex(x=>x.name===l.entity), child=query.entities[target];
+        need(child&&![entity,stock,index].includes(target)&&child.fields.length===5+Object.keys(l.fields).length,
+          'dedicated typed order-line target');
+        const loc=f=>child.fields.findIndex(x=>x.name===f), parent=loc(l.order), ownerAt=loc(l.owner), deskAt=loc(l.assigned);
+        const reserved=[child.id,child.tenant,parent,ownerAt,deskAt];
+        const rel=child.relations.findIndex(x=>x.using===parent&&x.entity===index);
+        need(reserved.every(i=>child.fields[i]?.type==='id')&&new Set(reserved).size===5&&
+          rel>=0&&child.relations.length===1&&query.entities.every(x=>!x.relations.some(r=>r.entity===target)),
+          'lines require one outgoing parent binding and no incoming relation');
+        const roleScoped=(role,field)=>own(child.access,role)&&child.access[role].where.some(x=>x.index===field&&x.actor);
+        need(roles.every(r=>roleScoped(r,ownerAt))&&final.roles.every(r=>roleScoped(r,deskAt))&&Object.keys(child.access).every(r=>roles.includes(r)||final.roles.includes(r))&&
+          query.queries.filter(q=>q.entity===target).every(q=>q.visibleRelations?.includes(rel)), 'order-line access must match parent visibility');
+        const fields=entries(l.fields).map(name=>{
+          const source=l.fields[name], at=loc(name), from=e.fields[slot(source)], to=child.fields[at];
+          need(!reserved.includes(at)&&c.fields.includes(source)&&from&&to?.type===from.type&&to.currency===from.currency&&
+            (from.type!=='text'||to.maxLength>=from.maxLength)&&
+            (!['int','money'].includes(from.type)||to.min<=from.min&&to.max>=from.max),
+            'line projection field must preserve a typed snapshot value');
+          return {at,source};
+        });
+        lines={entity:target,parent,owner:ownerAt,assigned:deskAt,fields,limit:c.limit};
+      }
+      projection={entity:index,owner,status,amount,display,assigned,assignment:p.assignment.id,final,...(lines?{lines}:{})};
     }
     lifecycle={submit,cancel,expire,accept,reject,stock,key:l.reserve.key,quantity:l.reserve.quantity,available,
       ...(dispatch?{dispatch}:{}),...(payment?{payment}:{}),...(projection?{projection}:{})};

@@ -84,3 +84,9 @@ The generated TLA+ checks are bounded committed-state checks, not a refinement o
 The checkout receipt links to the generated **Your orders** view. The separate **Checkout fulfillment** view uses the same order identity and exact reviewed subtotal. The lifecycle binds the typed projection to the buyer and an explicitly assigned synthetic desk. Submit, cancellation, stock and payment each update the projection in the authority transaction. Marking an order shipped requires that order to be paid, the correct desk and tenant, and the current projection revision. The canonical state, projection and shipment receipt either all commit or all roll back.
 
 The older reserve-first fixture remains for regression coverage; its history is not the reviewed checkout's order history. This release does not call a carrier, migrate existing ledgers or claim full upstream eShop parity. The TLA+ projection model is finite and complements, rather than replaces, the generated-host/browser and independent SQL fault tests.
+
+## Original order lines
+
+The generated checkout now snapshots the product name together with the server-reviewed SKU, quantity and unit price. It writes a typed, immutable line projection in the same SQLite transaction as the buyer's order. The existing generated buyer and assigned-desk views fetch only a selected order's original lines. A same-tenant buyer or operator cannot read a line unless their principal passes both the line and the parent order scopes. Catalog edits after submission do not alter the display or fulfillment data.
+
+The [coverage matrix](coverage-matrix.json) tracks all 18 pinned upstream journey entries, including exclusions and gaps. It does not conflate synthetic qualification with a complete upstream release. In particular, the original order route/deep link, identity provider, shipping-address workflow, standalone and distributed deployment qualification remain distinct gates.

@@ -303,6 +303,10 @@
           "type": "money",
           "currency": "USD",
           "max": 9999900
+        },
+        "item_name": {
+          "type": "text",
+          "maxLength": 64
         }
       },
       "access": {
@@ -311,7 +315,8 @@
             "id",
             "item_id",
             "units",
-            "unit_price"
+            "unit_price",
+            "item_name"
           ],
           "where": [
             {
@@ -386,6 +391,84 @@
               "actor": "id"
             }
           ]
+        }
+      }
+    },
+    "checkout_order_line": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "order_id": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "fulfillment_desk": {
+          "type": "id"
+        },
+        "sku": {
+          "type": "id"
+        },
+        "item_name": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "units": {
+          "type": "int",
+          "min": 0,
+          "max": 20
+        },
+        "unit_price": {
+          "type": "money",
+          "currency": "USD",
+          "max": 9999900
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "order_id",
+            "sku",
+            "item_name",
+            "units",
+            "unit_price"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        },
+        "fulfillment_operator": {
+          "read": [
+            "id",
+            "order_id",
+            "sku",
+            "item_name",
+            "units",
+            "unit_price"
+          ],
+          "where": [
+            {
+              "field": "fulfillment_desk",
+              "actor": "id"
+            }
+          ]
+        }
+      },
+      "relations": {
+        "order": {
+          "using": "order_id",
+          "entity": "checkout_order"
         }
       }
     }
@@ -579,7 +662,7 @@
         "id": "id",
         "sku": "item_id",
         "quantity": "units",
-        "product": "item.name",
+        "product": "item_name",
         "price": "unit_price"
       },
       "filter": {
@@ -645,6 +728,52 @@
         ]
       },
       "maxPage": 8
+    },
+    "checkout_buyer_lines": {
+      "entity": "checkout_order_line",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "order_id": "order_id",
+        "sku": "sku",
+        "item_name": "item_name",
+        "units": "units",
+        "unit_price": "unit_price"
+      },
+      "filter": {
+        "order_id": [
+          "eq"
+        ]
+      },
+      "requireVisibleRelations": [
+        "order"
+      ],
+      "maxPage": 100
+    },
+    "checkout_staff_lines": {
+      "entity": "checkout_order_line",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "select": {
+        "id": "id",
+        "order_id": "order_id",
+        "sku": "sku",
+        "item_name": "item_name",
+        "units": "units",
+        "unit_price": "unit_price"
+      },
+      "filter": {
+        "order_id": [
+          "eq"
+        ]
+      },
+      "requireVisibleRelations": [
+        "order"
+      ],
+      "maxPage": 100
     }
   }
 }
