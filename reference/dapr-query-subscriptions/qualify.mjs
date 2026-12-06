@@ -90,7 +90,7 @@ const principals={
  shop:[principal('mina_fixture','buyer','north'),principal('warehouse_fixture','fulfillment_operator','north'),
    principal('qualification_desk','payment_service','north'),principal('another_buyer','buyer','north'),
    principal('mina_fixture','buyer','south'),principal('other_desk','fulfillment_operator','north'),
-   principal('warehouse_fixture','fulfillment_operator','south')],
+   principal('warehouse_fixture','fulfillment_operator','south'),principal('checkout_neighbor','buyer','north')],
  appointment:[principal('patient_fixture','patient','willow'),principal('clinic_fixture','clinic_staff','willow'),
    principal('patient_fixture','patient','other')]
 };
@@ -329,9 +329,38 @@ async function checkoutRun(f){
     assert.equal(db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?').get(tenant,target.sku).on_hand,target.on_hand);
     assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
     await screen(context.p,'eshop-checkout-submitted-390.png');
+    const cancel=ui.getByRole('button',{name:'Cancel submitted order',exact:true});
+    const payload={id:interceptedReceipt.id,decision:'buyer_cancel'};
+    assert.equal((await post(f,route+'/resolve',other,payload)).status,403);
+    const wrongOwner=f.users[7];
+    assert.equal((await post(f,route+'/resolve',wrongOwner,payload)).status,403);
+    let lostCancel, attempts=0;
+    await context.ctx.route('**'+route+'/resolve',async intercepted=>{
+      assert.deepEqual(intercepted.request().postDataJSON(),payload);
+      if(++attempts===1){
+        const result=await intercepted.fetch();assert.equal(result.status(),200);
+        lostCancel=await result.json();await intercepted.abort();return;
+      }
+      await intercepted.continue();
+    });
+    await until(()=>cancel.isEnabled()); await keypress(cancel,context.p);
+    await until(()=>lostCancel||context.errors.length); assert.ok(lostCancel,JSON.stringify(context.errors));
+    await ui.getByText('Cancellation not confirmed. Retry to check the same order.',{exact:true}).waitFor();
+    await stop(f.child);await host(f);
+    const replay=context.p.waitForResponse(r=>r.url()===f.base+route+'/resolve'&&r.status()===200);
+    await until(()=>cancel.isEnabled()); await keypress(cancel,context.p);
+    assert.deepEqual(await (await replay).json(),lostCancel);
+    await ui.getByRole('status').getByText('Order cancelled. No payment taken.',{exact:true}).waitFor();
+    assert.equal(await cancel.count(),0);
+    assert.equal(db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?').get(payload.id).state,'cancelled');
+    assert.equal(db.prepare('SELECT count(*) n FROM pac_q_collection_steps WHERE id=?').get(payload.id).n,1);
+    assert.equal(db.prepare('SELECT count(*) n FROM pac_q_collection_holds WHERE id=?').get(payload.id).n,0);
+    await screen(context.p,'eshop-checkout-cancelled-390.png');
     return {browserFaultBeforeCommit:true,browserFaultAfterCommit:true,exactReplayAfterHostRestart:true,
       preservedNewerBasket:true,logicalOutboxRows:1,paymentCalls:0,stockUnchanged:true,reviewedTotalMinor:1798,
-      sameSkuQuantities:[1,1],viewport:390,receiptCopy:'Order submitted. Payment pending.'};
+      sameSkuQuantities:[1,1],viewport:390,receiptCopy:'Order submitted. Payment pending.',
+      cancellation:{buyerKeyboardFlow:true,sameTenantOtherBuyerDenied:true,otherTenantDenied:true,lostReplyReplayAfterRestart:true,
+        durableSteps:1,holds:0,statusCopy:'Order cancelled. No payment taken.'}};
   } finally {db.close();if(context)await clean(context);}
 }
 async function shopRun(f){

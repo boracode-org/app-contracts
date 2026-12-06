@@ -222,7 +222,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   let reviewPlan;
   if(own(source,'review')){
     const r=source.review, keys=['heading','copy','open','confirm','retry','empty','saved','pending','total','receipt'];
-    need(shape(r,['command','labels','fields','input'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
+    need(shape(r,['command','labels','fields','input'],['cancel'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
     const cmd=command?.plan.commands.find(c=>c.name===r.command);
     need(cmd?.collection&&cmd.entity===q.entity&&source.roles.every(role=>cmd.roles.includes(role)),'collection review must target the same entity and authorized roles');
     need(shape(r.input,cmd.input.map(x=>x.name))&&cmd.input.every(x=>validValue(x,r.input[x.name])),'collection review input requires exact typed fixture values');
@@ -234,8 +234,15 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       const f=e.fields[at],format=f.type==='money'?'money':f.type==='int'?'number':f.type==='bool'?'boolean':'text';
       return {alias:x.field,label:x.label,format,...(f.currency?{currency:f.currency}:{})};
     });
+    let cancel;
+    if(own(r,'cancel')){
+      const labels=['button','cancelled','unavailable','uncertain'];
+      const step=cmd.collection.lifecycle?.cancel;
+      need(step&&source.roles.every(role=>step.roles.includes(role))&&shape(r.cancel,labels)&&labels.every(k=>text(r.cancel[k])), 'invalid authorized collection cancellation');
+      cancel={decision:step.name,labels:r.cancel};
+    }
     reviewPlan={route:'/commands/'+cmd.name,labels:r.labels,fields,id:e.fields[e.id].name,input:r.input,
-      ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{})};
+      ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{}),...(cancel?{cancel}:{})};
   }
   need(actionPlan||mediaPlan||reviewPlan,'must render a command or media panel');
   const {compileDesign}=await import('../pac-compiler/design-contract.mjs');

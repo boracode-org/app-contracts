@@ -70,6 +70,11 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       db.prepare('SELECT id, tenant, actor, command, input, snapshot FROM pac_q_collection_results LIMIT 0');
       db.prepare('SELECT id, type, due_at FROM pac_q_collection_outbox LIMIT 0');
     }
+    if(commandPlan.commands.some(c=>c.collection?.lifecycle)){
+      db.prepare('SELECT id, state FROM pac_q_collection_state LIMIT 0');
+      db.prepare('SELECT id, operation, actor, response FROM pac_q_collection_steps LIMIT 0');
+      db.prepare('SELECT id, sku, units FROM pac_q_collection_holds LIMIT 0');
+    }
     if(commandPlan.commands.some(c=>c.defer))db.prepare('SELECT command, id, target, linked, put_back, outcome, response FROM pac_q_decisions LIMIT 0');
   }catch(error){db.close();throw error;}
   function authority(actor,name){
@@ -295,6 +300,8 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     return own(target.access,actor.role)?{cmd,target,scope:{entity:cmd.create.entity,owner:null,set:[{at:cmd.defer.at}]}}:null;
   }
   function pending(actor,name,input) {
+    const candidate=queries.get(name);
+    if(candidate?.collection?.lifecycle)return dueCollections(actor,candidate,input);
     const auth=activeDecision(actor,name);
     if(!auth)return denied();
     if(!shape(input,['limit'])||!Number.isInteger(input.limit)||input.limit<1||input.limit>25)return err('COMMAND_INPUT');
@@ -311,6 +318,8 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     return {ok:true,items:rows.map(r=>({id:r.id,target:fromStore(genericId,r.target)}))};
   }
   function resolve(actor,name,input) {
+    const candidate=queries.get(name);
+    if(candidate?.collection?.lifecycle)return resolveCollection(actor,candidate,input);
     const auth=activeDecision(actor,name);
     if(!auth)return denied();
     if(!shape(input,['id','decision'])||!validValue(genericId,input.id)||typeof input.decision!=='string'||
@@ -390,9 +399,70 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       db.prepare('INSERT INTO pac_q_collection_results VALUES (?,?,?,?,?,?)')
         .run(id,keys[0],keys[1],cmd.name,JSON.stringify(input.input),JSON.stringify(reviewed.view));
       db.prepare('INSERT INTO pac_q_collection_outbox VALUES (?,?,?)').run(id,effect.type,effect.dueAt);
+      if(cmd.collection.lifecycle)
+        db.prepare('INSERT INTO pac_q_collection_state VALUES (?,?)').run(id,cmd.collection.lifecycle.submit.to);
       const next=toStore(entity.fields[cmd.collection.active.at],cmd.collection.consume);
       for(const row of reviewed.rows)update(cmd,row,[next]);
       retain(keys,digest,bytes);
+      return response;
+    });
+  }
+  function dueCollections(actor,cmd,input) {
+    if(!validActor(actor))return denied();
+    const l=cmd.collection.lifecycle;
+    const step=l.expire.roles.includes(actor.role)?l.expire:l.accept.roles.includes(actor.role)?l.accept:null;
+    if(!step)return denied();
+    if(!shape(input,['limit'])||!Number.isInteger(input.limit)||input.limit<1||input.limit>25)return err('COMMAND_INPUT');
+    const tenant=toStore(genericId,actor.tenant);
+    const rows=db.prepare('SELECT r.id FROM pac_q_collection_results r JOIN pac_q_collection_outbox o USING(id) JOIN pac_q_collection_state s USING(id) WHERE r.tenant=? AND r.command=? AND s.state=? AND o.due_at<=? ORDER BY o.due_at,r.id LIMIT ?')
+      .all(tenant,cmd.name,step.from,Date.now(),input.limit);
+    return {ok:true,items:rows.map(x=>({id:x.id}))};
+  }
+  function planStock(l,actor,snapshot) {
+    const target=readPlan.entities[l.stock], field=target.fields[l.available];
+    const grouped=new Map();
+    for(const item of snapshot.items) {
+      const sku=item[l.key], units=item[l.quantity];
+      if(!validValue(genericId,sku)||!Number.isSafeInteger(units)||units<=0)throw Error('Invalid captured demand');
+      const sum=(grouped.get(sku)??0)+units;
+      if(!Number.isSafeInteger(sum))throw Error('Unsafe captured demand');
+      grouped.set(sku,sum);
+    }
+    if(!grouped.size)throw Error('Missing captured demand');
+    const record={entity:l.stock,owner:null,set:[{at:l.available}]}, plan=[];
+    for(const [sku,units] of [...grouped].sort(([a],[b])=>cmp(a,b))){
+      const row=scopedRow(actor,target,record,sku);
+      if(!row||!validValue(field,row.before[l.available]-units))return null;
+      if(row.revision===MAX_REVISION)throw Error('Inventory revision exhausted');
+      plan.push({record,row,units,next:toStore(field,row.before[l.available]-units)});
+    }
+    return plan;
+  }
+  function resolveCollection(actor,cmd,input) {
+    if(!validActor(actor))return denied();
+    if(!shape(input,['id','decision'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');
+    const l=cmd.collection.lifecycle, step=[l.cancel,l.expire,l.accept].find(x=>x.name===input.decision);
+    if(!step)return err('COMMAND_INPUT');
+    if(!step.roles.includes(actor.role))return denied();
+    const tenant=toStore(genericId,actor.tenant), principal=toStore(genericId,actor.id);
+    return transact(true,()=>{
+      const row=db.prepare('SELECT r.actor,r.snapshot,s.state,o.due_at FROM pac_q_collection_results r JOIN pac_q_collection_state s USING(id) JOIN pac_q_collection_outbox o USING(id) WHERE r.id=? AND r.tenant=? AND r.command=?')
+        .get(input.id,tenant,cmd.name);
+      if(!row||step===l.cancel&&!Buffer.from(row.actor).equals(principal))return denied();
+      const retained=db.prepare('SELECT response,actor FROM pac_q_collection_steps WHERE id=? AND operation=?').get(input.id,step.name);
+      if(retained)return Buffer.from(retained.actor).equals(principal)?JSON.parse(retained.response):denied();
+      const now=Date.now();
+      if(row.state!==step.from||(step===l.cancel?now>=row.due_at:now<row.due_at))return err('COMMAND_STALE');
+      const plan=step===l.accept?planStock(l,actor,JSON.parse(row.snapshot)):null;
+      const outcome=step===l.accept&&!plan?l.reject:step;
+      for(const hold of plan??[]){
+        update(hold.record,hold.row,[hold.next]);
+        db.prepare('INSERT INTO pac_q_collection_holds VALUES (?,?,?)').run(input.id,hold.row.key,hold.units);
+      }
+      const response={ok:true,id:input.id,decision:outcome.name,state:outcome.to,event:outcome.event};
+      const changed=db.prepare('UPDATE pac_q_collection_state SET state=? WHERE id=? AND state=?').run(outcome.to,input.id,step.from);
+      if(changed.changes!==1)throw Error('Unexpected collection lifecycle race');
+      db.prepare('INSERT INTO pac_q_collection_steps VALUES (?,?,?,?)').run(input.id,step.name,principal,JSON.stringify(response));
       return response;
     });
   }

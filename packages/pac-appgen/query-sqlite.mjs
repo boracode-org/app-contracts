@@ -73,6 +73,9 @@ export function createSQLiteQueryFixture(plan,snapshot,path,{commandHash,deferre
     if(collections) {
       db.exec('CREATE TABLE pac_q_collection_results (id TEXT PRIMARY KEY, tenant BLOB NOT NULL, actor BLOB NOT NULL, command TEXT NOT NULL, input TEXT NOT NULL, snapshot TEXT NOT NULL) STRICT');
       db.exec('CREATE TABLE pac_q_collection_outbox (id TEXT PRIMARY KEY REFERENCES pac_q_collection_results(id), type TEXT NOT NULL, due_at INTEGER NOT NULL) STRICT');
+      db.exec('CREATE TABLE pac_q_collection_state (id TEXT PRIMARY KEY REFERENCES pac_q_collection_results(id), state TEXT NOT NULL) STRICT');
+      db.exec('CREATE TABLE pac_q_collection_steps (id TEXT NOT NULL REFERENCES pac_q_collection_state(id), operation TEXT NOT NULL, actor BLOB NOT NULL, response TEXT NOT NULL, PRIMARY KEY(id, operation)) STRICT');
+      db.exec('CREATE TABLE pac_q_collection_holds (id TEXT NOT NULL REFERENCES pac_q_collection_state(id), sku BLOB NOT NULL, units INTEGER NOT NULL CHECK(units>0), PRIMARY KEY(id,sku)) STRICT');
     }
     if(deferred){
       db.exec('CREATE TABLE "pac_q_decisions" (tenant BLOB NOT NULL, command TEXT NOT NULL, id TEXT NOT NULL, target BLOB NOT NULL, linked BLOB, put_back INTEGER CHECK (put_back > 0), outcome TEXT, response TEXT, CHECK ((linked IS NULL) = (put_back IS NULL)), CHECK ((outcome IS NULL) = (response IS NULL)), PRIMARY KEY (tenant, command, id), UNIQUE (tenant, command, target)) STRICT, WITHOUT ROWID');

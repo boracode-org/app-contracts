@@ -1,3 +1,4 @@
+import {collectionLifecycleArtifacts} from './collection-lifecycle-formal.mjs';
 import {compileCollectionCommand,sameCollectionAuthority} from './collection-command-compile.mjs';
 import {createHash} from 'node:crypto';
 import {compileAtomicCommand,sameAtomicAuthority} from './atomic-command-compile.mjs';
@@ -113,6 +114,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
   }
   for(const command of commands.values()) for(const record of participants(command))
     need(record.set.every(entry=>!ownership.get(record.entity)?.has(entry.at)),command.name+' shared owner field not writable');
+  for(const command of commands.values())if(command.collection?.lifecycle){
+    const {stock,available}=command.collection.lifecycle;
+    need(!ownership.get(stock)?.has(available),command.name+' cannot reserve against a shared owner field');
+  }
   const deferred=new Map();
   for(const command of commands.values())if(command.defer){
     const entity=command.create.entity;
@@ -180,7 +185,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
   return {plan,profiles:profiles.sort((a,b)=>cmp(a.id,b.id)),manifest:{
     schema:COMMAND_PLAN,sha256:sha(bytes),readPlanSha256:query.manifest.sha256,
     commands:plan.commands.map(c=>c.name)
-  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan),...deferredFormalArtifacts(plan),...subscriptionFormalArtifacts(plan)}};
+  },artifacts:{'command-plan.json':bytes,...atomicFormalArtifacts(plan),...deferredFormalArtifacts(plan),...subscriptionFormalArtifacts(plan),...collectionLifecycleArtifacts(plan)}};
 }
 
 const obj=(properties)=>({type:'object',required:Object.keys(properties),additionalProperties:false,properties});
@@ -209,6 +214,24 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
       const shared={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-collection':cmd.authority.collection};
       api.paths[revisionPath]={post:{operationId:revisionId,...shared,requestBody:{required:true,...payload(obj({}))},responses:{200:{description:'Read-only authoritative review',...payload(obj(review))},...failures}}};
       api.paths[path]={post:{operationId:cmd.name,...shared,requestBody:{required:true,...payload(obj({snapshot,key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},responses:{202:{description:'Snapshot and effect committed, or exact retained receipt',...payload(obj({...review,id:idSchema,effect:obj({id:idSchema,type:{const:cmd.collection.effect.type},dueAt:{type:'integer',minimum:0}})}))},...failures}}};
+      const l=cmd.collection.lifecycle;
+      if(l){
+        const roleSet=(...steps)=>[...new Set(steps.flatMap(x=>x.roles))].sort(cmp);
+        const protect=(roles)=>({security:[{queryToken:[]}],'x-pac-roles':roles});
+        for(const kind of ['pending','resolve']){
+          const operation=cmd.name+'_'+kind;
+          if(own(api.paths,path+'/'+kind)||seen.has(operation))throw Error('Collection lifecycle API collision: '+operation);
+          seen.add(operation);
+        }
+        const inputs=[l.cancel,l.expire,l.accept], results=[...inputs,l.reject];
+        api.paths[path+'/pending']={post:{operationId:cmd.name+'_pending',...protect(roleSet(l.expire,l.accept)),
+          requestBody:{required:true,...payload(obj({limit:{type:'integer',minimum:1,maximum:25}}))},
+          responses:{200:{description:'Due authority-scoped work only',...payload(obj({ok:{const:true},items:{type:'array',maxItems:25,items:obj({id:idSchema})}}))},...failures}}};
+        api.paths[path+'/resolve']={post:{operationId:cmd.name+'_resolve',...protect(roleSet(...inputs)),
+          'x-pac-decision-roles':Object.fromEntries(inputs.map(x=>[x.name,x.roles])),
+          requestBody:{required:true,...payload(obj({id:idSchema,decision:{enum:inputs.map(x=>x.name)}}))},
+          responses:{200:{description:'Applied transition or scoped exact replay',...payload(obj({ok:{const:true},id:idSchema,decision:{enum:results.map(x=>x.name)},state:{enum:[...new Set(results.map(x=>x.to))]},event:{enum:[...new Set(results.map(x=>x.event))]}}))},...failures}}};
+      }
       continue;
     }
     if(cmd.atomic||cmd.creation){

@@ -203,6 +203,19 @@
       "total": {
         "quantity": "units",
         "unit": "unit_price"
+      },
+      "lifecycle": {
+        "submit": "submit_order",
+        "cancel": "buyer_cancel",
+        "expire": "expire_grace_period",
+        "reserve": {
+          "accept": "stock_confirmed",
+          "reject": "stock_rejected",
+          "entity": "product",
+          "key": "item_id",
+          "quantity": "units",
+          "available": "on_hand"
+        }
       }
     }
   }

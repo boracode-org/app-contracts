@@ -51,3 +51,20 @@ PAC_ESHOP_SOURCE=/path/to/pinned/eshop node references/eshopondapr/independent-c
 ```
 
 [Receipt](verification.json) scopes the results. No real provider, event broker, credentials, or application runtime was started. Generated compiler outputs stay out of this source bundle.
+
+## Generated multi-row checkout, grace, and stock
+
+The [composed realtime profile](realtime/app.pac.json) is separate from the single-order model above. Its [reviewed basket command](realtime/contracts/basket.commands.json) binds existing workflow actions to a generated collection executor. The [basket view contract](realtime/contracts/basket.view.json) supplies the cancel action's wording; the shared renderer supplies keyboard, status and retry behavior. No reference-specific endpoint is needed.
+
+- Submit creates the immutable reviewed basket, Submitted state, deadline and retained response together. The buyer can cancel only before the authority's deadline and only their own order. At the exact deadline the clock role wins; cancellation does not restore basket lines.
+- The clock and catalog roles have separate pending queues and cannot act as the buyer. The catalog decision groups the captured demand by product, checks every requested quantity under one transaction, and records either all the holds and a stock-confirmed receipt or zero holds and a stock-rejected receipt. A retained response is scoped to the same principal.
+- The fixture uses a single SQLite authority. The generated clock and catalog endpoints **do not yet schedule themselves** or call payments. Dapr transports existing projection invalidations, not these business effects. Secure wall-clock operation, migrations, background delivery, reservation release/commit, payment and lifecycle projections remain separate gates.
+
+```sh
+node --test tests/eshop-collection-lifecycle.test.mjs
+BUILD=$(mktemp -d)
+node packages/pac-appgen/build.mjs references/eshopondapr/realtime/app.pac.json references/eshopondapr/realtime/scenarios.json "$BUILD"
+node references/eshopondapr/realtime/verify-collection-lifecycle.mjs "$BUILD" /path/to/tla2tools.jar
+```
+
+The generated TLA+ checks are bounded committed-state checks, not a refinement of SQLite or proof of worker liveness.

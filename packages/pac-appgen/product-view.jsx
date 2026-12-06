@@ -31,7 +31,7 @@ const reason={
   COMMAND_TARGET_MISMATCH:'These records are not linked. Choose a matching record.',
 };
 async function post(path,body,token,signal) {
-  if(!/^\/(?:queries|commands)\/[a-z][a-z0-9_]{0,31}(?:\/revision)?$/.test(path))throw Error('Invalid generated binding');
+  if(!/^\/(?:queries\/[a-z][a-z0-9_]{0,31}|commands\/[a-z][a-z0-9_]{0,31}(?:\/(?:revision|resolve))?)$/.test(path))throw Error('Invalid generated binding');
   const response=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',signal,
     headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
   let data;
@@ -128,12 +128,13 @@ function Receipt({value,focus,label,readback,followup,readError,reload,lock}) {
 function CollectionReview({config,token,reload,revoke}) {
   const [view,setView]=useState(null),[receipt,setReceipt]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const request=useRef(null), live=useRef(true), title=useRef(null);
+  const [cancelled,setCancelled]=useState(false),[closed,setClosed]=useState(false);
   const {labels}=config;
   useEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
   useEffect(()=>{if(view||receipt)title.current?.focus();},[view,receipt]);
   async function open() {
     if(busy||request.current)return;
-    setBusy(true);setError('');setReceipt(null);
+    setBusy(true);setError('');setReceipt(null);setCancelled(false);setClosed(false);
     try{const got=await post(config.route+'/revision',{},token,AbortSignal.timeout(5000)); if(live.current)setView(got);}
     catch(e){if(!live.current)return;if([401,403].includes(e.status))revoke();else setError(e.message);}
     finally{if(live.current)setBusy(false);}
@@ -154,6 +155,19 @@ function CollectionReview({config,token,reload,revoke}) {
       else setError(labels.pending);
     }finally{if(live.current)setBusy(false);}
   }
+  async function cancel() {
+    if(busy||closed||cancelled||!receipt||!config.cancel)return;
+    setBusy(true);setError('');
+    try{
+      await post(config.route+'/resolve',{id:receipt.id,decision:config.cancel.decision},token,AbortSignal.timeout(5000));
+      if(live.current){setCancelled(true);title.current?.focus();reload();}
+    }catch(e){
+      if(!live.current)return;
+      if([401,403].includes(e.status)){revoke();return;}
+      if(e.status===409)setClosed(true);
+      else setError(config.cancel.labels.uncertain);
+    }finally{if(live.current)setBusy(false);}
+  }
   return <section className="panel collection-review" aria-labelledby="review-title" aria-busy={busy}>
     <h2 id="review-title" tabIndex="-1" ref={title}>{labels.heading}</h2><p>{labels.copy}</p>
     {error&&<p className="banner error" role="alert">{error}</p>}
@@ -163,8 +177,9 @@ function CollectionReview({config,token,reload,revoke}) {
       {config.currency&&<p><strong>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={view}/></strong></p>}
       <button className="primary" disabled={busy} type="submit">{request.current?labels.retry:labels.confirm}</button>
     </form>)}
-    {receipt&&<div className="receipt" role="status"><strong>{labels.saved}</strong>
-      <p>{labels.receipt}: {receipt.id}</p>{config.currency&&<p>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={receipt}/></p>}</div>}
+    {receipt&&<div className="receipt"><strong role="status">{cancelled?config.cancel.labels.cancelled:closed?config.cancel.labels.unavailable:labels.saved}</strong>
+      <p>{labels.receipt}: {receipt.id}</p>{config.currency&&<p>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={receipt}/></p>}
+      {config.cancel&&!cancelled&&!closed&&<button className="secondary" type="button" onClick={cancel} disabled={busy}>{config.cancel.labels.button}</button>}</div>}
   </section>;
 }
 function App({plan}) {

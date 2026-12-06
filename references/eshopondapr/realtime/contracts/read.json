@@ -6,7 +6,8 @@
     "operator",
     "visitor",
     "payment_service",
-    "fulfillment_operator"
+    "fulfillment_operator",
+    "catalog_service"
   ],
   "entities": {
     "product": {
@@ -86,6 +87,18 @@
           "read": [
             "sku",
             "name"
+          ],
+          "where": [
+            {
+              "field": "published",
+              "value": true
+            }
+          ]
+        },
+        "catalog_service": {
+          "read": [
+            "sku",
+            "on_hand"
           ],
           "where": [
             {

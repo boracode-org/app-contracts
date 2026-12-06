@@ -1,0 +1,118 @@
+{
+  "schema": "pac.collection-lifecycle-evidence/v1",
+  "testedParent": "ec3cb7b01d954bc6a5c3ab575e0aa81058091da9",
+  "browser": {
+    "chromium": "151.0.7922.34",
+    "transport": "Dapr Embedded v1.17.2 projection adapter (not checkout business-event delivery)",
+    "fixture": "synthetic isolated loopback",
+    "checkout": {
+      "browserFaultBeforeCommit": true,
+      "browserFaultAfterCommit": true,
+      "exactReplayAfterHostRestart": true,
+      "preservedNewerBasket": true,
+      "logicalOutboxRows": 1,
+      "paymentCalls": 0,
+      "stockUnchanged": true,
+      "reviewedTotalMinor": 1798,
+      "sameSkuQuantities": [
+        1,
+        1
+      ],
+      "viewport": 390,
+      "receiptCopy": "Order submitted. Payment pending.",
+      "cancellation": {
+        "buyerKeyboardFlow": true,
+        "sameTenantOtherBuyerDenied": true,
+        "otherTenantDenied": true,
+        "lostReplyReplayAfterRestart": true,
+        "durableSteps": 1,
+        "holds": 0,
+        "statusCopy": "Order cancelled. No payment taken."
+      }
+    },
+    "clinicProjectionRegressionPassed": true
+  },
+  "browserArtifactSha256": "965bf7e8d2c7abea953a0a26112c77cdabf23bc7352d0e522eb15499f2a8b3f1",
+  "app": {
+    "root": "7a9facfac5f2fe5ad1b25cc884c1070a2ae8c9dad132123dc6765e40937012ca",
+    "imports": 11,
+    "subscriptions": "857afc3a690c08884af17f1e4881dc9ff1603a6d0300dcec10861753b8464d20",
+    "compiled": [
+      [
+        "pac-view.js",
+        "2908a9360fc99ea2568cc47263283eaaac6ad9c82396c9a3be4d138b583e3907"
+      ],
+      [
+        "query-host.mjs",
+        "a08dde2dde716a2a1a66c3afccecf4f700897f6ddb6df343b75907ebd85d91e3"
+      ],
+      [
+        "subscription-host.mjs",
+        "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+      ],
+      [
+        "subscription-sqlite.mjs",
+        "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+      ],
+      [
+        "server.mjs",
+        "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+      ],
+      [
+        "command-sqlite.mjs",
+        "ef7df70de4e6bd81e4acd992983dec691755c97b496c3d4d58a8d63186750062"
+      ]
+    ]
+  },
+  "runtime": {
+    "suitePassed": 45,
+    "independentReferenceChecksPassed": 3,
+    "fixtures": [
+      {
+        "check": "buyer cancel one millisecond before deadline; exact replay after restart",
+        "stockDelta": 0,
+        "holds": 0
+      },
+      {
+        "check": "at deadline, late buyer denied; one stocked unit for two requested of same SKU",
+        "stockDelta": 0,
+        "holds": 0
+      },
+      {
+        "check": "two stocked units for two requested of same SKU",
+        "stockDelta": -2,
+        "holdQuantities": [
+          2
+        ]
+      },
+      {
+        "check": "second SKU short, first SKU unaffected",
+        "holdQuantities": []
+      },
+      {
+        "check": "storage failpoint during second hold rolls back every stock change, then authorized retry commits",
+        "holdQuantities": [
+          2,
+          1
+        ]
+      }
+    ]
+  },
+  "boundedTLC": {
+    "passed": true,
+    "rejectedMutants": [
+      "late_cancel",
+      "partial_hold",
+      "double_hold"
+    ],
+    "scope": "committed states; no runtime refinement or worker liveness claim"
+  },
+  "notVerified": [
+    "automatic dispatch of due jobs",
+    "payment or settlement/release",
+    "read model continuity after cancellation or reservation",
+    "migration of existing stores",
+    "distributed broker or WASM parity",
+    "full reference parity"
+  ]
+}

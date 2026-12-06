@@ -122,6 +122,12 @@
     "input": {
       "shipping_reference": "fixture_shipping",
       "payment_fixture": "fixture_accept"
+    },
+    "cancel": {
+      "button": "Cancel submitted order",
+      "cancelled": "Order cancelled. No payment taken.",
+      "unavailable": "The cancellation window has closed.",
+      "uncertain": "Cancellation not confirmed. Retry to check the same order."
     }
   }
 }
