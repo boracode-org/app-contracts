@@ -113,3 +113,43 @@ test('basket activity predicate is compiled into the view and must be an allowed
   const failed=build(path,join(work,'bad_basket'));
   assert.notEqual(failed.status,0);assert.match(failed.stderr,/collection predicates require distinct typed query filters/);
 });
+
+test('generated basket keeps the authoritative reviewed price through catalog repricing and replay', async () => {
+  const out=join(work,'basket_price');
+  const built=build(source,out);assert.equal(built.status,0,built.stderr);
+  const q=read(join(out,'query-plan.json')), c=read(join(out,'command-plan.json'));
+  const {DatabaseSync}=await import('node:sqlite');
+  const {createSQLiteCommandFixture,createSQLiteCommandEngine}=await import(pathToFileURL(join(out,'command-sqlite.mjs')));
+  const {createSQLiteQueryEngine}=await import(pathToFileURL(join(out,'query-sqlite.mjs')));
+  const dbpath=join(work,'basket-price.sqlite');
+  const seed=read(join(source,'fixtures/snapshot.json'));
+  const target=seed.product.find(p=>p.store==='north'&&p.published&&p.name==='Alpine Trail Cap');
+  assert.ok(target);
+  target.price=799;
+  createSQLiteCommandFixture(q,c,seed,dbpath);
+  const buyer={id:'owner',role:'buyer',tenant:'north'};
+  const other={...buyer,id:'other'};
+  const req={records:{item:{id:target.sku,revision:0}},key:'price_original',input:{quantity:1}};
+  const qs={filters:[{field:'quantity',op:'gt',value:0}]};
+  let write=createSQLiteCommandEngine(q,c,dbpath), query=createSQLiteQueryEngine(q,dbpath);
+  try {
+    assert.equal(write.run(buyer,'basket_add_line',{...req,key:'client_price',input:{quantity:1,unit_price:1}}).code,'COMMAND_INPUT');
+    const first=write.run(buyer,'basket_add_line',req);assert.equal(first.ok,true,JSON.stringify(first));
+    assert.deepEqual(query.run(buyer,'buyer_basket_lines',qs).items.map(x=>x.price),[799]);
+    write.close();query.close();
+    const store=new DatabaseSync(dbpath);
+    try {
+      // Independent authority fixture: catalog-only price update, never a buyer operation.
+      const encoded=id=>Buffer.from(id,'utf16le').swap16();
+      assert.equal(store.prepare('UPDATE pac_q_data_product SET price=999, _pac_revision=1 WHERE store=? AND sku=?')
+        .run(encoded('north'),encoded(target.sku)).changes,1);
+    } finally { store.close(); }
+    write=createSQLiteCommandEngine(q,c,dbpath);query=createSQLiteQueryEngine(q,dbpath);
+    assert.deepEqual(write.run(buyer,'basket_add_line',req),first);
+    assert.deepEqual(query.run(buyer,'buyer_basket_lines',qs).items.map(x=>x.price),[799]);
+    assert.deepEqual(query.run(other,'buyer_basket_lines',qs).items,[]);
+    const next=write.run(buyer,'basket_add_line',{...req,records:{item:{id:target.sku,revision:1}},key:'price_new_revision'});
+    assert.equal(next.ok,true,JSON.stringify(next));
+    assert.deepEqual(query.run(buyer,'buyer_basket_lines',qs).items.map(x=>x.price).sort((a,b)=>a-b),[799,999]);
+  } finally { write.close();query.close(); }
+});

@@ -1,0 +1,172 @@
+{
+  "schema": "pac.reference-evidence/v1",
+  "scope": "Reviewed basket line prices; not checkout or deployed migration",
+  "fixture": "synthetic",
+  "inputHashes": {
+    "references/eshopondapr/realtime/app.pac.json": "25b210c757962b642e30775864cf9054934af423aafbd030dffd295a9017cd11",
+    "references/eshopondapr/realtime/release-policy.json": "1672b4ecc731d8d781652728baff9d8b07ab9e7459c8d47868783ee8a18eef0a",
+    "references/eshopondapr/realtime/contracts/read.json": "ba47e2db846ab5541e088aff7073b354904f8be895acb176e2fe3413e2a41189",
+    "references/eshopondapr/realtime/contracts/basket.commands.json": "9a840030ca9c2ca5fbe02fb15bc79c93d141a226fa5d8bf2a6111a91c05c8b6d",
+    "references/eshopondapr/realtime/contracts/composed.json": "d1f8680aa3c24e55a331fdf31e39a1ec8528f009ded2b7f40a3792a175490a24",
+    "tests/eshop-brand-contract.test.mjs": "d0b3fb94dddab4cb9fa22b07eb56fc5333fe07a20d4c2b152c6612e9fa25b487",
+    "reference/dapr-query-subscriptions/qualify.mjs": "bcab7575d7f0b5275935a5024a579518f18547d1a84ca9c4b357c9d3cac0a3c4"
+  },
+  "independentGeneratedSQLite": {
+    "storedMinorUnits": 799,
+    "newCatalogMinorUnits": 999,
+    "originalPricePreserved": true,
+    "exactReplayAfterReopen": true,
+    "otherBuyerCannotRead": true,
+    "rejectsClientPrice": true,
+    "newAddAdoptsNewPrice": true
+  },
+  "repoTests": {
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0,
+    "command": "npm test"
+  },
+  "fullTargetAuthoringTests": {
+    "passed": 3,
+    "failed": 0,
+    "command": "node --test references/eshopondapr/full-application.test.mjs"
+  },
+  "browserRegression": {
+    "browser": {
+      "chromium": "151.0.7922.34",
+      "basket": {
+        "addedTwoDistinctSkus": true,
+        "retainedFirstQuantity": 4,
+        "removedSecondFromActiveView": true,
+        "recoveredAfterHostRestart": true,
+        "exactCreateAndRemovalReplay": true,
+        "buyerAndTenantScope": true,
+        "staleRevisionRejected": true,
+        "noStockReservation": true,
+        "phoneWidth": 390
+      },
+      "eshopDualFacet": {
+        "bothSelectionOrders": true,
+        "emptyIntersection": true,
+        "independentClear": true,
+        "keyboard": true,
+        "typedRequestResetOffset": true
+      },
+      "eshopBrandNavigation": {
+        "brandMatches": true,
+        "privateAndOtherTenantExcluded": true,
+        "sortConfirmed": true,
+        "keyboardAndPressedState": true,
+        "viewport": 390,
+        "filterMs": 32,
+        "smokeBudgetMs": 3000
+      },
+      "shop": {
+        "actualCreatedOrders": 3,
+        "staffGuardedUi": true,
+        "staffBrowserAdvancedWhileBuyerDisconnected": true,
+        "liveMilliseconds": 1378,
+        "scopedOwners": true,
+        "wrongDesk": true,
+        "crossTenant": true,
+        "cursorReplayAndReset": true,
+        "noNavigationRefresh": true,
+        "duplicatesAndOutOfOrder": true,
+        "revokedClearedWithoutProjection": true,
+        "exactReceiptRetry": true,
+        "revision": 2,
+        "recovery": {
+          "state": true,
+          "notification": true,
+          "recoveredWithoutOriginalProcess": true
+        },
+        "buyerWidth": 390,
+        "staffWidth": 1365,
+        "freshCursorMode": "reset"
+      },
+      "appointment": {
+        "staffChangedAvailability": true,
+        "patientSawWithoutRefresh": true,
+        "closedSlotBlocksRequest": true,
+        "sameIdDifferentTenantUnchanged": true,
+        "duration": 1659
+      }
+    },
+    "contracts": {
+      "shop": {
+        "root": "25b210c757962b642e30775864cf9054934af423aafbd030dffd295a9017cd11",
+        "imports": 11,
+        "subscriptions": "bec4672ed520474cc62ccad294605523358e022d170905551e9f948d45688b62",
+        "compiled": [
+          [
+            "pac-view.js",
+            "c796da795f1181ae7b21bd227a9c3a954c3513b9555658082414d2bb3d757492"
+          ],
+          [
+            "query-host.mjs",
+            "a08dde2dde716a2a1a66c3afccecf4f700897f6ddb6df343b75907ebd85d91e3"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+          ],
+          [
+            "command-sqlite.mjs",
+            "544fc99a0651f18afbdc1d18b609bf1e193ed771f4541bb9e548746e172efcc1"
+          ]
+        ]
+      },
+      "appointment": {
+        "root": "8e7b26bead2d6ebde064fbbfa9b1c99b744830a335b6c05355371ed1555e4c4f",
+        "imports": 7,
+        "subscriptions": "b3023d17a7cc3711cb62fd2e07f05cd64a37ddcc0783b2dcfd0abc002047f037",
+        "compiled": [
+          [
+            "pac-view.js",
+            "c796da795f1181ae7b21bd227a9c3a954c3513b9555658082414d2bb3d757492"
+          ],
+          [
+            "query-host.mjs",
+            "a08dde2dde716a2a1a66c3afccecf4f700897f6ddb6df343b75907ebd85d91e3"
+          ],
+          [
+            "subscription-host.mjs",
+            "5b039fbfe7bfafbc4673e2ea39f9f5bacca029bf0d3199ce03e85a4dbc44776d"
+          ],
+          [
+            "subscription-sqlite.mjs",
+            "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+          ],
+          [
+            "server.mjs",
+            "3cf1430eb21fbf5afcbaa5b37e613ee3cbf25c55b2c2ca06100afef2ed4b8a96"
+          ],
+          [
+            "command-sqlite.mjs",
+            "544fc99a0651f18afbdc1d18b609bf1e193ed771f4541bb9e548746e172efcc1"
+          ]
+        ]
+      }
+    },
+    "limits": {
+      "fixtures": "synthetic_only",
+      "componentReplay": "bounded latest-projection, not event-log replay"
+    },
+    "profile": "dapr",
+    "compiledImplementationsIdentical": true
+  },
+  "notQualified": [
+    "whole basket checkout",
+    "before/after checkout commit HTTP timeout",
+    "stock reservation and payment",
+    "database migration"
+  ]
+}

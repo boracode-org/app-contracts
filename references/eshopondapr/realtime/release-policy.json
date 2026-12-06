@@ -145,7 +145,8 @@
         "owner": "buyer_id",
         "fields": [
           "item_id",
-          "units"
+          "units",
+          "unit_price"
         ]
       },
       "links": [

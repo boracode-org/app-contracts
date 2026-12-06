@@ -285,6 +285,11 @@
           "type": "int",
           "min": 0,
           "max": 20
+        },
+        "unit_price": {
+          "type": "money",
+          "currency": "USD",
+          "max": 9999900
         }
       },
       "access": {
@@ -292,7 +297,8 @@
           "read": [
             "id",
             "item_id",
-            "units"
+            "units",
+            "unit_price"
           ],
           "where": [
             {
@@ -500,7 +506,7 @@
         "sku": "item_id",
         "quantity": "units",
         "product": "item.name",
-        "price": "item.price"
+        "price": "unit_price"
       },
       "filter": {
         "id": [

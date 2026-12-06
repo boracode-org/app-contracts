@@ -67,3 +67,13 @@ distinct intents, or checkout a whole basket atomically. The single-item
 order and fulfillment tests above continue to be a separate qualified path.
 No new Lean/Dafny proof, production migration, or full-app qualification is
 claimed.
+
+### Reviewed line prices
+
+The buyer's basket view reads the persisted, typed USD unit price that the
+server captures from the catalog when a line is added. An unrelated catalog
+update does not reprice a saved line, and changing its quantity does not
+rewrite the unit price. The independent generated SQLite test exercises a
+catalog-only reprice, replay after reopening, buyer isolation, and rejection
+of an attempted client-supplied price. This does not implement an aggregate
+basket revision, checkout submission, reservation or payment.

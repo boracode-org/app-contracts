@@ -35,6 +35,10 @@
           },
           "units": {
             "arg": "quantity"
+          },
+          "unit_price": {
+            "record": "item",
+            "field": "price"
           }
         }
       },
