@@ -379,6 +379,25 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const snapshot=sha(JSON.stringify([cmd.name,actor.tenant,actor.id,rows.map(r=>[r.before[entity.id],r.revision]),items]));
     return {ok:true,rows,view:{ok:true,snapshot,items,...(total===null?{}:{total:Number(total),currency:c.total.currency})}};
   }
+  function insertOrder(projection,actor,id,state,total) {
+    const entity=readPlan.entities[projection.entity];
+    const values=[];
+    for(const [pos,value] of [[entity.id,id],[entity.tenant,actor.tenant],[projection.owner,actor.id],
+      [projection.status,state],[projection.amount,total],[projection.display,id],[projection.assigned,projection.assignment]]){
+      if(!validValue(entity.fields[pos],value))throw Error('Generated order fields do not fit');
+      values[pos]=toStore(entity.fields[pos],value);
+    }
+    const columns=entity.fields.map(f=>quote(f.name));
+    db.prepare('INSERT INTO '+table(entity)+' ('+columns.join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')').run(...values);
+  }
+  function projectOrder(projection,tenant,id,from,to) {
+    if(!projection)return;
+    const entity=readPlan.entities[projection.entity], field=entity.fields[projection.status], c=quote(field.name);
+    const changed=db.prepare('UPDATE '+table(entity)+' SET '+c+'=?, "_pac_revision"="_pac_revision"+1 WHERE '+
+      quote(entity.fields[entity.tenant].name)+'=? AND '+quote(entity.fields[entity.id].name)+'=? AND '+c+'=? AND "_pac_revision"<?')
+      .run(toStore(field,to),tenant,toStore(genericId,id),toStore(field,from),MAX_REVISION);
+    if(changed.changes!==1)throw Error('Order projection diverged from authoritative phase');
+  }
   function collect(actor,entity,cmd,input) {
     if(!shape(input,['snapshot','key','input'])||typeof input.snapshot!=='string'||!/^[a-f0-9]{64}$/.test(input.snapshot)||
        typeof input.key!=='string'||!/^[A-Za-z0-9_-]{8,64}$/.test(input.key)||!shape(input.input,cmd.input.map(f=>f.name)))return err('COMMAND_INPUT');
@@ -402,8 +421,11 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       db.prepare('INSERT INTO pac_q_collection_results VALUES (?,?,?,?,?,?)')
         .run(id,keys[0],keys[1],cmd.name,JSON.stringify(input.input),JSON.stringify(reviewed.view));
       db.prepare('INSERT INTO pac_q_collection_outbox VALUES (?,?,?)').run(id,effect.type,effect.dueAt);
-      if(cmd.collection.lifecycle)
-        db.prepare('INSERT INTO pac_q_collection_state VALUES (?,?)').run(id,cmd.collection.lifecycle.submit.to);
+      if(cmd.collection.lifecycle){
+        const l=cmd.collection.lifecycle;
+        db.prepare('INSERT INTO pac_q_collection_state VALUES (?,?)').run(id,l.submit.to);
+        if(l.projection)insertOrder(l.projection,actor,id,l.submit.to,reviewed.view.total);
+      }
       const next=toStore(entity.fields[cmd.collection.active.at],cmd.collection.consume);
       for(const row of reviewed.rows)update(cmd,row,[next]);
       retain(keys,digest,bytes);
@@ -498,6 +520,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       const response={ok:true,id:input.id,decision:outcome.name,state:outcome.to,event:outcome.event};
       const changed=db.prepare('UPDATE pac_q_collection_state SET state=? WHERE id=? AND state=?').run(outcome.to,input.id,step.from);
       if(changed.changes!==1)throw Error('Unexpected collection lifecycle race');
+      projectOrder(l.projection,tenant,input.id,step.from,outcome.to);
       db.prepare('INSERT INTO pac_q_collection_steps VALUES (?,?,?,?)').run(input.id,step.name,principal,JSON.stringify(response));
       return response;
     });
@@ -551,6 +574,14 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
         record:Object.fromEntries(cmd.project.map(i=>[entity.fields[i].name,after[i]]))};
       const bytes=prepareReceipt(response);
       if(typeof bytes!=='string')return bytes;
+      if(cmd.collectionTransition){
+        const binding=cmd.collectionTransition;
+        const shifted=db.prepare('UPDATE pac_q_collection_state SET state=? WHERE id=? AND state=? AND EXISTS (SELECT 1 FROM pac_q_collection_results r WHERE r.id=? AND r.tenant=? AND r.command=?)')
+          .run(binding.to,input.id,binding.from,input.id,tenant,binding.of);
+        if(shifted.changes!==1)return err('COMMAND_STALE');
+        db.prepare('INSERT INTO pac_q_collection_steps VALUES (?,?,?,?)')
+          .run(input.id,binding.action,principal,JSON.stringify({...response,event:binding.event}));
+      }
       update(cmd,row,assign);
       retain(keyArgs,requestHash,bytes);
       return response;

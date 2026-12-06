@@ -49,6 +49,15 @@ if(new Set(allView.map(x=>x.plan.id)).size!==allView.length||allView.length>8||
    new Set(allView.map(x=>x.provenance.design.path)).size!==(composition.designs?.length??0))
  throw Error('Duplicate view IDs, view limit, or unused DESIGN.md import')
 const [view,...additionalViews]=allView
+for(const source of allView){
+ const link=source.plan.review?.receiptLink
+ if(!link)continue
+ const target=additionalViews.find(v=>v.plan.id===link.view)
+ const name=target?.plan.collection.route.split('/').at(-1)
+ const binding=query.plan.queries.find(q=>q.name===name)
+ if(!target||target.plan.action||target.plan.review||target.plan.media||binding?.entity!==link.entity||
+   !link.roles.every(r=>binding.roles.includes(r)))throw Error('Order receipt link must target a scoped read-only projection')
+}
 const out=resolve(output)
 if(surface){
  const api=JSON.parse(artifacts['openapi.json'])

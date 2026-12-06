@@ -75,13 +75,13 @@ function Cards({rows,collection,selectedId,choose,disabled}) {
   })}</div>;
 }
 function Table({rows,collection,selectedId,choose,disabled}) {
-  return <div className="table-wrap"><table><thead><tr><th scope="col">Record</th>
+  return <div className="table-wrap"><table><thead><tr><th scope="col">{collection.recordLabel??'Record'}</th>
     {collection.fields.map(field=><th scope="col" key={field.alias}>{field.label}</th>)}</tr></thead>
     <tbody>{rows.map(row=>{
       const id=row[collection.id],name=row[collection.title];
       return <tr key={id} data-selected={id===selectedId}>
         <th scope="row"><button type="button" disabled={disabled} aria-label={'Inspect '+name} aria-pressed={id===selectedId}
-          onClick={()=>choose(id)}><strong>{name}</strong>{!collection.fields.some(field=>field.alias===collection.id)&&<small>{id}</small>}</button></th>
+          onClick={()=>choose(id)}><strong>{name}</strong>{name!==id&&!collection.fields.some(field=>field.alias===collection.id)&&<small>{id}</small>}</button></th>
         {collection.fields.map(field=><td key={field.alias}><Field field={field} row={row}/></td>)}
       </tr>;
     })}</tbody></table></div>;
@@ -179,6 +179,7 @@ function CollectionReview({config,token,reload,revoke}) {
     </form>)}
     {receipt&&<div className="receipt"><strong role="status">{cancelled?config.cancel.labels.cancelled:closed?config.cancel.labels.unavailable:labels.saved}</strong>
       <p>{labels.receipt}: {receipt.id}</p>{config.currency&&<p>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={receipt}/></p>}
+      {config.receiptLink&&<p><a href={config.receiptLink.href}>{config.receiptLink.label}</a></p>}
       {config.cancel&&!cancelled&&!closed&&<button className="secondary" type="button" onClick={cancel} disabled={busy}>{config.cancel.labels.button}</button>}</div>}
   </section>;
 }

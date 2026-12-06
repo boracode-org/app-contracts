@@ -49,7 +49,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
         commands.set(name,compileAtomicCommand(name,cmd,query.plan,app,where));
         continue;
       }
-      need(shape(cmd,['entity','roles','scope','input','before','after','set','returns'],['lifecycle']),where+' shape');
+      need(shape(cmd,['entity','roles','scope','input','before','after','set','returns'],['lifecycle','collectionTransition']),where+' shape');
       const index=query.plan.entities.findIndex(e=>e.name===cmd.entity);
       const entity=query.plan.entities[index];
       need(!!entity,where+' unknown entity');
@@ -90,7 +90,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
           return {at,op:guard.op,rhs:operand(guard.rhs,entity.fields[at],p),code:guard.code};
         });
       }
-      need(registry(cmd.set,12)&&(Object.keys(cmd.set).length>0||own(cmd,'lifecycle')),where+' assignments');
+      need(registry(cmd.set,12)&&(Object.keys(cmd.set).length>0||own(cmd,'lifecycle')||own(cmd,'collectionTransition')),where+' assignments');
       const set=sorted(cmd.set).map(field=>{
         const pos=slot(field), assignment=cmd.set[field], p=where+'.set.'+field;
         need(readable(pos)&&!protectedFields.has(pos),p+' not writable');
@@ -102,7 +102,7 @@ export function composeCommandProfiles(leaves,query,app,release) {
       const scope={kind,...(owner===null?{}:{field:entity.fields[owner].name})};
       commands.set(name,{name,entity:index,roles,owner,input,set,before:guards('before'),after:guards('after'),
         project:cmd.returns.map(slot).sort((a,b)=>a-b),authority:{entity:entity.name,roles,scope,data:'synthetic'},
-        ...(own(cmd,'lifecycle')?{lifecycle:cmd.lifecycle}:{})});
+        ...(own(cmd,'lifecycle')?{lifecycle:cmd.lifecycle}:{}),...(own(cmd,'collectionTransition')?{collectionTransition:cmd.collectionTransition}:{})});
     }
   }
   need(commands.size<=64,'command limit');
@@ -124,6 +124,33 @@ export function composeCommandProfiles(leaves,query,app,release) {
     need(!deferred.has(entity),command.name+' only one lifecycle per typed entity is supported');
     deferred.set(entity,command.defer.at);
   }
+  const projections=new Map();
+  for(const command of commands.values()){
+    const p=command.collection?.lifecycle?.projection;
+    if(!p)continue;
+    need(!deferred.has(p.entity)&&!projections.has(p.entity),command.name+' conflicting projection writer');
+    projections.set(p.entity,command);
+  }
+  const usedProjection=new Set();
+  for(const command of commands.values()){
+    const link=command.collectionTransition;
+    if(link===undefined){
+      need([...participants(command),...(command.creation?[command.create]:[])].every(r=>!projections.has(r.entity)),
+        command.name+' only the bound lifecycle may write a collection projection');
+      continue;
+    }
+    const source=projections.get(command.entity), p=source?.collection.lifecycle.projection;
+    need(!command.lifecycle&&shape(link,['of','action'])&&p&&source.name===link.of&&p.final.name===link.action&&
+      !usedProjection.has(p.entity)&&command.owner===p.assigned&&command.roles.every(r=>p.final.roles.includes(r))&&
+      command.input.length===0&&command.before.length===0&&command.after.length===0&&command.set.length===0&&
+      command.project.includes(p.status),command.name+' invalid scoped collection finalization');
+    usedProjection.add(p.entity);
+    command.before=[{at:p.status,op:'eq',rhs:{value:p.final.from},code:'RULE_TRANSITION_STATE'}];
+    command.set=[{at:p.status,op:'assign',rhs:{value:p.final.to}}];
+    command.authority.collectionTransition=link;
+    command.collectionTransition={...link,field:query.plan.entities[p.entity].fields[p.status].name,event:p.final.event,from:p.final.from,to:p.final.to};
+  }
+  for(const [entity,source] of projections)need(usedProjection.has(entity),source.name+' projection lacks controlled finalization');
   const boundTransitions=new Set();
   for(const cmd of commands.values())if(cmd.lifecycle!==undefined){
     const link=cmd.lifecycle;
@@ -165,6 +192,10 @@ export function composeCommandProfiles(leaves,query,app,release) {
     }
     if(cmd.creation){
       if(!own(rules,name)||!sameCreateAuthority(r,want))throw Error('Create entity command release authority mismatch: '+name);
+      continue;
+    }
+    if(cmd.collectionTransition){
+      if(!own(rules,name)||!sameCollectionAuthority(r,want))throw Error('Collection transition release authority mismatch: '+name);
       continue;
     }
     if(cmd.atomic) {

@@ -16,6 +16,7 @@ const principals={
   clock:{id:'order_clock',role:'clock_service',tenant:'north'},
   catalog:{id:'stock_worker',role:'catalog_service',tenant:'north'},
   payment:{id:'fixture_payer',role:'payment_service',tenant:'north'},
+  desk:{id:'warehouse_fixture',role:'fulfillment_operator',tenant:'north'},
   south:{id:'order_clock',role:'clock_service',tenant:'south'}
 };
 test('generated collection executor enforces deadline winner and reserves grouped demand all or none',async(t)=>{
@@ -34,6 +35,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
     {name:'cancel',stock:[2],cancel:true},
     {name:'same_sku_short',stock:[1]},
     {name:'same_sku_exact',stock:[2]},
+    {name:'catalog_drift_four_lines',stock:[2,2],catalogDrift:true},
     {name:'synthetic_decline',stock:[2,1],decline:true},
     {name:'multi_short_rollback',stock:[2,0]},
     {name:'multi_failure_then_exact',stock:[2,1],fail:true}
@@ -43,8 +45,11 @@ test('generated collection executor enforces deadline winner and reserves groupe
     const products=seed.product.filter(x=>x.store==='north'&&x.published).sort((a,b)=>a.sku.localeCompare(b.sku));
     const refs=products.slice(0,fixture.stock.length);assert.equal(refs.length,fixture.stock.length);
     refs.forEach((p,i)=>p.on_hand=fixture.stock[i]);
-    seed.basket_line=[['one',refs[0].sku,799],['two',refs[0].sku,999],...(refs[1]?[['three',refs[1].sku,799]]:[])]
-      .map(([id,item_id,unit_price])=>({id,item_id,unit_price,buyer_id:principals.buyer.id,store:'north',units:1}));
+    const lines=fixture.catalogDrift?[['a_first',refs[0].sku,1099],['a_second',refs[0].sku,1199],
+      ['b_first',refs[1].sku,450],['b_second',refs[1].sku,450]]:
+      [['one',refs[0].sku,799],['two',refs[0].sku,999],...(refs[1]?[['three',refs[1].sku,799]]:[])];
+    seed.basket_line=lines.map(([id,item_id,unit_price])=>({id,item_id,unit_price,buyer_id:principals.buyer.id,store:'north',units:1}));
+    const demand=refs.map(ref=>lines.filter(line=>line[1]===ref.sku).length);
     createSQLiteCommandFixture(q,c,seed,path);
     let engine=createSQLiteCommandEngine(q,c,path);
     const db=new DatabaseSync(path);
@@ -61,6 +66,17 @@ test('generated collection executor enforces deadline winner and reserves groupe
       const review=await call('/revision',{});
       const order=await call('',{snapshot:review.body.snapshot,key:'checkout_request',input:{shipping_reference:'ship_fixture',payment_fixture:fixture.decline?'fixture_decline':'fixture_accept'}});
       assert.equal(order.status,202);const {id,effect}=order.body;
+      const proof=()=>db.prepare('SELECT status,subtotal,_pac_revision FROM pac_q_data_checkout_order WHERE id=?').get(enc(id));
+      const projected=()=>Buffer.from(proof().status).swap16().toString('utf16le');
+      const phase=()=>db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?').get(id).state;
+      assert.equal(proof().subtotal,review.body.total);
+      assert.equal(projected(),'submitted');
+      assert.equal(projected(),phase());
+      if(fixture.catalogDrift){
+        assert.equal(order.body.total,3198);
+        db.prepare('UPDATE pac_q_data_product SET name=?,price=8999 WHERE store=? AND sku=?')
+          .run(enc('Renamed after checkout'),enc('north'),enc(refs[0].sku));
+      }
       const act=(decision,role)=>call('/resolve',{id,decision},role);
       assert.equal((await act('buyer_cancel','other')).status,403);
       assert.equal((await act('expire_grace_period','south')).status,403);
@@ -93,12 +109,12 @@ test('generated collection executor enforces deadline winner and reserves groupe
         db.exec('DROP TRIGGER fixture_abort_second');
       }
       const outcome=await act('stock_confirmed','catalog');
-      const success=fixture.stock[0]>=2&&(fixture.stock.length<2||fixture.stock[1]>=1);
+      const success=fixture.stock.every((n,i)=>n>=demand[i]);
       assert.equal(outcome.status,200);
       assert.equal(outcome.body.decision,success?'stock_confirmed':'stock_rejected');
       assert.equal(outcome.body.state,success?'validated':'cancelled');
-      assert.deepEqual(stock(),success?fixture.stock.map((n,i)=>n-(i===0?2:1)):fixture.stock);
-      assert.deepEqual(holds(),success?(refs.length===1?[2]:[2,1]):[]);
+      assert.deepEqual(stock(),success?fixture.stock.map((n,i)=>n-demand[i]):fixture.stock);
+      assert.deepEqual(holds(),success?demand:[]);
       assert.equal(steps(),2);
       engine.close();engine=createSQLiteCommandEngine(q,c,path);
       assert.deepEqual(await act('stock_confirmed','catalog'),outcome);
@@ -111,7 +127,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
         db.exec("CREATE TRIGGER fixture_abort_decline BEFORE UPDATE ON pac_q_collection_payment BEGIN SELECT RAISE(ABORT,'fixture payment finalization failure'); END");
         await assert.rejects(act('payment_succeeded','payment'),/fixture payment finalization failure/);
         assert.equal(payment(),'queued');assert.equal(steps(),2);
-        assert.deepEqual(stock(),fixture.stock.map((n,i)=>n-(i===0?2:1)));
+        assert.deepEqual(stock(),fixture.stock.map((n,i)=>n-demand[i]));
         assert.deepEqual(db.prepare('SELECT DISTINCT status FROM pac_q_collection_holds').all().map(x=>x.status),['held']);
         db.exec('DROP TRIGGER fixture_abort_decline');
       }
@@ -120,11 +136,33 @@ test('generated collection executor enforces deadline winner and reserves groupe
       else{
         assert.equal(paid.body.state,fixture.decline?'cancelled':'paid');
         assert.equal(payment(),fixture.decline?'declined':'accepted');
-        assert.deepEqual(stock(),fixture.decline?fixture.stock:fixture.stock.map((n,i)=>n-(i===0?2:1)));
+        assert.deepEqual(stock(),fixture.decline?fixture.stock:fixture.stock.map((n,i)=>n-demand[i]));
         assert.deepEqual(db.prepare('SELECT DISTINCT status FROM pac_q_collection_holds').all().map(x=>x.status),[fixture.decline?'released':'committed']);
         engine.close();engine=createSQLiteCommandEngine(q,c,path);
         assert.deepEqual(await act('payment_succeeded','payment'),paid);
         assert.equal(steps(),3);
+        assert.equal(projected(),phase());
+        if(fixture.name==='same_sku_exact'||fixture.catalogDrift){
+          const ship={id,revision:proof()._pac_revision,key:'fixture_ship_exact',input:{}};
+          const run=()=>engine.run(principals.desk,'ship_checkout_order',ship);
+          // Fail after the authority transition and event insert, before the projection write.
+          db.exec("CREATE TRIGGER fixture_projection_failure BEFORE UPDATE ON pac_q_data_checkout_order BEGIN SELECT RAISE(ABORT,'fixture projection write failure'); END");
+          assert.throws(run,/fixture projection write failure/);
+          assert.equal(phase(),'paid');assert.equal(projected(),'paid');assert.equal(steps(),3);
+          db.exec('DROP TRIGGER fixture_projection_failure');
+          const done=run();assert.equal(done.record.status,'shipped');
+          assert.equal(phase(),'shipped');assert.equal(projected(),'shipped');assert.equal(steps(),4);
+          engine.close();engine=createSQLiteCommandEngine(q,c,path);
+          assert.deepEqual(run(),done);assert.equal(steps(),4);
+          if(fixture.catalogDrift){
+            const saved=JSON.parse(db.prepare('SELECT snapshot FROM pac_q_collection_results WHERE id=?').get(id).snapshot);
+            assert.deepEqual(saved.items.map(r=>[r.id,r.item_id,r.unit_price]),lines);
+            assert.equal(saved.total,3198);assert.equal(proof().subtotal,3198);
+            assert.equal(db.prepare('SELECT price FROM pac_q_data_product WHERE store=? AND sku=?').get(enc('north'),enc(refs[0].sku)).price,8999);
+            assert.deepEqual(stock(),[0,0]);
+            assert.equal(payment(),'accepted');
+          }
+        }
       }
     }finally{engine.close();db.close();}
   }

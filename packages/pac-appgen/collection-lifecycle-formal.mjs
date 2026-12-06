@@ -48,4 +48,40 @@ NoPrematureStock == (phase \in {Ready,Accepted}) => now = 1
   return {name,artifacts:{[name+'.tla']:text,[name+'.cfg']:cfg}};
 }
 
-export const collectionLifecycleArtifacts=plan=>Object.assign({},...plan.commands.filter(c=>c.collection?.lifecycle).map(c=>collectionLifecycleModel(c).artifacts));
+// Bounded single-order projection/finalization; not an authorization or storage refinement.
+export function orderProjectionModel(command,{fault='none'}={}){
+  const l=command.collection?.lifecycle,p=l?.projection;
+  if(!p||!/^[a-z][a-z0-9_]{0,31}$/.test(command.name)||!['none','ship_unpaid','split_projection','wrong_desk'].includes(fault))
+    throw Error('Invalid order projection model');
+  const name='PacOrderProjection_'+command.name,q=x=>JSON.stringify(x);
+  const text=String.raw`---- MODULE ${name} ----
+Submitted == ${q(l.submit.to)}
+Paid == ${q(l.payment.yes.to)}
+Cancelled == ${q(l.cancel.to)}
+Shipped == ${q(p.final.to)}
+VARIABLES state, visible, paidReceipt, assigned, authorizedShipment
+vars == <<state, visible, paidReceipt, assigned, authorizedShipment>>
+Init == /\ state = Submitted /\ visible = Submitted
+        /\ paidReceipt = FALSE /\ assigned \in BOOLEAN /\ authorizedShipment = FALSE
+Settle == /\ state = Submitted /\ state' = Paid /\ visible' = Paid /\ paidReceipt' = TRUE
+          /\ UNCHANGED <<assigned, authorizedShipment>>
+Cancel == /\ state = Submitted /\ state' = Cancelled /\ visible' = Cancelled
+          /\ UNCHANGED <<paidReceipt, assigned, authorizedShipment>>
+Ship == /\ state ${fault==='ship_unpaid'?'\\in {Submitted, Paid}':'= Paid'}
+        /\ ${fault==='wrong_desk'?'TRUE':'assigned'}
+        /\ state' = Shipped /\ visible' = ${fault==='split_projection'?'visible':'Shipped'}
+        /\ authorizedShipment' = assigned /\ UNCHANGED <<paidReceipt, assigned>>
+Replay == UNCHANGED vars
+Next == Settle \/ Cancel \/ Ship \/ Replay
+Spec == Init /\ [][Next]_vars
+ProjectionParity == state = visible
+PaidBeforeShipment == (state = Shipped) => paidReceipt
+AssignedBeforeShipment == (state = Shipped) => authorizedShipment
+====
+`;
+  const cfg='SPECIFICATION Spec\nINVARIANT ProjectionParity\nINVARIANT PaidBeforeShipment\nINVARIANT AssignedBeforeShipment\nCHECK_DEADLOCK FALSE\n';
+  return {name,artifacts:{[name+'.tla']:text,[name+'.cfg']:cfg}};
+}
+export const collectionLifecycleArtifacts=plan=>Object.assign({},...plan.commands.filter(c=>c.collection?.lifecycle).map(c=>({
+  ...collectionLifecycleModel(c).artifacts,...(c.collection.lifecycle.projection?orderProjectionModel(c).artifacts:{})
+})));

@@ -1,0 +1,89 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "checkout_fulfillment",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "fulfillment_operator"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 820
+  },
+  "labels": {
+    "brand": "Ridgeline Outfitters",
+    "eyebrow": "ORDERS / LIVE WORKSPACE",
+    "title": "Checkout fulfillment",
+    "intro": "Mark a paid order assigned to this desk as shipped. This workspace does not contact a carrier.",
+    "collection": "Assigned checkout orders",
+    "detail": "ORDER FULFILLMENT",
+    "detailEmpty": "Choose an order",
+    "search": "Find an order by ID",
+    "loading": "Checking assigned orders…",
+    "empty": "No orders match this view.",
+    "error": "Assigned orders could not load.",
+    "access": "Connect to order workspace",
+    "accessHint": "Use your authorized key. Orders from other workspaces are not shown.",
+    "continue": "Open checkout desk",
+    "disconnect": "Disconnect",
+    "footer": "Fulfillment operations"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "collection": {
+    "query": "checkout_desk",
+    "id": "id",
+    "title": "code",
+    "search": "code",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      },
+      {
+        "alias": "subtotal",
+        "label": "Reviewed total",
+        "format": "money"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "code",
+        "label": "Order ID",
+        "format": "text"
+      },
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      },
+      {
+        "alias": "subtotal",
+        "label": "Reviewed total",
+        "format": "money"
+      }
+    ],
+    "subscription": "checkout_desk_live",
+    "recordLabel": "Order ID"
+  },
+  "action": {
+    "command": "ship_checkout_order",
+    "label": "Mark shipped",
+    "heading": "Confirm handoff",
+    "copy": "Only a paid order assigned to your desk can move to shipped. No label or carrier booking is created.",
+    "success": "Shipment status recorded",
+    "empty": "Select an order to see its fulfillment options.",
+    "records": {
+      "record": {
+        "selection": true
+      }
+    },
+    "input": {},
+    "unavailable": "The order must be paid and not already shipped."
+  }
+}

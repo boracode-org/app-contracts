@@ -108,5 +108,6 @@
       "visible": true
     }
   ],
-  "basket_line": []
+  "basket_line": [],
+  "checkout_order": []
 }

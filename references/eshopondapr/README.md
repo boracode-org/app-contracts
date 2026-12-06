@@ -78,3 +78,9 @@ node references/eshopondapr/realtime/verify-collection-lifecycle.mjs "$BUILD" /p
 ```
 
 The generated TLA+ checks are bounded committed-state checks, not a refinement of SQLite or proof of worker liveness.
+
+## Buyer history and assigned fulfillment
+
+The checkout receipt links to the generated **Your orders** view. The separate **Checkout fulfillment** view uses the same order identity and exact reviewed subtotal. The lifecycle binds the typed projection to the buyer and an explicitly assigned synthetic desk. Submit, cancellation, stock and payment each update the projection in the authority transaction. Marking an order shipped requires that order to be paid, the correct desk and tenant, and the current projection revision. The canonical state, projection and shipment receipt either all commit or all roll back.
+
+The older reserve-first fixture remains for regression coverage; its history is not the reviewed checkout's order history. This release does not call a carrier, migrate existing ledgers or claim full upstream eShop parity. The TLA+ projection model is finite and complements, rather than replaces, the generated-host/browser and independent SQL fault tests.

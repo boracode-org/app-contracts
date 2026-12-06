@@ -1,0 +1,169 @@
+{
+  "schema": "pac.checkout-fulfillment-evidence/v1",
+  "testedParent": "b6001181a73f0537f8b8480924ee3734e49fb39a",
+  "runtime": "Dapr Embedded v1.17.2, SQLite authority, Chromium 151.0.7922.34",
+  "contract": {
+    "root": "d3819772882b55930e01f6fab6edcd8352b2913cddc39e5758b0e70728b969c8",
+    "imports": 13,
+    "subscriptions": "2c6ec8296b8a40ae58d9a0e87ba128146b177ae6a5a142b9087eb44ea10be5b7",
+    "compiled": [
+      [
+        "pac-view.js",
+        "05d0711b8ab5ad96c8d416a226d8d820661d1b329ac33f8290cb040dedaed2b2"
+      ],
+      [
+        "query-host.mjs",
+        "33b3bfa1618f920104a414138bce9b518a8250d372442bbcd04c5800491cb281"
+      ],
+      [
+        "subscription-host.mjs",
+        "c51daad92155bc0ddbe583198fc1d3c50711d05be1d118dd0e4cbaebc11fe967"
+      ],
+      [
+        "subscription-sqlite.mjs",
+        "58b8623746f69b264dbb46a0aca0f72f063455e13669641e412efe9b62999a25"
+      ],
+      [
+        "server.mjs",
+        "24bc5a210a6489138bcdaeef2612ebd1edc23a04a9a820e6fb4af49f1727fbd4"
+      ],
+      [
+        "command-sqlite.mjs",
+        "0b3564b5108d0c445903aab8db78070cf1018094c46ccc29222b5e14139555b9"
+      ]
+    ]
+  },
+  "journey": {
+    "automatic": true,
+    "fixtureDeadlineAdvancedWhileOffline": true,
+    "roleRevocationPreventedSettlement": true,
+    "unavailableBrokerFailedClosedThenRecovered": true,
+    "wrongRoleBindingRefused": true,
+    "resumedAcrossTwoGeneratedHostStarts": true,
+    "perOrderTransitionsBeforeFulfillment": [
+      1,
+      2,
+      3,
+      3
+    ],
+    "duplicateHintsDidNotRepeatHoldsOrPayment": true,
+    "cancelledAndShortOrdersNeverEnteredPayment": true,
+    "syntheticDeclineRestoredStock": true,
+    "realPayment": false,
+    "fulfilled": {
+      "sameCanonicalSubmittedId": true,
+      "paidOnly": true,
+      "wrongBuyerTenantDeskDenied": true,
+      "staleWriteRejected": true,
+      "buyerSawShippedLiveAndAfterRestart": true,
+      "shipmentReplayDidNotDuplicate": true,
+      "visibleReviewedTotalMinor": 1798
+    }
+  },
+  "receiptLinksToReadOnlyHistory": true,
+  "repositoryTestsPassed": 45,
+  "referenceTestsPassed": 3,
+  "skipped": 0,
+  "formal": {
+    "scope": "Committed-state bounded model only; no storage, adapter, or liveness refinement",
+    "results": [
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "none",
+        "violates": null,
+        "observed": true
+      },
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "late_cancel",
+        "violates": "DeadlineWinner",
+        "observed": true
+      },
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "partial_hold",
+        "violates": "AtomicHold",
+        "observed": true
+      },
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "double_hold",
+        "violates": "AtomicHold",
+        "observed": true
+      },
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "early_pay",
+        "violates": "AtomicHold",
+        "observed": true
+      },
+      {
+        "model": "PacCollection_submit_reviewed_basket",
+        "fault": "lost_release",
+        "violates": "AtomicHold",
+        "observed": true
+      },
+      {
+        "model": "PacOrderProjection_submit_reviewed_basket",
+        "fault": "none",
+        "violates": null,
+        "observed": true
+      },
+      {
+        "model": "PacOrderProjection_submit_reviewed_basket",
+        "fault": "ship_unpaid",
+        "violates": "PaidBeforeShipment",
+        "observed": true
+      },
+      {
+        "model": "PacOrderProjection_submit_reviewed_basket",
+        "fault": "split_projection",
+        "violates": "ProjectionParity",
+        "observed": true
+      },
+      {
+        "model": "PacOrderProjection_submit_reviewed_basket",
+        "fault": "wrong_desk",
+        "violates": "AssignedBeforeShipment",
+        "observed": true
+      }
+    ]
+  },
+  "independentSQL": {
+    "projectedWriteFailure": "failed shipment projection rolls back canonical order, event and receipt; a retry commits once",
+    "heldOutCatalogDrift": {
+      "linePricesMinor": [
+        1099,
+        1199,
+        450,
+        450
+      ],
+      "reviewedTotalMinor": 3198,
+      "holdUnitsBySKU": [
+        2,
+        2
+      ],
+      "catalogRenamedAndRepricedAfterSubmit": true,
+      "exactLinePricesAndTotalRetainedAfterShipmentAndRestart": true
+    }
+  },
+  "screenshot": [
+    {
+      "f": "checkout-order-shipped-390.png",
+      "viewportWidth": 390,
+      "sha256": "c75f69352b6174a3de6487369c25171c5977db15dc0dad7c9c22ec79e51f41a5"
+    },
+    {
+      "f": "checkout-fulfillment-1365.png",
+      "viewportWidth": 1365,
+      "sha256": "5720c44237681b9a1d4938ec5c5a2093d50566dda3acd8509d7c1b2815781598"
+    }
+  ],
+  "limits": [
+    "synthetic customer and explicit desk assignment",
+    "no carrier or real payments",
+    "no old database migration",
+    "captured SKU and line prices, not upstream captured name/display line parity",
+    "not complete upstream eShop coverage or production rollout"
+  ]
+}

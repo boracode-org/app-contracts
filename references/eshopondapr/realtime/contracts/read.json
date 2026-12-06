@@ -327,6 +327,67 @@
           "entity": "product"
         }
       }
+    },
+    "checkout_order": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "fulfillment_desk": {
+          "type": "id"
+        },
+        "display_code": {
+          "type": "text",
+          "maxLength": 36
+        },
+        "status": {
+          "type": "text",
+          "maxLength": 32
+        },
+        "subtotal": {
+          "type": "money",
+          "currency": "USD",
+          "max": 19999800000
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "display_code",
+            "status",
+            "subtotal"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        },
+        "fulfillment_operator": {
+          "read": [
+            "id",
+            "display_code",
+            "status",
+            "subtotal"
+          ],
+          "where": [
+            {
+              "field": "fulfillment_desk",
+              "actor": "id"
+            }
+          ]
+        }
+      }
     }
   },
   "queries": {
@@ -541,6 +602,48 @@
           "direction": "asc"
         }
       ],
+      "maxPage": 8
+    },
+    "checkout_history": {
+      "entity": "checkout_order",
+      "roles": [
+        "buyer"
+      ],
+      "select": {
+        "id": "id",
+        "code": "display_code",
+        "status": "status",
+        "subtotal": "subtotal"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ],
+        "code": [
+          "prefix"
+        ]
+      },
+      "maxPage": 8
+    },
+    "checkout_desk": {
+      "entity": "checkout_order",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "select": {
+        "id": "id",
+        "code": "display_code",
+        "status": "status",
+        "subtotal": "subtotal"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ],
+        "code": [
+          "prefix"
+        ]
+      },
       "maxPage": 8
     }
   }

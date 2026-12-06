@@ -154,7 +154,41 @@
             "fixture_accept": "accept",
             "fixture_decline": "reject"
           }
+        },
+        "projection": {
+          "entity": "checkout_order",
+          "owner": "buyer_id",
+          "state": "status",
+          "amount": "subtotal",
+          "display": "display_code",
+          "assignment": {
+            "field": "fulfillment_desk",
+            "id": "warehouse_fixture"
+          },
+          "finalize": "ship_order"
         }
+      }
+    },
+    "ship_checkout_order": {
+      "entity": "checkout_order",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "scope": {
+        "kind": "owner",
+        "field": "fulfillment_desk"
+      },
+      "input": {},
+      "before": [],
+      "after": [],
+      "set": {},
+      "returns": [
+        "id",
+        "status"
+      ],
+      "collectionTransition": {
+        "of": "submit_reviewed_basket",
+        "action": "ship_order"
       }
     }
   }

@@ -92,7 +92,7 @@ const principals={
    principal('mina_fixture','buyer','south'),principal('other_desk','fulfillment_operator','north'),
    principal('warehouse_fixture','fulfillment_operator','south'),principal('checkout_neighbor','buyer','north'),
    principal('dispatch_clock','clock_service','north'),principal('dispatch_catalog','catalog_service','north'),
-   principal('dispatch_payment','payment_service','north')],
+   principal('dispatch_payment','payment_service','north'),principal('checkout_neighbor','buyer','south')],
  appointment:[principal('patient_fixture','patient','willow'),principal('clinic_fixture','clinic_staff','willow'),
    principal('patient_fixture','patient','other')]
 };
@@ -325,6 +325,7 @@ async function checkoutRun(f){
     await until(()=>retry.isEnabled()); await keypress(retry,context.p);
     assert.deepEqual(await (await received).json(),interceptedReceipt);
     await ui.getByText('Order submitted. Payment pending.',{exact:true}).waitFor();
+    assert.equal(await ui.getByRole('link',{name:'View order history',exact:true}).getAttribute('href'),'/views/orders');
     assert.deepEqual(seen,[seen[0],seen[0],seen[0]]);
     assert.deepEqual((await read(buyer)).items.map(x=>x.id),[newer]);
     assert.equal((await read(other)).items.length,0);
@@ -430,10 +431,62 @@ async function automaticCheckoutRun(f){
     await sleep(400);
     assert.deepEqual(sessions.map(id=>receipts.get(id).n),[1,2,3,3]);
     assert.deepEqual([s1,s2,s3].map(sku=>select.get(tenant,sku).on_hand),[1,0,2]);
+    const desk=f.users[1], otherBuyer=f.users[3], unassigned=f.users[5], wrongTenant=f.users[6];
+    const command='/commands/ship_checkout_order';
+    const fetchOrder=(who,id,query='checkout_history')=>post(f,'/queries/'+query,who,{filters:[{field:'id',op:'eq',value:id}],limit:1});
+    const ownOrder=await fetchOrder(buyer,paid);
+    assert.deepEqual(ownOrder.body.items,[{code:paid,id:paid,status:'paid',subtotal:1798}]);
+    assert.deepEqual((await fetchOrder(otherBuyer,paid)).body.items,[]);
+    assert.deepEqual((await fetchOrder(f.users[11],paid)).body.items,[]);
+    assert.deepEqual((await fetchOrder(unassigned,paid,'checkout_desk')).body.items,[]);
+    assert.deepEqual((await fetchOrder(wrongTenant,paid,'checkout_desk')).body.items,[]);
+    for(const who of [buyer,unassigned,wrongTenant])
+      assert.equal((await post(f,command+'/revision',who,{id:paid})).status,403);
+    const revision=(await post(f,command+'/revision',desk,{id:paid})).body.revision;
+    assert.equal((await post(f,command,desk,{id:paid,revision:revision-1,key:'stale_checkout_ship',input:{}})).status,409);
+    for(const id of [cancelled,short,declined]){
+      const use=(await post(f,command+'/revision',desk,{id})).body.revision;
+      const blocked=await post(f,command,desk,{id,revision:use,key:'blocked_order_ship',input:{}});
+      assert.equal(blocked.status,422);assert.equal(blocked.body.code,'RULE_TRANSITION_STATE');
+    }
+    const shopper=await page(f,buyer,'/views/orders','Open my orders',390);
+    const worker=await page(f,desk,'/views/checkout_fulfillment','Open checkout desk',1365);
+    try{
+      const shopperRow=row(shopper,paid), operatorRow=row(worker,paid);
+      await shopperRow.getByText('Paid',{exact:true}).waitFor();
+      await shopperRow.getByText('$17.98',{exact:true}).waitFor();
+      const blocked=row(worker,declined);
+      await keypress(blocked.getByRole('button',{name:'Inspect '+declined}),worker.p);
+      assert.equal(await worker.p.getByRole('button',{name:'Mark shipped',exact:true}).isDisabled(),true);
+      await keypress(operatorRow.getByRole('button',{name:'Inspect '+paid}),worker.p);
+      const apply=worker.p.getByRole('button',{name:'Mark shipped',exact:true});
+      await until(()=>apply.isEnabled());
+      const sent=worker.p.waitForRequest(r=>r.url()===f.base+command&&r.method()==='POST');
+      await keypress(apply,worker.p);
+      const body=(await sent).postDataJSON();
+      assert.equal(body.id,paid);
+      await shopperRow.getByText('Shipped',{exact:true}).waitFor();
+      await screen(shopper.p,'checkout-order-shipped-390.png');
+      await screen(worker.p,'checkout-fulfillment-1365.png');
+      const canonical=()=>db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?').get(paid).state;
+      assert.equal(canonical(),'shipped');
+      assert.equal(receipts.get(paid).n,4);
+      await stop(f.child);await host(f);
+      const replay=await post(f,command,desk,body);
+      assert.equal(replay.status,200);assert.equal(replay.body.record.status,'shipped');assert.equal(receipts.get(paid).n,4);
+      await shopper.p.reload({waitUntil:'domcontentloaded'});
+      await shopper.p.getByLabel('Workspace access key').fill(buyer.token);
+      await shopper.p.getByRole('button',{name:'Open my orders',exact:true}).click();
+      await row(shopper,paid).getByText('Shipped',{exact:true}).waitFor();
+      assert.equal(canonical(),'shipped');
+      assert.equal((await fetchOrder(buyer,paid)).body.items[0].status,'shipped');
+    }finally{await clean(shopper,worker);}
     return {automatic:true,fixtureDeadlineAdvancedWhileOffline:true,roleRevocationPreventedSettlement:true,
       unavailableBrokerFailedClosedThenRecovered:true,wrongRoleBindingRefused:true,
-      resumedAcrossTwoGeneratedHostStarts:true,perOrderTransitions:[1,2,3,3],duplicateHintsDidNotRepeatHoldsOrPayment:true,
-      cancelledAndShortOrdersNeverEnteredPayment:true,syntheticDeclineRestoredStock:true,realPayment:false};
+      resumedAcrossTwoGeneratedHostStarts:true,perOrderTransitionsBeforeFulfillment:[1,2,3,3],duplicateHintsDidNotRepeatHoldsOrPayment:true,
+      cancelledAndShortOrdersNeverEnteredPayment:true,syntheticDeclineRestoredStock:true,realPayment:false,
+      fulfilled:{sameCanonicalSubmittedId:true,paidOnly:true,wrongBuyerTenantDeskDenied:true,staleWriteRejected:true,
+        buyerSawShippedLiveAndAfterRestart:true,shipmentReplayDidNotDuplicate:true,visibleReviewedTotalMinor:1798}};
   }finally{db.close();}
 }
 async function shopRun(f){

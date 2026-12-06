@@ -1,0 +1,75 @@
+{
+  "schema": "pac.view-profile/v1",
+  "id": "orders",
+  "design": "contracts/DESIGN.md",
+  "roles": [
+    "buyer"
+  ],
+  "layout": {
+    "kind": "split",
+    "density": "comfortable",
+    "breakpoint": 820
+  },
+  "labels": {
+    "brand": "Ridgeline Outfitters",
+    "eyebrow": "ORDERS / LIVE WORKSPACE",
+    "title": "Your orders",
+    "intro": "Track the status and reviewed total of your submitted orders.",
+    "collection": "Checkout orders",
+    "detail": "ORDER FULFILLMENT",
+    "detailEmpty": "Choose an order",
+    "search": "Find an order by ID",
+    "loading": "Checking assigned orders…",
+    "empty": "No orders match this view.",
+    "error": "Assigned orders could not load.",
+    "access": "Connect to order workspace",
+    "accessHint": "Use your authorized key. Orders from other workspaces are not shown.",
+    "continue": "Open my orders",
+    "disconnect": "Disconnect",
+    "footer": "Order history"
+  },
+  "focus": {
+    "initial": "search",
+    "afterSelect": "detail",
+    "afterApply": "receipt"
+  },
+  "collection": {
+    "query": "checkout_history",
+    "id": "id",
+    "title": "code",
+    "search": "code",
+    "pageSize": 8,
+    "fields": [
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      },
+      {
+        "alias": "subtotal",
+        "label": "Reviewed total",
+        "format": "money"
+      }
+    ],
+    "detail": [
+      {
+        "alias": "code",
+        "label": "Order ID",
+        "format": "text"
+      },
+      {
+        "alias": "status",
+        "label": "Current state",
+        "format": "badge"
+      },
+      {
+        "alias": "subtotal",
+        "label": "Reviewed total",
+        "format": "money"
+      }
+    ],
+    "subscription": "checkout_history_live",
+    "recordLabel": "Order ID"
+  },
+  "mode": "read_only"
+}

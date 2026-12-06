@@ -33,6 +33,22 @@
       ],
       "maxPage": 8,
       "replayWindow": 3
+    },
+    "checkout_history_live": {
+      "query": "checkout_history",
+      "roles": [
+        "buyer"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
+    },
+    "checkout_desk_live": {
+      "query": "checkout_desk",
+      "roles": [
+        "fulfillment_operator"
+      ],
+      "maxPage": 8,
+      "replayWindow": 3
     }
   }
 }

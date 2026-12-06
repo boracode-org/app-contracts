@@ -3,7 +3,7 @@
   "imports": [
     {
       "path": "read.json",
-      "sha256": "77d83c8f8715fed79d71033017bbbdfeebf51a201706a71657e5c0fa3263a5a5"
+      "sha256": "d5b2316267bc26091f460ce66c35a7e2a26899926efb97f019fa58d1759ff19e"
     },
     {
       "path": "create.json",
@@ -23,11 +23,11 @@
     },
     {
       "path": "subscriptions.json",
-      "sha256": "f5173e7ba224063ac87153eac8e7f655baa2d909612330dd630946679489a85c"
+      "sha256": "7f4c390777c7cdf141db5b2c2e0c56b0418d9749cdc5d50870453935c33eadaf"
     },
     {
       "path": "basket.commands.json",
-      "sha256": "a2a923140f4ef35b4c5de7faff28e80af83b2ddf56daf4e7033369e4665ebb6b"
+      "sha256": "58d0efdd353c4b98b06d5eee33537b874f9e8c1b17cb0a7a0d8908477d704597"
     },
     {
       "path": "basket-add.view.json",
@@ -35,7 +35,15 @@
     },
     {
       "path": "basket.view.json",
-      "sha256": "d7ce46d486ebd3be3ab8010cebabdff1d78a77a829f260646e88d4943491b020"
+      "sha256": "f904b1f52322faf613199d8059e7167132fa0e1f288032c35a31310d3698cf1e"
+    },
+    {
+      "path": "orders.view.json",
+      "sha256": "6ca945056c166ee9eeff76541867b4ee2830f7f8685b09c1a2ee814496238ebe"
+    },
+    {
+      "path": "checkout_fulfillment.view.json",
+      "sha256": "ab58429efefd3b1aef14466f440f547bbcc8107f8e945b14717e8549caf00b8c"
     }
   ],
   "roles": {

@@ -22,7 +22,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(leaves.length===1&&designs?.length===1,'exactly one view and DESIGN.md per app');
   need(!legacySurface&&query?.plan&&(command?.plan||mediaCapability?.plan),'requires typed queries and commands or media, cannot override legacy product shell');
   const [{source,path,sha256}]=leaves,[design]=designs;
-  need(shape(source,['schema','id','design','roles','layout','labels','collection','focus'],['action','media','review'])&&
+  need(shape(source,['schema','id','design','roles','layout','labels','collection','focus'],['action','media','review','mode'])&&
     source.schema===VIEW_PROFILE&&ident(source.id),path+' shape');
   need(source.design===design.path,'unresolved DESIGN.md pin');
   const qpos=name=>query.plan.queries.find(value=>value.name===name);
@@ -44,7 +44,8 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates','recordLabel']),'collection');
+  if(own(collection,'recordLabel'))need(text(collection.recordLabel,32),'collection record label');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
   const asked=(query,alias)=>query.select.find(field=>field.alias===alias);
@@ -184,11 +185,12 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       fields:fields(spec.fields,'create result fields',follow),...watch(spec,follow,tracking?.history.pageSize??1),...(tracking?{tracking}:{})};
   }else need(!own(action,'followup'),'create result readback is only available for creation');
   const availability=own(action,'availability')?[...action.availability]:[];
-  if(act.lifecycle){
-    const fieldIndex=query.plan.entities[q.entity].fields.findIndex(f=>f.name===act.lifecycle.field);
+  const lifecycle=act.lifecycle??act.collectionTransition;
+  if(lifecycle){
+    const fieldIndex=query.plan.entities[q.entity].fields.findIndex(f=>f.name===lifecycle.field);
     const field=q.select.find(f=>f.relation===null&&f.index===fieldIndex);
     need(field&&text(action.unavailable),'lifecycle availability requires state projection and feedback');
-    availability.push({record:'record',field:field.alias,equals:act.lifecycle.from});
+    availability.push({record:'record',field:field.alias,equals:lifecycle.from});
   }
   need(list(availability,6)&&(availability.length>0?text(action.unavailable):!own(action,'unavailable')),'availability feedback');
   for(const capability of availability){
@@ -222,7 +224,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   let reviewPlan;
   if(own(source,'review')){
     const r=source.review, keys=['heading','copy','open','confirm','retry','empty','saved','pending','total','receipt'];
-    need(shape(r,['command','labels','fields','input'],['cancel'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
+    need(shape(r,['command','labels','fields','input'],['cancel','receiptLink'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
     const cmd=command?.plan.commands.find(c=>c.name===r.command);
     need(cmd?.collection&&cmd.entity===q.entity&&source.roles.every(role=>cmd.roles.includes(role)),'collection review must target the same entity and authorized roles');
     need(shape(r.input,cmd.input.map(x=>x.name))&&cmd.input.every(x=>validValue(x,r.input[x.name])),'collection review input requires exact typed fixture values');
@@ -241,15 +243,22 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       need(step&&source.roles.every(role=>step.roles.includes(role))&&shape(r.cancel,labels)&&labels.every(k=>text(r.cancel[k])), 'invalid authorized collection cancellation');
       cancel={decision:step.name,labels:r.cancel};
     }
+    let receiptLink;
+    if(own(r,'receiptLink')){
+      const link=r.receiptLink;
+      need(cmd.collection.lifecycle?.projection&&shape(link,['view','label'])&&ident(link.view)&&text(link.label,64),'invalid order history link');
+      receiptLink={view:link.view,label:link.label,href:'/views/'+link.view,entity:cmd.collection.lifecycle.projection.entity,roles:source.roles};
+    }
     reviewPlan={route:'/commands/'+cmd.name,labels:r.labels,fields,id:e.fields[e.id].name,input:r.input,
-      ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{}),...(cancel?{cancel}:{})};
+      ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{}),...(cancel?{cancel}:{}),...(receiptLink?{receiptLink}:{})};
   }
-  need(actionPlan||mediaPlan||reviewPlan,'must render a command or media panel');
+  need(own(source,'mode')?(source.mode==='read_only'&&!actionPlan&&!mediaPlan&&!reviewPlan):!!(actionPlan||mediaPlan||reviewPlan),'must render a command/media panel or explicitly be read-only');
   const {compileDesign}=await import('../pac-compiler/design-contract.mjs');
   const {dtcg,...theme}=compileDesign(design.source);
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
+      ...(collection.recordLabel?{recordLabel:collection.recordLabel}:{}),
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{}),...(predicates?{predicates}:{})},
     ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{}),...(reviewPlan?{review:reviewPlan}:{})
   };

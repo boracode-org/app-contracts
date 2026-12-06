@@ -128,6 +128,10 @@
       "cancelled": "Order cancelled. No payment taken.",
       "unavailable": "The cancellation window has closed.",
       "uncertain": "Cancellation not confirmed. Retry to check the same order."
+    },
+    "receiptLink": {
+      "view": "orders",
+      "label": "View order history"
     }
   }
 }

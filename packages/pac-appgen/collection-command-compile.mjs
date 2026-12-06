@@ -41,7 +41,7 @@ export function compileCollectionCommand(name,cmd,query,app,path){
   let lifecycle=null;
   if(own(cmd,'lifecycle')){
     const l=cmd.lifecycle;
-    need(shape(l,['submit','cancel','expire','reserve'],['dispatch','payment']),'lifecycle shape');
+    need(shape(l,['submit','cancel','expire','reserve'],['dispatch','payment','projection']),'lifecycle shape');
     const action=(name,from)=>{
       const edges=app.machine.edges.filter(e=>e[1]===name), spec=own(app.actions,name)?app.actions[name]:null;
       need(identifier(name)&&edges.length===1&&spec&&(!from||edges[0][0]===from)&&identifier(spec.emit)&&(!from||Object.keys(spec.input).length===0&&spec.checks.length===0&&Object.keys(spec.set).length===0),'unbound lifecycle action');
@@ -92,8 +92,33 @@ export function compileCollectionCommand(name,cmd,query,app,path){
         new Set(Object.values(fixtures)).size===2,'explicit accept/reject fixtures required');
       payment={adapter:p.adapter,yes,no,input:p.input,fixtures};
     }
+    let projection;
+    if(own(l,'projection')){
+      const p=l.projection;
+      need(payment&&total&&shape(p,['entity','owner','state','amount','display','assignment','finalize'])&&
+        shape(p.assignment,['field','id']),'typed order projection');
+      const index=query.entities.findIndex(x=>x.name===p.entity), dest=query.entities[index];
+      need(dest&&index!==entity&&index!==stock&&dest.fields.length===7&&!dest.relations.length,'dedicated typed order entity');
+      const pos=x=>dest.fields.findIndex(f=>f.name===x), owner=pos(p.owner), status=pos(p.state), amount=pos(p.amount), display=pos(p.display), assigned=pos(p.assignment.field);
+      const final=action(p.finalize,payment.yes.to);
+      const values=[...phases,payment.yes.to,payment.no.to,final.to];
+      need(new Set([dest.id,dest.tenant,owner,status,amount,display,assigned]).size===7&&
+        dest.fields[owner]?.type==='id'&&dest.fields[assigned]?.type==='id'&&validValue(dest.fields[assigned],p.assignment.id)&&
+        dest.fields[display]?.type==='text'&&dest.fields[display].maxLength>=36&&dest.fields[status]?.type==='text'&&values.every(x=>validValue(dest.fields[status],x))&&
+        !values.slice(0,-1).includes(final.to)&&app.machine.terminal.includes(final.to)&&
+        dest.fields[amount]?.type==='money'&&dest.fields[amount].currency===total.currency&&dest.fields[amount].min===0&&
+        BigInt(dest.fields[amount].max)>=BigInt(e.fields[total.quantity].max)*BigInt(e.fields[total.unit].max)*BigInt(c.limit),
+        'order projection field types, amount range, or final state');
+      const scoped=(role,at)=>own(dest.access,role)&&dest.access[role].where.some(g=>g.index===at&&g.actor)&&
+        [dest.id,status,amount,display].every(i=>dest.access[role].read.includes(i));
+      need(roles.every(r=>scoped(r,owner))&&final.roles.length>0&&
+        final.roles.every(r=>![...roles,...expire.roles,...accept.roles,...payment.yes.roles].includes(r)&&scoped(r,assigned))&&
+        Object.keys(dest.access).every(r=>roles.includes(r)||final.roles.includes(r)),
+        'projection roles must use buyer ownership or independent assignment');
+      projection={entity:index,owner,status,amount,display,assigned,assignment:p.assignment.id,final};
+    }
     lifecycle={submit,cancel,expire,accept,reject,stock,key:l.reserve.key,quantity:l.reserve.quantity,available,
-      ...(dispatch?{dispatch}:{}),...(payment?{payment}:{})};
+      ...(dispatch?{dispatch}:{}),...(payment?{payment}:{}),...(projection?{projection}:{})};
   }
   return {name,entity,owner,roles,input,set:[{at}],project:c.fields.map(slot).sort((a,b)=>a-b),
     collection:{active:{at,op:c.active.op,value:c.active.value},consume:c.consume,limit:c.limit,total,effect:cmd.effect,...(lifecycle?{lifecycle}:{})},
