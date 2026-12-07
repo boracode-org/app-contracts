@@ -33,7 +33,7 @@ const reason={
 async function post(path,body,token,signal) {
   if(!/^\/(?:queries\/[a-z][a-z0-9_]{0,31}|commands\/[a-z][a-z0-9_]{0,31}(?:\/(?:revision|resolve))?)$/.test(path))throw Error('Invalid generated binding');
   const response=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',signal,
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
+    headers:{'Content-Type':'application/json',...(token==='oidc-session'?{}:{Authorization:'Bearer '+token})},body:JSON.stringify(body)});
   let data;
   try {data=await response.json();}catch {throw Error('The workspace returned an unreadable reply.');}
   if(!response.ok||!data.ok) {
@@ -135,7 +135,7 @@ function CollectionReview({config,token,reload,revoke}) {
   async function open() {
     if(busy||request.current)return;
     setBusy(true);setError('');setReceipt(null);setCancelled(false);setClosed(false);
-    try{const got=await post(config.route+'/revision',{},token,AbortSignal.timeout(5000)); if(live.current)setView(got);}
+    try{const got=await post(config.route+'/revision',config.reviewedRecord?{[config.reviewedRecord.reference]:config.input[config.reviewedRecord.reference]}:{},token,AbortSignal.timeout(5000)); if(live.current)setView(got);}
     catch(e){if(!live.current)return;if([401,403].includes(e.status))revoke();else setError(e.message);}
     finally{if(live.current)setBusy(false);}
   }
@@ -175,7 +175,11 @@ function CollectionReview({config,token,reload,revoke}) {
     {view&&(!view.items.length?<p role="status">{labels.empty}</p>:<form onSubmit={commit}>
       <ol>{view.items.map(row=><li key={row[config.id]}><dl>{config.fields.map(f=><div key={f.alias}><dt>{f.label}</dt><dd><Field field={f} row={row}/></dd></div>)}</dl></li>)}</ol>
       {config.currency&&<p><strong>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={view}/></strong></p>}
-      <button className="primary" disabled={busy} type="submit">{request.current?labels.retry:labels.confirm}</button>
+      {config.reviewedRecord&&view.reviewedRecord&&<section aria-label={config.reviewedRecord.label}>
+        <h3>{config.reviewedRecord.label}</h3>
+        <dl className="facts">{config.reviewedRecord.fields.map(f=><div key={f.alias}><dt>{f.label}</dt><dd><Field field={f} row={view.reviewedRecord}/></dd></div>)}</dl>
+      </section>}
+      <button className="primary" disabled={busy||!!config.reviewedRecord&&!view.reviewedRecord} type="submit">{request.current?labels.retry:labels.confirm}</button>
     </form>)}
     {receipt&&<div className="receipt"><strong role="status">{cancelled?config.cancel.labels.cancelled:closed?config.cancel.labels.unavailable:labels.saved}</strong>
       <p>{labels.receipt}: {receipt.id}</p>{config.currency&&<p>{labels.total}: <Field field={{alias:'total',format:'money',currency:config.currency}} row={receipt}/></p>}
@@ -183,7 +187,7 @@ function CollectionReview({config,token,reload,revoke}) {
       {config.cancel&&!cancelled&&!closed&&<button className="secondary" type="button" onClick={cancel} disabled={busy}>{config.cancel.labels.button}</button>}</div>}
   </section>;
 }
-function OrderLines({config,id,token,revoke}){
+function DetailRecords({config,id,token,revoke}){
   const [state,setState]=useState({loading:true}),[attempt,retry]=useState(0),{labels}=config;
   React.useEffect(()=>{
     let active=true;const abort=new AbortController();
@@ -207,9 +211,9 @@ function OrderLines({config,id,token,revoke}){
         <div key={f.alias}><dt>{f.label}</dt><dd><Field field={f} row={row}/></dd></div>)}</dl></li>)}</ul>}
   </section>;
 }
-function App({plan}) {
+function App({plan,viewPath,recordId,browserIdentity}) {
   const {labels,layout,collection,focus}=plan,action=plan.action??{records:[],controls:[],availability:[]};
-  const [token,setToken]=useState(''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
+  const [token,setToken]=useState(browserIdentity?.authenticated?'oidc-session':''),[keyInput,setKeyInput]=useState(''),[accessError,setAccessError]=useState('');
   const [live,setLive]=useState('connecting');
   const [term,setTerm]=useState(''),[filter,setFilter]=useState(''),[offset,setOffset]=useState(0);
   const nav=collection.navigation;
@@ -219,6 +223,8 @@ function App({plan}) {
   const [items,setItems]=useState([]),[count,setCount]=useState(0),[next,setNext]=useState(null);
   const [loading,setLoading]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0);
   const [selectedId,setSelectedId]=useState(null),[related,setRelated]=useState({}),[picks,setPicks]=useState({});
+  const [linked,setLinked]=useState(null);
+  const currentLinked=linked?.token===token&&linked.id===recordId&&linked.version===version?linked:null;
   const [relatedLoading,setRelatedLoading]=useState(false),[relatedError,setRelatedError]=useState('');
   const [form,setForm]=useState({}),[receipt,setReceipt]=useState(null),[actionError,setActionError]=useState('');
   const [saving,setSaving]=useState(false),[retry,setRetry]=useState(false);
@@ -232,14 +238,22 @@ function App({plan}) {
   function reload(){setVersion(v=>v+1);}
   function connect(e){
     e.preventDefault();
-    setError('');setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
+    setError('');setLinked(null);setSelectedId(null);setItems([]);setOffset(0);setFilter('');setTerm('');
     setFacetRows({});setSections({});setSort(0);setNavError(false);setCount(0);setNext(null);
     setAccessError('');setToken(keyInput.trim());setKeyInput('');
   }
   function exit(){
-    session.current++;setToken('');setItems([]);setRelated({});setSelectedId(null);setError('');
+    session.current++;setToken('');setLinked(null);setItems([]);setRelated({});setSelectedId(null);setError('');
     setFacetRows({});setSections({});setSort(0);setNavError(false);setCount(0);setNext(null);
     setReceipt(null);setLastRead(null);setActionError('');setRetry(false);request.current=null;
+  }
+  async function disconnect(){
+    if(!browserIdentity?.enabled){exit();return;}
+    try{
+      const response=await fetch('/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw Error('Logout failed');
+      exit();
+    }catch{setError('Sign-out could not be confirmed. Try again.');}
   }
   function revoke(){
     exit();setAccessError('Your access ended. Reconnect with an active workspace key.');
@@ -250,7 +264,7 @@ function App({plan}) {
     setSelectedId(id);setPicks({});setRelated({});setForm({});setReceipt(null);setActionError('');setRetry(false);
   }
   useEffect(()=>{
-    if(!token)return;
+    if(!token||recordId)return;
     const ctrl=new AbortController();
     setLoading(true);setError('');
     const filters=[...(collection.predicates??[])];
@@ -270,7 +284,22 @@ function App({plan}) {
       if(!ctrl.signal.aborted){setError(err.message);setItems([]);setCount(0);setNext(null);}
     }).finally(()=>{if(!ctrl.signal.aborted)setLoading(false);});
     return ()=>ctrl.abort();
-  },[token,offset,filter,sections,sort,collection.watch?0:version]);
+  },[token,recordId,offset,filter,sections,sort,collection.watch?0:version]);
+  useEffect(()=>{
+    if(!token||!recordId)return;
+    const ctrl=new AbortController();
+    const update=result=>{if(!ctrl.signal.aborted)setLinked({token,id:recordId,version,...result});};
+    post(collection.route,{filters:[...(collection.predicates??[]),{field:collection.id,op:'eq',value:recordId}],limit:1},token,
+      AbortSignal.any([ctrl.signal,AbortSignal.timeout(5000)])).then(page=>{
+        const row=page.items.length===1&&page.items[0][collection.id]===recordId?page.items[0]:null;
+        update({row});
+      }).catch(err=>{
+        if(ctrl.signal.aborted)return;
+        if(err.status===401){revoke();return;}
+        update(err.status===403||err.status===404?{row:null}:{error:true});
+      });
+    return ()=>ctrl.abort();
+  },[token,recordId,version]);
   useEffect(()=>{
     if(!token||!nav)return;
     const ctrl=new AbortController();
@@ -403,12 +432,22 @@ function App({plan}) {
     }finally{setSaving(false);}
   }
   const lock=saving||retry;
-  return <><Toolbar labels={labels} token={token} exit={exit} disabled={lock} connection={collection.watch?live:null}/>
+  return <><Toolbar labels={labels} token={token} exit={disconnect} disabled={lock&&!browserIdentity?.enabled} connection={collection.watch&&!recordId?live:null}/>
     <main className={'shell shell-'+layout.kind}><Hero labels={labels}/>
     {!token?<section className="signin panel" aria-labelledby="access-title"><h2 id="access-title">{labels.access}</h2>
-      <p>{labels.accessHint}</p>{accessError&&<p className="helper" role="alert">{accessError}</p>}<form onSubmit={connect}><label htmlFor="access-key">Workspace access key</label>
+      <p>{browserIdentity?.enabled?'Sign in to see your authorized workspace.':labels.accessHint}</p>{accessError&&<p className="helper" role="alert">{accessError}</p>}{browserIdentity?.enabled?<a className="primary" href={'/auth/start?return='+encodeURIComponent(globalThis.location.pathname)}>Sign in</a>:<form onSubmit={connect}><label htmlFor="access-key">Workspace access key</label>
         <div className="line"><input id="access-key" type="password" required pattern="[a-f0-9]{48}" autoComplete="off" value={keyInput} onChange={e=>setKeyInput(e.target.value)}/>
-          <button type="submit" className="primary">{labels.continue}</button></div></form>
+          <button type="submit" className="primary">{labels.continue}</button></div></form>}
+    </section>:recordId?<section className="detail panel" aria-labelledby="linked-heading">
+      <a href={viewPath||'/'}>{collection.detailLink.labels.back}</a>
+      <h2 id="linked-heading">{currentLinked?.row?.[collection.title]??labels.detail}</h2>
+      {!currentLinked?<p role="status">{labels.loading}</p>:currentLinked.error?<div role="alert">
+        <p>{labels.error}</p><button className="secondary" type="button" onClick={reload}>Retry load</button>
+      </div>:!currentLinked.row?<p role="status">{collection.detailLink.labels.missing}</p>:<>
+        <dl className="facts">{collection.detail.map(field=><div key={field.alias}><dt>{field.label}</dt><dd><Field field={field} row={currentLinked.row}/></dd></div>)}</dl>
+        {collection.detailRecord&&<DetailRecords key={'snapshot:'+recordId} config={collection.detailRecord} id={recordId} token={token} revoke={revoke}/>}
+        {collection.detailList&&<DetailRecords key={'lines:'+recordId} config={collection.detailList} id={recordId} token={token} revoke={revoke}/>}
+      </>}
     </section>:<div className={'content layout-'+layout.kind+(selected?' has-selection':'')+(layout.density?' density-'+layout.density:'')}>
       <section className="collection" aria-labelledby="collection-heading" aria-busy={loading}>
         <div className="collection-bar"><div><p className="section-kicker">WORKSPACE RECORDS</p>
@@ -438,8 +477,10 @@ function App({plan}) {
         <p className="section-kicker">{labels.detail}</p>
         <h2 id="detail-heading" ref={detail} tabIndex="-1">{selected?selected[collection.title]:labels.detailEmpty}</h2>
         {selected&&<>
+          {collection.detailLink&&<a href={viewPath+'/record/'+selected[collection.id]}>{collection.detailLink.labels.open}</a>}
           <dl className="facts">{collection.detail.map(field=><div key={field.alias}><dt>{field.label}</dt><dd><Field field={field} row={selected}/></dd></div>)}</dl>
-          {collection.detailList&&<OrderLines key={selected[collection.id]} config={collection.detailList} id={selected[collection.id]} token={token} revoke={revoke}/>}
+          {collection.detailRecord&&<DetailRecords key={'snapshot:'+selected[collection.id]} config={collection.detailRecord} id={selected[collection.id]} token={token} revoke={revoke}/>}
+          {collection.detailList&&<DetailRecords key={'lines:'+selected[collection.id]} config={collection.detailList} id={selected[collection.id]} token={token} revoke={revoke}/>}
           {plan.media&&<MediaView key={selected[collection.id]} profile={plan.media} token={token} id={selected[collection.id]}/>}
           {plan.action&&<section className="command" aria-labelledby="command-heading"><h3 id="command-heading">{action.heading}</h3><p>{action.copy}</p>
             {relatedLoading&&<p className="loading" role="status">{labels.loading}</p>}
@@ -481,7 +522,12 @@ const mount=document.getElementById('root'),root=createRoot(mount);
 fetch((mount.dataset.view??'')+'/pac.view.json',{cache:'no-store',credentials:'same-origin'}).then(r=>{
   if(!r.ok)throw Error('Workspace not available');
   return r.json();
-}).then(plan=>{
+}).then(async plan=>{
   if(plan.schema!=='pac.view-plan/v1')throw Error('Unsupported workspace profile');
-  root.render(<App plan={plan}/>);
+  const viewPath=mount.dataset.view??'',prefix=viewPath+'/record/',path=globalThis.location?.pathname??'';
+  const raw=path.startsWith(prefix)?path.slice(prefix.length):'';
+  const recordId=plan.collection.detailLink&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/.test(raw)?raw:null;
+  const response=await fetch('/auth/session',{cache:'no-store',credentials:'same-origin'});
+  const browserIdentity=response.ok?await response.json():null;
+  root.render(<App plan={plan} viewPath={viewPath} recordId={recordId} browserIdentity={browserIdentity}/>);
 }).catch(()=>root.render(<main className="shell"><h1>Workspace unavailable</h1><p role="alert">Check the compiled view and reconnect.</p></main>));

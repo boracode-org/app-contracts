@@ -8,7 +8,7 @@ export function compileQueryArtifacts(source) {
   // Each admitted operation gets a separate bounded evaluation. A legal large
   // profile must not consume the budget of its neighbors.
   for(const query of plan.queries){
-    Object.assign(api.paths,JSON.parse(renderQueryOperation({query,none:null})['query-operation.json']));
+    Object.assign(api.paths,JSON.parse(renderQueryOperation({query,exactId:!!query.requireId,none:null})['query-operation.json']));
   }
   return {plan,artifacts:{'query-plan.json':json(plan),'query-openapi.json':json(api)}};
 }

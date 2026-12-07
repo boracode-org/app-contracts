@@ -9,7 +9,7 @@ const plan=JSON.parse(readFileSync(new URL('./app.generated.json',import.meta.ur
 const artifactManifest=new URL('./artifact-manifest.json',import.meta.url)
 const compiledManifest=existsSync(artifactManifest)?JSON.parse(readFileSync(artifactManifest,'utf8')):{}
 const {queryProfile:queryManifest,commandProfile:commandManifest,viewProfile:viewManifest,additionalViews=[],subscriptionProfile,mediaProfile}=compiledManifest
-const viewContent=new Map()
+const viewContent=new Map(),recordViews=new Map()
 if(viewManifest){
  if(viewManifest.schema!=='pac.view-plan/v1'||!queryManifest||(!commandManifest&&!mediaProfile)||
   viewManifest.queryPlanSha256!==queryManifest.sha256||viewManifest.commandPlanSha256!==(commandManifest?.sha256??null)||
@@ -32,6 +32,10 @@ if(viewManifest){
   const data=readFileSync(new URL('./'+name,import.meta.url))
   if(hash!==undefined&&createHash('sha256').update(data).digest('hex')!==hash)throw Error('Generated view artifact integrity mismatch')
   viewContent.set(url,{type,data})
+  if(type==='application/json'&&JSON.parse(data).collection?.detailLink){
+   const parent=url.slice(0,-'/pac.view.json'.length)
+   recordViews.set(parent+'/record/',parent||'/')
+  }
  }
 }
 const {PAC_QUERY_DB:queryDb,PAC_QUERY_PRINCIPALS:queryPrincipals,PAC_ENABLE_ENTITY_COMMANDS:enableCommands,PAC_SUBSCRIPTION_PROFILE:subscriptionMode}=process.env
@@ -49,6 +53,17 @@ if(enableMedia&&(!mediaProfile||!queryDb||!mediaRoot||!mediaState||!mediaAssets|
 const collectionWorkers=process.env.PAC_COLLECTION_WORKERS
 if(collectionWorkers!==undefined&&(!queryDb||!enableCommands||subscriptionMode!=='dapr'))
  throw Error('Collection worker requires a synthetic entity host and explicit Dapr adapter')
+const identitySource=process.env.PAC_LOOPBACK_OIDC
+let browserIdentity
+if(identitySource!==undefined){
+ if(!queryDb||!queryManifest||!viewManifest||compiledManifest.browserIdentity!=='loopback_oidc_v1')throw Error('Browser identity requires a bound query and view host')
+ const {bindBrowserIdentity}=await import('./browser-identity.mjs')
+ browserIdentity=bindBrowserIdentity(identitySource,plan.roles,path=>{
+  if(viewContent.get(path)?.type==='text/html')return true
+  const slash=path.lastIndexOf('/')
+  return recordViews.has(path.slice(0,slash+1))&&/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/.test(path.slice(slash+1))
+ })
+}
 let queryHost
 if(queryManifest){
  const {loadQueryPlan,bindQueryHost}=await import('./query-host.mjs')
@@ -74,7 +89,7 @@ if(queryManifest){
  if(subscriptionMode&&(!subscriptionPlan||!queryDb||!['local','dapr'].includes(subscriptionMode)))throw Error('Invalid subscription host profile')
  if(subscriptionMode==='dapr'&&!process.env.PAC_DAPR_BROKER)throw Error('Missing Dapr broker address')
  if(queryDb)queryHost=await bindQueryHost(queryPlan,plan.roles,queryDb,queryPrincipals,enableCommands?commandPlan:null,{
-  collectionWorkers,subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
+  browserIdentity,collectionWorkers,subscriptionPlan:subscriptionMode?subscriptionPlan:undefined,cursorKey:process.env.PAC_CURSOR_KEY,revocations:process.env.PAC_QUERY_REVOCATIONS,
   ...(enableMedia?{mediaPlan,media:{state:mediaState,assetRoot:mediaRoot,assets:mediaAssets,cacheDirectory:mediaCache,ffmpeg,ffprobe}}:{}),
   ...(subscriptionMode==='dapr'?{broker:process.env.PAC_DAPR_BROKER,brokerToken:process.env.PAC_DAPR_BROKER_TOKEN}:{})
  })
@@ -110,8 +125,13 @@ const server=createServer(async(req,res)=>{
  const json=(code,v)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(v))
  const host='127.0.0.1:'+server.address().port
  if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host))return json(403,{ok:false,code:'ORIGIN_DENIED'})
- if(req.method==='GET'&&viewContent.has(req.url)){
-  const {type,data}=viewContent.get(req.url)
+ if(browserIdentity&&req.method==='POST'&&!req.headers.authorization&&req.headers.origin!=='http://'+host)
+  return json(403,{ok:false,code:'ORIGIN_DENIED'})
+ if(browserIdentity&&req.url?.startsWith('/auth/'))return browserIdentity.served(req,res,host)
+ const record=req.url?.match(/^(\/(?:views\/[a-z][a-z0-9_]{0,31}\/)?record\/)[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$/)
+ const staticView=viewContent.get(req.url)??viewContent.get(recordViews.get(record?.[1]))
+ if(req.method==='GET'&&staticView){
+  const {type,data}=staticView
   return res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',
    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"}).end(data)
  }
@@ -178,5 +198,5 @@ const server=createServer(async(req,res)=>{
 server.once('close',()=>{app.close?.();retail?.close();queryHost?.close()})
 const fixturePort=process.env.PAC_QUERY_LISTEN_PORT
 if(fixturePort&&(!queryHost||!/^[1-9][0-9]{3,4}$/.test(fixturePort)||Number(fixturePort)>65535))throw Error('Invalid bound fixture port')
-server.listen(Number(fixturePort??0),'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail?{tokens}:{}),synthetic:true})))
+server.listen(Number(fixturePort??0),'127.0.0.1',()=>console.log(JSON.stringify({port:server.address().port,...(!fixed&&!retail&&!browserIdentity?{tokens}:{}),synthetic:true})))
 for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{queryHost?.stopSubscriptions();queryHost?.stopMedia();server.close()})

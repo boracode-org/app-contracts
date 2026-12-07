@@ -110,5 +110,7 @@
   ],
   "basket_line": [],
   "checkout_order": [],
-  "checkout_order_line": []
+  "checkout_order_line": [],
+  "checkout_shipping": [],
+  "shipping_address": [{"id": "fixture_shipping", "buyer_id": "another_buyer", "store": "north", "street": "PAC-ADDRESS-ONLY-A", "city": "Synthetic City", "region": "Synthetic Region", "country": "Synthetic Country"}, {"id": "dispatch_shipping", "buyer_id": "checkout_neighbor", "store": "north", "street": "PAC-ADDRESS-ONLY-A", "city": "Synthetic City", "region": "Synthetic Region", "country": "Synthetic Country"}, {"id": "fixture_shipping", "buyer_id": "mina_fixture", "store": "south", "street": "PAC-ADDRESS-ONLY-A", "city": "Synthetic City", "region": "Synthetic Region", "country": "Synthetic Country"}]
 }

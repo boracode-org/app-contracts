@@ -103,6 +103,39 @@
         "error": "Could not load the original items.",
         "retry": "Retry items"
       }
+    },
+    "detailRecord": {
+      "query": "checkout_shipping",
+      "id": "id",
+      "fields": [
+        {
+          "alias": "street",
+          "label": "Street",
+          "format": "text"
+        },
+        {
+          "alias": "city",
+          "label": "City",
+          "format": "text"
+        },
+        {
+          "alias": "region",
+          "label": "Region",
+          "format": "text"
+        },
+        {
+          "alias": "country",
+          "label": "Country",
+          "format": "text"
+        }
+      ],
+      "labels": {
+        "heading": "Shipping address at checkout",
+        "loading": "Checking shipping address…",
+        "empty": "No shipping address on this order.",
+        "error": "The shipping address could not load.",
+        "retry": "Retry address"
+      }
     }
   },
   "action": {

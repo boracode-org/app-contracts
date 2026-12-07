@@ -44,7 +44,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   need(shape(source.focus,['initial','afterSelect','afterApply'])&&['search','collection'].includes(source.focus.initial)&&
     ['detail','selection'].includes(source.focus.afterSelect)&&['detail','receipt'].includes(source.focus.afterApply),'focus');
   const collection=source.collection;
-  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates','recordLabel','detailList']),'collection');
+  need(shape(collection,['query','id','title','fields','detail','search','pageSize'],['media','subscription','navigation','predicates','recordLabel','detailList','detailRecord','detailLink']),'collection');
   if(own(collection,'recordLabel'))need(text(collection.recordLabel,32),'collection record label');
   const q=qpos(collection.query);
   need(allowed(q)&&count(collection.pageSize,1,q.maxPage),'collection query or page size');
@@ -73,6 +73,14 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
     });
   }
   const display=fields(collection.fields,'collection'), detail=fields(collection.detail,'detail');
+  let detailLink;
+  if(own(collection,'detailLink')){
+    const d=collection.detailLink,key=asked(q,collection.id);
+    need(source.mode==='read_only'&&key.field.type==='id'&&key.ops.includes('eq')&&
+      shape(d,['open','back','missing'])&&Object.values(d).every(value=>text(value,88)),
+      'detail link requires a read-only view with a filterable typed primary ID');
+    detailLink={labels:d};
+  }
   let detailList;
   if(own(collection,'detailList')){
     const d=collection.detailList;
@@ -85,11 +93,22 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       parent.index===lines.parent&&parent.ops.includes('eq')&&child.maxPage>=lines.limit,'detail list must target scoped immutable children');
     detailList={route:'/queries/'+child.name,parent:d.parent,id:d.id,limit:lines.limit,labels:d.labels,fields:fields(d.fields,'detail list',child)};
   }
+  let detailRecord;
+  if(own(collection,'detailRecord')){
+    const d=collection.detailRecord;
+    need(shape(d,['query','id','fields','labels'])&&shape(d.labels,['heading','loading','empty','error','retry'])&&
+      Object.values(d.labels).every(x=>text(x,88)),'typed detail-record shape');
+    const child=qpos(d.query);
+    const binding=command?.plan.commands.find(c=>c.collection?.lifecycle?.projection?.entity===q.entity)?.collection.lifecycle.projection.reviewedRecord;
+    need(binding&&allowed(child)&&child.entity===binding.entity&&child.requireId===d.id&&primary(child,d.id),
+      'detail record must read an exact scoped immutable snapshot');
+    detailRecord={route:'/queries/'+child.name,parent:d.id,id:d.id,limit:1,labels:d.labels,fields:fields(d.fields,'detail record',child)};
+  }
   let predicates;
   if(own(collection,'predicates')){
     const xs=collection.predicates;
     need(list(xs,4)&&xs.length>0&&xs.every(p=>{
-      if(!shape(p,['field','op','value'])||p.field===collection.search)return false;
+      if(!shape(p,['field','op','value'])||p.field===collection.search||(detailLink&&p.field===collection.id))return false;
       const f=asked(q,p.field);
       return f?.ops.includes(p.op)&&validValue(f.field,p.value);
     })&&unique(xs.map(x=>x.field+':'+x.op)),'collection predicates require distinct typed query filters');
@@ -236,7 +255,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   let reviewPlan;
   if(own(source,'review')){
     const r=source.review, keys=['heading','copy','open','confirm','retry','empty','saved','pending','total','receipt'];
-    need(shape(r,['command','labels','fields','input'],['cancel','receiptLink'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
+    need(shape(r,['command','labels','fields','input'],['cancel','receiptLink','reviewedRecord'])&&shape(r.labels,keys)&&keys.every(k=>text(r.labels[k])), 'collection review labels');
     const cmd=command?.plan.commands.find(c=>c.name===r.command);
     need(cmd?.collection&&cmd.entity===q.entity&&source.roles.every(role=>cmd.roles.includes(role)),'collection review must target the same entity and authorized roles');
     need(shape(r.input,cmd.input.map(x=>x.name))&&cmd.input.every(x=>validValue(x,r.input[x.name])),'collection review input requires exact typed fixture values');
@@ -248,6 +267,16 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       const f=e.fields[at],format=f.type==='money'?'money':f.type==='int'?'number':f.type==='bool'?'boolean':'text';
       return {alias:x.field,label:x.label,format,...(f.currency?{currency:f.currency}:{})};
     });
+    const binding=cmd.collection.lifecycle?.projection?.reviewedRecord;
+    let reviewedRecord;
+    if(binding){
+      const spec=r.reviewedRecord;
+      need(shape(spec,['label','fields'])&&text(spec.label,64)&&list(spec.fields,8)&&
+        spec.fields.length===binding.fields.length&&unique(spec.fields.map(x=>x.field))&&spec.fields.every(x=>
+          shape(x,['field','label'])&&text(x.label,64)&&binding.fields.some(f=>f.name===x.field)),
+        'collection review must render every bound record field');
+      reviewedRecord={label:spec.label,reference:binding.reference,fields:spec.fields.map(x=>({alias:x.field,label:x.label,format:'text'}))};
+    } else need(!own(r,'reviewedRecord'),'reviewed record view has no binding');
     let cancel;
     if(own(r,'cancel')){
       const labels=['button','cancelled','unavailable','uncertain'];
@@ -261,7 +290,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
       need(cmd.collection.lifecycle?.projection&&shape(link,['view','label'])&&ident(link.view)&&text(link.label,64),'invalid order history link');
       receiptLink={view:link.view,label:link.label,href:'/views/'+link.view,entity:cmd.collection.lifecycle.projection.entity,roles:source.roles};
     }
-    reviewPlan={route:'/commands/'+cmd.name,labels:r.labels,fields,id:e.fields[e.id].name,input:r.input,
+    reviewPlan={route:'/commands/'+cmd.name,labels:r.labels,fields,id:e.fields[e.id].name,input:r.input,...(reviewedRecord?{reviewedRecord}:{}),
       ...(cmd.collection.total?{currency:cmd.collection.total.currency}:{}),...(cancel?{cancel}:{}),...(receiptLink?{receiptLink}:{})};
   }
   need(own(source,'mode')?(source.mode==='read_only'&&!actionPlan&&!mediaPlan&&!reviewPlan):!!(actionPlan||mediaPlan||reviewPlan),'must render a command/media panel or explicitly be read-only');
@@ -270,7 +299,7 @@ export async function compileView(leaves,designs,query,command,legacySurface,sub
   const plan={
     schema:VIEW_PLAN,id:source.id,labels:source.labels,layout,focus:source.focus,
     collection:{route:'/queries/'+q.name,id:collection.id,title:collection.title,search:collection.search,
-      ...(collection.recordLabel?{recordLabel:collection.recordLabel}:{}),...(detailList?{detailList}:{}),
+      ...(collection.recordLabel?{recordLabel:collection.recordLabel}:{}),...(detailList?{detailList}:{}),...(detailRecord?{detailRecord}:{}),...(detailLink?{detailLink}:{}),
       size:collection.pageSize,searchLength:Math.min(128,search.field.maxLength),fields:display,detail,...watch(collection,q,collection.pageSize),...(media?{media}:{}),...(navigation?{navigation}:{}),...(predicates?{predicates}:{})},
     ...(actionPlan?{action:actionPlan}:{}),...(mediaPlan?{media:mediaPlan}:{}),...(reviewPlan?{review:reviewPlan}:{})
   };

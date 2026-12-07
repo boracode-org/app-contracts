@@ -63,6 +63,8 @@ test('generated collection executor enforces deadline winner and reserves groupe
       [['one',refs[0].sku,799],['two',refs[0].sku,999],...(refs[1]?[['three',refs[1].sku,799]]:[])];
     seed.basket_line=lines.map(([id,item_id,unit_price])=>({id,item_id,item_name:refs.find(r=>r.sku===item_id).name,unit_price,buyer_id:principals.buyer.id,store:'north',units:1}));
     const demand=refs.map(ref=>lines.filter(line=>line[1]===ref.sku).length);
+    seed.shipping_address=[{id:'ship_fixture',buyer_id:principals.buyer.id,store:'north',
+      street:'Synthetic road',city:'City',region:'Region',country:'Country'}];
     createSQLiteCommandFixture(q,c,seed,path);
     let engine=createSQLiteCommandEngine(q,c,path);
     const db=new DatabaseSync(path);
@@ -76,7 +78,7 @@ test('generated collection executor enforces deadline winner and reserves groupe
     const steps=()=>db.prepare('SELECT count(*) AS n FROM pac_q_collection_steps').get().n;
     const payment=()=>db.prepare('SELECT status FROM pac_q_collection_payment').get()?.status;
     try{
-      const review=await call('/revision',{});
+      const review=await call('/revision',{shipping_reference:'ship_fixture'});
       const order=await call('',{snapshot:review.body.snapshot,key:'checkout_request',input:{shipping_reference:'ship_fixture',payment_fixture:fixture.decline?'fixture_decline':'fixture_accept'}});
       assert.equal(order.status,202);const {id,effect}=order.body;
       const proof=()=>db.prepare('SELECT status,subtotal,_pac_revision FROM pac_q_data_checkout_order WHERE id=?').get(enc(id));

@@ -471,6 +471,130 @@
           "entity": "checkout_order"
         }
       }
+    },
+    "shipping_address": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "street": {
+          "type": "text",
+          "maxLength": 128
+        },
+        "city": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "region": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "country": {
+          "type": "text",
+          "maxLength": 64
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "street",
+            "city",
+            "region",
+            "country"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        }
+      }
+    },
+    "checkout_shipping": {
+      "id": "id",
+      "tenant": "store",
+      "fields": {
+        "id": {
+          "type": "id"
+        },
+        "store": {
+          "type": "id"
+        },
+        "order_id": {
+          "type": "id"
+        },
+        "buyer_id": {
+          "type": "id"
+        },
+        "fulfillment_desk": {
+          "type": "id"
+        },
+        "street": {
+          "type": "text",
+          "maxLength": 128
+        },
+        "city": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "region": {
+          "type": "text",
+          "maxLength": 64
+        },
+        "country": {
+          "type": "text",
+          "maxLength": 64
+        }
+      },
+      "access": {
+        "buyer": {
+          "read": [
+            "id",
+            "order_id",
+            "street",
+            "city",
+            "region",
+            "country"
+          ],
+          "where": [
+            {
+              "field": "buyer_id",
+              "actor": "id"
+            }
+          ]
+        },
+        "fulfillment_operator": {
+          "read": [
+            "id",
+            "order_id",
+            "street",
+            "city",
+            "region",
+            "country"
+          ],
+          "where": [
+            {
+              "field": "fulfillment_desk",
+              "actor": "id"
+            }
+          ]
+        }
+      },
+      "relations": {
+        "order": {
+          "using": "order_id",
+          "entity": "checkout_order"
+        }
+      }
     }
   },
   "queries": {
@@ -774,6 +898,30 @@
         "order"
       ],
       "maxPage": 100
+    },
+    "checkout_shipping": {
+      "entity": "checkout_shipping",
+      "roles": [
+        "buyer",
+        "fulfillment_operator"
+      ],
+      "select": {
+        "id": "id",
+        "street": "street",
+        "city": "city",
+        "region": "region",
+        "country": "country"
+      },
+      "filter": {
+        "id": [
+          "eq"
+        ]
+      },
+      "requireId": "id",
+      "requireVisibleRelations": [
+        "order"
+      ],
+      "maxPage": 1
     }
   }
 }

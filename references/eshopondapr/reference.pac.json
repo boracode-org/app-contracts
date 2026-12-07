@@ -5,7 +5,7 @@
   "imports": [
     {
       "path": "realtime/release-policy.json",
-      "sha256": "fa7494dd19fcb38f8cf45351eb2485ea4555c8182fcebefc9146c21c03c87689",
+      "sha256": "4b04d29097f5329da9918145c8ec6e6885aa88de663c557d3e7ba7da6e9d0dd5",
       "support": "source-evidence"
     },
     {

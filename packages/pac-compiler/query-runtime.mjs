@@ -88,6 +88,12 @@ export function bindQueryRead(source) {
          new Set(query.visibleRelations).size!==query.visibleRelations.length||
          !query.visibleRelations.every(i=>requiredRelation(plan,query.entity,i,query.roles))))
       throw Error('Invalid required relation execution plan');
+    if(own(query,'requireId')){
+      const key=query.select.find(x=>x.alias===query.requireId);
+      if(key?.relation!==null||key.index!==plan.entities[query.entity]?.id||query.maxPage!==1||
+         key.ops.length!==1||key.ops[0]!=='eq'||query.select.some(x=>x.sort||x!==key&&x.ops.length))
+        throw Error('Invalid exact-ID query execution plan');
+    }
     return [query.name,query];
   }));
   function prepare(actor, name, input = {}) {
@@ -96,6 +102,8 @@ export function bindQueryRead(source) {
     if (!query || !query.roles.includes(actor.role)) return deny();
     if (!shape(input, [], ['filters','sort','offset','limit'])) return bad();
     const filters = own(input, 'filters') ? input.filters : [];
+    if(query.requireId&&(!list(filters,1)||filters.length!==1||filters[0]?.field!==query.requireId||
+       filters[0]?.op!=='eq'||own(input,'sort')||own(input,'offset')))return bad();
     const sort = own(input, 'sort') ? input.sort : null;
     const offset = own(input, 'offset') ? input.offset : 0;
     const limit = own(input, 'limit') ? input.limit : query.maxPage;

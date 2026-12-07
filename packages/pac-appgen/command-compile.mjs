@@ -130,9 +130,9 @@ export function composeCommandProfiles(leaves,query,app,release) {
     if(!p)continue;
     need(!deferred.has(p.entity)&&!projections.has(p.entity),command.name+' conflicting projection writer');
     projections.set(p.entity,command);
-    if(p.lines){
-      need(!protectedLines.has(p.lines.entity)&&!deferred.has(p.lines.entity),command.name+' duplicate order-line authority');
-      protectedLines.add(p.lines.entity);
+    for(const child of [p.lines,p.reviewedRecord].filter(Boolean)){
+      need(!protectedLines.has(child.entity)&&!deferred.has(child.entity),command.name+' duplicate immutable projection authority');
+      protectedLines.add(child.entity);
     }
   }
   for(const index of protectedLines)need(!projections.has(index),'order-lines cannot also be a lifecycle root');
@@ -250,7 +250,12 @@ export function mergeCommandOpenAPI(apiJSON,compiled,readPlan) {
         ...(cmd.collection.total?{total:{type:'integer',minimum:0},currency:{const:cmd.collection.total.currency}}:{})};
       const failures={400:{description:'Invalid command input'},401:{description:'Missing principal'},403:{description:'Not authorized'},409:{description:'Snapshot stale or key reused'},422:{description:'Collection empty or above bound'},503:{description:'Authority unavailable'}};
       const shared={security:[{queryToken:[]}],'x-pac-roles':cmd.roles,'x-pac-collection':cmd.authority.collection};
-      api.paths[revisionPath]={post:{operationId:revisionId,...shared,requestBody:{required:true,...payload(obj({}))},responses:{200:{description:'Read-only authoritative review',...payload(obj(review))},...failures}}};
+      const record=cmd.collection.lifecycle?.projection?.reviewedRecord;
+      const revisionInput=record?{[record.reference]:properties[record.reference]}:{};
+      const preview=record?{...review,reviewedRecord:obj(Object.fromEntries(record.fields.map(f=>[
+        f.name,fieldSchema(readPlan.entities[record.source].fields[f.from])
+      ])))}:review;
+      api.paths[revisionPath]={post:{operationId:revisionId,...shared,requestBody:{required:true,...payload(obj(revisionInput))},responses:{200:{description:'Read-only authoritative review',...payload(obj(preview))},...failures}}};
       api.paths[path]={post:{operationId:cmd.name,...shared,requestBody:{required:true,...payload(obj({snapshot,key:{type:'string',pattern:'^[A-Za-z0-9_-]{8,64}$'},input:obj(properties)}))},responses:{202:{description:'Snapshot and effect committed, or exact retained receipt',...payload(obj({...review,id:idSchema,effect:obj({id:idSchema,type:{const:cmd.collection.effect.type},dueAt:{type:'integer',minimum:0}})}))},...failures}}};
       const l=cmd.collection.lifecycle;
       if(l){

@@ -136,6 +136,27 @@
     "receiptLink": {
       "view": "orders",
       "label": "View order history"
+    },
+    "reviewedRecord": {
+      "label": "Shipping address at checkout",
+      "fields": [
+        {
+          "field": "street",
+          "label": "Street"
+        },
+        {
+          "field": "city",
+          "label": "City"
+        },
+        {
+          "field": "region",
+          "label": "Region"
+        },
+        {
+          "field": "country",
+          "label": "Country"
+        }
+      ]
     }
   }
 }

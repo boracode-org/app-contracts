@@ -97,6 +97,7 @@ export async function bindQueryHost(plan,appRoles,path,source,commandPlan,config
     return true;
   }
   function authenticateHeaders(headers){
+    if(!headers.has('authorization'))return config.browserIdentity?.authenticate(headers)??null;
     const supplied=/^Bearer ([a-f0-9]{48})$/.exec(headers.get('authorization')??'')?.[1];
     if(!supplied)return null;
     const proof=Buffer.from(supplied,'hex');

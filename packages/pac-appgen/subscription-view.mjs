@@ -20,8 +20,8 @@ export function observeProjection(path,query,token,{page,status=()=>{},revoke=()
     const current=()=>!stopped&&!active.signal.aborted&&active===controller;
     try{
       const response=await fetch(path,{
-        method:'POST',cache:'no-store',credentials:'omit',signal:active.signal,
-        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        method:'POST',cache:'no-store',credentials:token==='oidc-session'?'same-origin':'omit',signal:active.signal,
+        headers:{...(token==='oidc-session'?{}:{Authorization:'Bearer '+token}),'Content-Type':'application/json'},
         body:JSON.stringify({query,...(cursor?{cursor}:{})})
       });
       if(!current())return;

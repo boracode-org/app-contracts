@@ -53,3 +53,18 @@ predicates in every initial, paged, or live request, alongside interactive
 search and facets. This filters the view, not the actor's permissions.
 Enforce row visibility and write authority in the query/command contracts
 independently of these predicates.
+
+### Direct record links
+
+A read-only view can opt into a copyable detail link with
+`collection.detailLink: {open, back, missing}`. The compiler requires an
+equality filter on the collection query's typed primary ID. The generated
+localhost host serves the same static shell at `/record/<id>` for its primary
+view or `/views/<view>/record/<id>` for a secondary view. The browser requires
+sign-in, then issues one exact-ID query through the existing authoritative
+read policy instead of scanning history. Fixed collection predicates also
+apply; view-level search and pagination do not. No child detail query runs
+unless that parent query authorizes an exact match. Missing and out-of-scope
+records have one buyer-facing not-found state. The shell itself contains no
+record data or credentials, and supports the current synthetic workspace
+key, not production OIDC.

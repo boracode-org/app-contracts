@@ -363,7 +363,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       return response;
     });
   }
-  function collectionReview(actor,entity,cmd) {
+  function collectionReview(actor,entity,cmd,reference) {
     const c=cmd.collection,columns=entity.fields.map(f=>quote(f.name));
     const keySQL=columns[entity.tenant]+' = ? AND '+columns[entity.id]+' = ?';
     const tenant=toStore(genericId,actor.tenant), owner=toStore(genericId,actor.id);
@@ -383,8 +383,17 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const items=rows.map(row=>Object.fromEntries(cmd.project.map(i=>[entity.fields[i].name,row.before[i]])));
     const total=c.total?rows.reduce((sum,row)=>sum+BigInt(row.before[c.total.quantity])*BigInt(row.before[c.total.unit]),0n):null;
     if(total!==null&&total>BigInt(MAX_REVISION))return err('COMMAND_CONSTRAINT');
-    const snapshot=sha(JSON.stringify([cmd.name,actor.tenant,actor.id,rows.map(r=>[r.before[entity.id],r.revision]),items]));
-    return {ok:true,rows,view:{ok:true,snapshot,items,...(total===null?{}:{total:Number(total),currency:c.total.currency})}};
+    const binding=c.lifecycle?.projection?.reviewedRecord;
+    let record;
+    if(binding){
+      const source=readPlan.entities[binding.source];
+      const row=scopedRow(actor,source,{owner:binding.sourceOwner},reference);
+      if(!row)return denied();
+      record={id:reference,rev:row.revision,values:Object.fromEntries(binding.fields.map(f=>[f.name,row.before[f.from]]))};
+    }
+    const snapshot=sha(JSON.stringify([cmd.name,actor.tenant,actor.id,rows.map(r=>[r.before[entity.id],r.revision]),items,
+      ...(record?[record]:[])]));
+    return {ok:true,rows,record,view:{ok:true,snapshot,items,...(total===null?{}:{total:Number(total),currency:c.total.currency})}};
   }
   function insertOrder(projection,actor,id,state,total) {
     const entity=readPlan.entities[projection.entity];
@@ -411,6 +420,16 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       stmt.run(...values);
     }
   }
+  function insertReviewedRecord(p,actor,id,record) {
+    const r=p.reviewedRecord, e=readPlan.entities[r.entity], values=[];
+    for(const [i,value] of [[e.id,id],[e.tenant,actor.tenant],[r.parent,id],[r.buyer,actor.id],[r.desk,p.assignment],
+      ...r.fields.map(f=>[f.at,record.values[f.name]])]){
+      if(!validValue(e.fields[i],value))throw Error('Reviewed snapshot does not fit typed projection');
+      values[i]=toStore(e.fields[i],value);
+    }
+    const columns=e.fields.map(f=>quote(f.name));
+    db.prepare('INSERT INTO '+table(e)+' ('+columns.join(',')+') VALUES ('+columns.map(()=>'?').join(',')+')').run(...values);
+  }
   function projectOrder(projection,tenant,id,from,to) {
     if(!projection)return;
     const entity=readPlan.entities[projection.entity], field=entity.fields[projection.status], c=quote(field.name);
@@ -431,7 +450,8 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
       const retained=prior(keys,digest);
       if(retained)return retained;
       if(payment&&!own(payment.fixtures,input.input[payment.input]))return err('COMMAND_INPUT');
-      const reviewed=collectionReview(actor,entity,cmd);
+      const binding=cmd.collection.lifecycle?.projection?.reviewedRecord;
+      const reviewed=collectionReview(actor,entity,cmd,binding?input.input[binding.reference]:undefined);
       if(!reviewed.ok)return reviewed;
       if(reviewed.view.snapshot!==input.snapshot)return err('COMMAND_STALE');
       if(!reviewed.rows.length||reviewed.rows.some(r=>r.revision===MAX_REVISION))return err('COMMAND_CONSTRAINT');
@@ -448,6 +468,7 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
         if(l.projection){
           insertOrder(l.projection,actor,id,l.submit.to,reviewed.view.total);
           if(l.projection.lines)insertOrderLines(l,actor,id,reviewed.view.items);
+          if(l.projection.reviewedRecord)insertReviewedRecord(l.projection,actor,id,reviewed.record);
         }
       }
       const next=toStore(entity.fields[cmd.collection.active.at],cmd.collection.consume);
@@ -553,9 +574,11 @@ export function createSQLiteCommandEngine(readSource,commandSource,path) {
     const auth=authority(actor,name);
     if(!auth)return denied();
     if(auth.cmd.collection){
-      if(!shape(input,[]))return err('COMMAND_INPUT');
-      const r=transact(false,()=>collectionReview(actor,auth.entity,auth.cmd));
-      return r.view??r;
+      const binding=auth.cmd.collection.lifecycle?.projection?.reviewedRecord;
+      if(!shape(input,binding?[binding.reference]:[])||
+        binding&&!validValue(genericId,input[binding.reference]))return err('COMMAND_INPUT');
+      const r=transact(false,()=>collectionReview(actor,auth.entity,auth.cmd,binding?input[binding.reference]:undefined));
+      return r.record?{...r.view,reviewedRecord:r.record.values}:r.view??r;
     }
     if(auth.cmd.atomic||auth.cmd.creation)return atomicRevision(actor,auth.cmd,input);
     if(!shape(input,['id'])||!validValue(genericId,input.id))return err('COMMAND_INPUT');

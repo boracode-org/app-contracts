@@ -33,6 +33,7 @@
           [
             "object",
             ["array","query",["get","row"]],
+            ["array","exactId",["get","input","exactId"]],
             [
               "array",
               "filters",
@@ -484,6 +485,7 @@
                                   [
                                     "array",
                                     "schema",
+                                    ["if",["get","row","exactId"],["object",["array","type","object"],["array","additionalProperties",false],["array","required",["array","filters"]],["array","properties",["object",["array","limit",["object",["array","const",1]]],["array","filters",["object",["array","type","array"],["array","minItems",1],["array","maxItems",1],["array","items",["object",["array","oneOf",["get","row","filters"]]]]]]]]],
                                     [
                                       "object",
                                       ["array","type","object"],
@@ -549,7 +551,7 @@
                                         ]
                                       ],
                                       ["array","required",["array"]]
-                                    ]
+                                    ]]
                                   ]
                                 ]
                               ]

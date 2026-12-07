@@ -95,7 +95,7 @@ export function compileCollectionCommand(name,cmd,query,app,path){
     let projection;
     if(own(l,'projection')){
       const p=l.projection;
-      need(payment&&total&&shape(p,['entity','owner','state','amount','display','assignment','finalize'],['lines'])&&
+      need(payment&&total&&shape(p,['entity','owner','state','amount','display','assignment','finalize'],['lines','reviewedRecord'])&&
         shape(p.assignment,['field','id']),'typed order projection');
       const index=query.entities.findIndex(x=>x.name===p.entity), dest=query.entities[index];
       need(dest&&index!==entity&&index!==stock&&dest.fields.length===7&&!dest.relations.length,'dedicated typed order entity');
@@ -142,7 +142,43 @@ export function compileCollectionCommand(name,cmd,query,app,path){
         });
         lines={entity:target,parent,owner:ownerAt,assigned:deskAt,fields,limit:c.limit};
       }
-      projection={entity:index,owner,status,amount,display,assigned,assignment:p.assignment.id,final,...(lines?{lines}:{})};
+      let reviewedRecord;
+      if(own(p,'reviewedRecord')){
+        const r=p.reviewedRecord;
+        need(shape(r,['reference','source','sourceOwner','entity','order','owner','assigned','fields'])&&
+          input.some(f=>f.name===r.reference&&f.type==='id')&&r.reference!==payment.input&&object(r.fields)&&
+          entries(r.fields).length>=1&&entries(r.fields).length<=8,'reviewed record shape');
+        const source=query.entities.findIndex(x=>x.name===r.source), dest=query.entities.findIndex(x=>x.name===r.entity);
+        const src=query.entities[source], dst=query.entities[dest];
+        need(src&&dst&&new Set([source,dest,entity,index,stock,...(lines?[lines.entity]:[])]).size===(lines?6:5)&&
+          src.relations.length===0&&dst.fields.length===5+entries(r.fields).length,'dedicated review source and snapshot');
+        const sourceOwner=src.fields.findIndex(f=>f.name===r.sourceOwner);
+        const slot=f=>dst.fields.findIndex(x=>x.name===f);
+        const parent=slot(r.order), buyer=slot(r.owner), desk=slot(r.assigned);
+        const locked=[dst.id,dst.tenant,parent,buyer,desk];
+        const relation=dst.relations.findIndex(x=>x.using===parent&&x.entity===index);
+        const scoped=(e,role,at)=>own(e.access,role)&&e.access[role].where.some(g=>g.index===at&&g.actor);
+        need(src.fields[sourceOwner]?.type==='id'&&![src.id,src.tenant].includes(sourceOwner)&&roles.every(role=>scoped(src,role,sourceOwner))&&
+          Object.keys(src.access).every(role=>roles.includes(role))&&
+          query.queries.every(q=>q.entity!==source)&&query.entities.every(e=>!e.relations.some(rel=>rel.entity===source)),
+          'review source must be owner scoped and unavailable outside review');
+        need(new Set(locked).size===5&&locked.every(i=>dst.fields[i]?.type==='id')&&relation>=0&&dst.relations.length===1&&
+          roles.every(role=>scoped(dst,role,buyer))&&final.roles.every(role=>scoped(dst,role,desk))&&
+          Object.keys(dst.access).every(role=>roles.includes(role)||final.roles.includes(role))&&
+          query.entities.every(x=>!x.relations.some(rel=>rel.entity===dest)),'snapshot must bind both parent and principal');
+        const paths=query.queries.filter(q=>q.entity===dest);
+        need(paths.length&&paths.every(q=>q.requireId&&q.visibleRelations?.includes(relation)&&
+          q.select.every(f=>f.relation===null)),'snapshot must only be directly accessible by exact order ID');
+        const fields=entries(r.fields).map(name=>{
+          const at=slot(name), from=src.fields.findIndex(f=>f.name===r.fields[name]);
+          need(!locked.includes(at)&&![src.id,src.tenant,sourceOwner].includes(from)&&src.fields[from]?.type==='text'&&
+            dst.fields[at]?.type==='text'&&dst.fields[at].maxLength>=src.fields[from].maxLength&&
+            roles.every(role=>src.access[role].read.includes(from)),'snapshot must preserve authorized typed text');
+          return {name,at,from};
+        });
+        reviewedRecord={reference:r.reference,source,sourceOwner,entity:dest,parent,buyer,desk,fields};
+      }
+      projection={entity:index,owner,status,amount,display,assigned,assignment:p.assignment.id,final,...(lines?{lines}:{}),...(reviewedRecord?{reviewedRecord}:{})};
     }
     lifecycle={submit,cancel,expire,accept,reject,stock,key:l.reserve.key,quantity:l.reserve.quantity,available,
       ...(dispatch?{dispatch}:{}),...(payment?{payment}:{}),...(projection?{projection}:{})};

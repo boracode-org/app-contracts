@@ -1,4 +1,5 @@
 {
+  "browserIdentity": "loopback_oidc_v1",
   "profile": "synthetic_only",
   "agentExecution": "off",
   "effects": {
@@ -253,6 +254,21 @@
               "item_name": "item_name",
               "units": "units",
               "unit_price": "unit_price"
+            }
+          },
+          "reviewedRecord": {
+            "reference": "shipping_reference",
+            "source": "shipping_address",
+            "sourceOwner": "buyer_id",
+            "entity": "checkout_shipping",
+            "order": "order_id",
+            "owner": "buyer_id",
+            "assigned": "fulfillment_desk",
+            "fields": {
+              "street": "street",
+              "city": "city",
+              "region": "region",
+              "country": "country"
             }
           }
         }

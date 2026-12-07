@@ -91,7 +91,7 @@ export function compileQueryProfile(source) {
   const queries = sorted(source.queries).map(name => {
     const query = source.queries[name];
     const path = '$.queries.' + name;
-    requiredKeys(query,['entity','roles','select','maxPage'],path,['filter','sort','order','requireVisibleRelations']);
+    requiredKeys(query,['entity','roles','select','maxPage'],path,['filter','sort','order','requireVisibleRelations','requireId']);
     const entity = entityNames.indexOf(query.entity);
     need(entity >= 0,'UNKNOWN_ENTITY',path+'.entity');
     const base = entities[entity];
@@ -140,7 +140,15 @@ export function compileQueryProfile(source) {
       need(visibleRelations.every(i=>requiredRelation({entities},entity,i,roles)),
         'REQUIRED_RELATION_AUTHORITY',p);
     }
+    let requireId;
+    if(own(query,'requireId')){
+      requireId=query.requireId;
+      const key=select.find(x=>x.alias===requireId);
+      need(key?.relation===null&&key.index===base.id&&key.ops.length===1&&key.ops[0]==='eq'&&
+        query.maxPage===1&&select.every(x=>!x.sort&&(x===key||!x.ops.length)), 'EXACT_ID_REQUIRED',path+'.requireId');
+    }
     return {name,entity,roles,select,order:orderPlan,maxPage:query.maxPage,
+      ...(requireId?{requireId}:{}),
       ...(visibleRelations?{visibleRelations}:{})};
   });
   return {schema:PLAN_VERSION,id:source.id,entities,queries};

@@ -41,7 +41,19 @@ test('Studio, Jellyfin and eShop use ordinary composition without query authoriz
  for(const p of ['references/pac-studio/app.pac.json','references/jellyfin/app.pac.json','references/eshopondapr/realtime/app.pac.json']){
   const {app,queryProfiles:leaves}=await compose(fileURLToPath(new URL(p,repo)));
   assert(Array.isArray(leaves));
-  for(const {source} of leaves)assert.deepEqual(compileQueryArtifacts(source),oracle(source));
+  for(const {source} of leaves){
+   const previous=oracle(source), current=compileQueryArtifacts(source);
+   assert.deepEqual(current.plan,previous.plan);
+   const now=JSON.parse(current.artifacts['query-openapi.json']), old=JSON.parse(previous.artifacts['query-openapi.json']);
+   for(const q of current.plan.queries.filter(q=>q.requireId)){
+    const route='/queries/'+q.name, schema=now.paths[route].post.requestBody.content['application/json'].schema;
+    assert.deepEqual(schema.required,['filters']);
+    assert.equal(schema.properties.filters.minItems,1);assert.equal(schema.properties.filters.maxItems,1);
+    assert.deepEqual(Object.keys(schema.properties).sort(),['filters','limit']);
+    old.paths[route]=now.paths[route];
+   }
+   assert.deepEqual(now,old);
+  }
   const composed=composeQueryProfiles(leaves,app);
   if(leaves.length)assert(composed?.plan?.queries.length>0);
  }
@@ -54,8 +66,8 @@ test('authored response wording changes only query OpenAPI and malformed target 
  const names=['query-operation.json'];
  const render=p=>createTargetRenderer(p,'pac.query-operation-compiler/v1',names);
  const query=compileQueryProfile(inputs[0]).queries[0];
- const a=JSON.parse(render(policy.operation)({query,none:null})[names[0]]);
- const b=JSON.parse(render(changed)({query,none:null})[names[0]]);
+ const a=JSON.parse(render(policy.operation)({query,exactId:false,none:null})[names[0]]);
+ const b=JSON.parse(render(changed)({query,exactId:false,none:null})[names[0]]);
  const route='/queries/'+query.name;
  assert.equal(b[route].post.responses['200'].description,'Query result after authentication');
  b[route].post.responses['200'].description='Authorized result page';

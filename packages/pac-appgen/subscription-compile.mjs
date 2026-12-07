@@ -19,7 +19,7 @@ export function compileSubscriptions(sources,query) {
       need(shape(spec,['query','roles','maxPage','replayWindow'])&&Array.isArray(spec.roles)&&
         new Set(spec.roles).size===spec.roles.length&&spec.roles.length>0,path+' watch shape');
       const q=query.plan.queries.find(q=>q.name===spec.query);
-      need(q&&spec.roles.every(r=>q.roles.includes(r)),path+' query or authorized roles');
+      need(q&&!q.requireId&&spec.roles.every(r=>q.roles.includes(r)),path+' query or authorized roles');
       need(Number.isInteger(spec.maxPage)&&spec.maxPage>=1&&spec.maxPage<=q.maxPage&&
         Number.isInteger(spec.replayWindow)&&spec.replayWindow>=1&&spec.replayWindow<=4096,path+' snapshot/replay bounds');
       const entity=query.plan.entities[q.entity];

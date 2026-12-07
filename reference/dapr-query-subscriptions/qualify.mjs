@@ -5,7 +5,9 @@ import {readFileSync,writeFileSync,mkdirSync,mkdtempSync} from 'node:fs';
 import {createServer} from 'node:net';
 import {join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {verifyLastSkuRace} from '../../references/eshopondapr/realtime/verify-last-sku-race.mjs';
 import {DatabaseSync} from 'node:sqlite';
+import {copyBuyerOrderLink,verifyBuyerOrderDeepLink} from '../../references/eshopondapr/realtime/verify-buyer-order-deep-link.mjs';
 
 const repo=fileURLToPath(new URL('../../',import.meta.url));
 const read=path=>JSON.parse(readFileSync(path));
@@ -284,8 +286,8 @@ async function checkoutRun(f){
     const response=await post(f,'/commands/basket_add_line',buyer,{records:{item:{id:sku,revision}},key,input:{quantity:1}});
     assert.equal(response.status,200,JSON.stringify(response.body));return response.body.records.created.id;
   };
-  const counts=()=>['pac_q_collection_results','pac_q_collection_outbox','pac_q_decisions'].map(t=>db.prepare('SELECT count(*) n FROM '+t).get().n);
-  const read=async who=>(await post(f,route+'/revision',who,{})).body;
+  const counts=()=>['pac_q_collection_results','pac_q_collection_outbox','pac_q_decisions','pac_q_command_receipts','pac_q_data_checkout_shipping'].map(t=>db.prepare('SELECT count(*) n FROM '+t).get().n);
+  const read=async who=>(await post(f,route+'/revision',who,{shipping_reference:'fixture_shipping'})).body;
   let context;
   try{
     price(799,target._pac_revision,target._pac_revision+1);
@@ -296,6 +298,17 @@ async function checkoutRun(f){
     assert.equal(before.total,1798);assert.equal(before.items.length,2);
     assert.deepEqual(before.items.map(i=>[i.unit_price,i.item_name]).sort((a,b)=>a[0]-b[0]),[[799,'Alpine Trail Cap'],[999,'Alpine Trail Cap revised']]);
     assert.equal((await read(other)).items.length,0);
+    const addressUpdate=db.prepare('UPDATE pac_q_data_shipping_address SET street=?,_pac_revision=_pac_revision+1 WHERE id=? AND store=?');
+    const setAddress=value=>assert.equal(addressUpdate.run(enc(value),enc('fixture_shipping'),tenant).changes,1);
+    setAddress('PAC-ADDRESS-ONLY-B');
+    const stale=await post(f,route,buyer,{snapshot:before.snapshot,key:'address_stale_review',
+       input:{shipping_reference:'fixture_shipping',payment_fixture:'fixture_accept'}});
+    assert.equal(stale.status,409);
+    assert.deepEqual(counts(),beforeCounts);
+    assert.deepEqual((await read(buyer)).items,before.items);
+    assert.equal((await read(buyer)).reviewedRecord.street,'PAC-ADDRESS-ONLY-B');
+    setAddress('PAC-ADDRESS-ONLY-A');
+    const refreshed=await read(buyer);
     context=await page(f,buyer,'/views/basket','Open my basket',390);
     const ui=context.p.getByRole('region',{name:'Checkout',exact:true}), seen=[];
     let interceptedReceipt;
@@ -310,17 +323,21 @@ async function checkoutRun(f){
     });
     await keypress(ui.getByRole('button',{name:'Review full basket'}),context.p);
     await ui.getByText('Reviewed total: $17.98',{exact:true}).waitFor();
+    await ui.getByRole('region',{name:'Shipping address at checkout'}).getByText('PAC-ADDRESS-ONLY-A',{exact:true}).waitFor();
     await keypress(ui.getByRole('button',{name:'Submit reviewed basket'}),context.p);
     const retry=ui.getByRole('button',{name:'Retry same checkout'});
     await retry.waitFor();
-    assert.deepEqual(await read(buyer),before);
+    assert.deepEqual(await read(buyer),refreshed);
     assert.deepEqual(counts(),beforeCounts);
     await until(()=>retry.isEnabled()); await keypress(retry,context.p);
     await until(()=>interceptedReceipt);
     await ui.getByRole('alert').waitFor();
     assert.equal((await read(buyer)).items.length,0);
-    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
-    await stop(f.child);await host(f);
+    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2],beforeCounts[3]+1,beforeCounts[4]+1]);
+    await stop(f.child);
+    setAddress('PAC-ADDRESS-ONLY-B');
+    await host(f);
+    assert.equal((await post(f,'/queries/checkout_shipping',buyer,{filters:[{field:'id',op:'eq',value:interceptedReceipt.id}]})).body.items[0].street,'PAC-ADDRESS-ONLY-A');
     price(3999,target._pac_revision+2,target._pac_revision+3,'New current catalog label');
     const newer=await add(target._pac_revision+3,'checkout_newer_basket');
     const received=context.p.waitForResponse(r=>r.url()===f.base+route&&r.status()===202);
@@ -332,7 +349,7 @@ async function checkoutRun(f){
     assert.deepEqual((await read(buyer)).items.map(x=>x.id),[newer]);
     assert.equal((await read(other)).items.length,0);
     assert.equal(db.prepare('SELECT on_hand FROM pac_q_data_product WHERE store=? AND sku=?').get(tenant,target.sku).on_hand,target.on_hand);
-    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2]]);
+    assert.deepEqual(counts(),[beforeCounts[0]+1,beforeCounts[1]+1,beforeCounts[2],beforeCounts[3]+2,beforeCounts[4]+1]);
     await screen(context.p,'eshop-checkout-submitted-390.png');
     const cancel=ui.getByRole('button',{name:'Cancel submitted order',exact:true});
     const payload={id:interceptedReceipt.id,decision:'buyer_cancel'};
@@ -392,10 +409,10 @@ async function automaticCheckoutRun(f){
       for(const [i,[item,name,price]] of lines.entries())
         db.prepare('INSERT INTO pac_q_data_basket_line (id,buyer_id,store,item_id,item_name,units,unit_price) VALUES (?,?,?,?,?,?,?)')
           .run(enc('automatic_'+label+i),enc(buyer.id),tenant,item,enc(name),1,price);
-      const reviewed=await post(f,route+'/revision',buyer,{});
+      const reviewed=await post(f,route+'/revision',buyer,{shipping_reference:'dispatch_shipping'});
       assert.equal(reviewed.body.total,label==='paid'?3198:1798);
       const checkout=await post(f,route,buyer,{snapshot:reviewed.body.snapshot,key:'auto_checkout_'+label,
-        input:{shipping_reference:'fixture_shipping',payment_fixture:paymentFixture}});
+        input:{shipping_reference:'dispatch_shipping',payment_fixture:paymentFixture}});
       assert.equal(checkout.status,202);
       sessions.push(checkout.body.id);
       if(label==='cancelled')assert.equal((await post(f,route+'/resolve',buyer,{id:checkout.body.id,decision:'buyer_cancel'})).status,200);
@@ -443,6 +460,18 @@ async function automaticCheckoutRun(f){
     const command='/commands/ship_checkout_order';
     const fetchOrder=(who,id,query='checkout_history')=>post(f,'/queries/'+query,who,{filters:[{field:'id',op:'eq',value:id}],limit:1});
     const ownOrder=await fetchOrder(buyer,paid);
+    for(const who of [buyer,desk]){
+      const record=await fetchOrder(who,paid,'checkout_shipping');
+      assert.equal(record.status,200);assert.equal(record.body.items[0].street,'PAC-ADDRESS-ONLY-A');
+      assert.equal((await post(f,'/queries/checkout_shipping',who,{})).status,400);
+    }
+    for(const who of [otherBuyer,f.users[11],unassigned,wrongTenant])
+      assert.deepEqual((await fetchOrder(who,paid,'checkout_shipping')).body.items,[]);
+    assert.doesNotMatch(JSON.stringify(ownOrder.body),/PAC-ADDRESS-ONLY/);
+    const stream=await openWatch(f,'checkout_history_live',buyer,{limit:8});
+    const streamBase=await stream.first();
+    assert.doesNotMatch(JSON.stringify(streamBase),/PAC-ADDRESS-ONLY/);
+    await stream.close();
     assert.deepEqual(ownOrder.body.items,[{code:paid,id:paid,status:'paid',subtotal:3198}]);
     assert.deepEqual((await fetchOrder(otherBuyer,paid)).body.items,[]);
     assert.deepEqual((await fetchOrder(f.users[11],paid)).body.items,[]);
@@ -469,6 +498,7 @@ async function automaticCheckoutRun(f){
     }
     const shopper=await page(f,buyer,'/views/orders','Open my orders',390);
     const worker=await page(f,desk,'/views/checkout_fulfillment','Open checkout desk',1365);
+    let coldBuyerOrderLink;
     try{
       const shopperRow=row(shopper,paid), operatorRow=row(worker,paid);
       await shopperRow.getByText('Paid',{exact:true}).waitFor();
@@ -479,6 +509,9 @@ async function automaticCheckoutRun(f){
       await keypress(operatorRow.getByRole('button',{name:'Inspect '+paid}),worker.p);
       await keypress(shopperRow.getByRole('button',{name:'Inspect '+paid}),shopper.p);
       for(const ui of [shopper,worker]){
+        const address=ui.p.getByRole('region',{name:'Shipping address at checkout',exact:true});
+        await address.getByText('PAC-ADDRESS-ONLY-A',{exact:true}).waitFor();
+        assert.equal(await address.getByText('PAC-ADDRESS-ONLY-B',{exact:true}).count(),0);
         const detail=ui.p.getByRole('region',{name:'Items at checkout',exact:true});
         await detail.getByText('$10.99',{exact:true}).waitFor();
         await detail.getByText('$11.99',{exact:true}).waitFor();
@@ -498,7 +531,15 @@ async function automaticCheckoutRun(f){
       const canonical=()=>db.prepare('SELECT state FROM pac_q_collection_state WHERE id=?').get(paid).state;
       assert.equal(canonical(),'shipped');
       assert.equal(receipts.get(paid).n,4);
+      const copiedOrderUrl=await copyBuyerOrderLink(shopper.p,paid);
       await stop(f.child);await host(f);
+      const resumed=await openWatch(f,'checkout_history_live',buyer,{limit:8},streamBase.id);
+      const catchup=await resumed.first();
+      assert.match(JSON.stringify(catchup),/shipped/);
+      assert.doesNotMatch(JSON.stringify(resumed.frames),/PAC-ADDRESS-ONLY/);
+      await resumed.close();
+      coldBuyerOrderLink=await verifyBuyerOrderDeepLink({browser,base:f.base,copiedOrderUrl,orderId:paid,buyer,
+        sameTenantOtherBuyer:otherBuyer,otherTenantSameBuyer:f.users[11]});
       const replay=await post(f,command,desk,body);
       assert.equal(replay.status,200);assert.equal(replay.body.record.status,'shipped');assert.equal(receipts.get(paid).n,4);
       await shopper.p.reload({waitUntil:'domcontentloaded'});
@@ -516,7 +557,7 @@ async function automaticCheckoutRun(f){
       resumedAcrossTwoGeneratedHostStarts:true,perOrderTransitionsBeforeFulfillment:[1,2,3,3],duplicateHintsDidNotRepeatHoldsOrPayment:true,
       cancelledAndShortOrdersNeverEnteredPayment:true,syntheticDeclineRestoredStock:true,realPayment:false,
       fulfilled:{sameCanonicalSubmittedId:true,paidOnly:true,wrongBuyerTenantDeskDenied:true,staleWriteRejected:true,
-        buyerSawShippedLiveAndAfterRestart:true,shipmentReplayDidNotDuplicate:true,visibleReviewedTotalMinor:3198,immutableLinesAfterCatalogDrift:true,buyerAndStaffViewsMatch:true,scopedLineReads:true,lineRecordsStableAcrossRestart:true}};
+        buyerSawShippedLiveAndAfterRestart:true,shipmentReplayDidNotDuplicate:true,visibleReviewedTotalMinor:3198,immutableLinesAfterCatalogDrift:true,buyerAndStaffViewsMatch:true,scopedLineReads:true,lineRecordsStableAcrossRestart:true,reviewedAddressInBuyerAndStaffDetail:true,addressExcludedFromProjectionAndReplay:true,coldBuyerOrderLink}};
   }finally{db.close();}
 }
 async function shopRun(f){
@@ -705,16 +746,32 @@ async function appointmentRun(f){
 try{
   evidence.browser.chromium=browser.version();evidence.profile=mode;
   await startDapr();
-  const shop=compile('shop'),app=compile('appointment');await init(shop);await init(app);
-  assert.deepEqual(evidence.contracts.shop.compiled,evidence.contracts.appointment.compiled);
-  evidence.compiledImplementationsIdentical=true;
-  await host(shop);await host(app);
-  evidence.browser.basket=await basketRun(shop);
-  evidence.browser.shop=await shopRun(shop);
-  evidence.browser.checkout=await checkoutRun(shop);
-  if(mode==='dapr')evidence.checkoutDispatch=await automaticCheckoutRun(shop);
-  evidence.browser.appointment=await appointmentRun(app);
-  capture(mode+'-qualification.json',evidence);
+  const raceOnly=process.env.PAC_REALTIME_STOCK_RACE_ONLY==='1';
+  const shop=compile('shop');
+  if(!raceOnly){
+    const app=compile('appointment');await init(shop);await init(app);
+    assert.deepEqual(evidence.contracts.shop.compiled,evidence.contracts.appointment.compiled);
+    evidence.compiledImplementationsIdentical=true;
+    await host(shop);await host(app);
+    evidence.browser.basket=await basketRun(shop);
+    evidence.browser.shop=await shopRun(shop);
+    evidence.browser.checkout=await checkoutRun(shop);
+    if(mode==='dapr')evidence.checkoutDispatch=await automaticCheckoutRun(shop);
+    evidence.browser.appointment=await appointmentRun(app);
+    if(mode==='dapr')await Promise.all([shop.child,app.child].map(stop));
+  } else assert.equal(mode,'dapr','stock-race-only requires Dapr');
+  if(mode==='dapr'){
+    const race={...shop,workerBindings:undefined,store:join(work,'stock-race.sqlite'),revocations:join(work,'stock-race.revoked.json')};
+    await init(race);await host(race);
+    const peerPort=await port(),peer={...race,kind:'stock-race-peer',port:peerPort,base:'http://127.0.0.1:'+peerPort};
+    try{
+      await host(peer);
+      evidence.lastSkuRace=await verifyLastSkuRace({f:race,peer,post,stop,host});
+      capture('checkout-stock-race-qualification.json',evidence.lastSkuRace);
+    }
+    finally{await Promise.all([race.child,peer.child].map(stop));}
+  }
+  if(!raceOnly)capture(mode+'-qualification.json',evidence);
   console.log(JSON.stringify(evidence,null,2));
 }catch(error){
   if(dapr)console.error(dapr.readLog());

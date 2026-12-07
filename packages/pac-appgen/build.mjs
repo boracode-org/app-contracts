@@ -49,6 +49,9 @@ if(new Set(allView.map(x=>x.plan.id)).size!==allView.length||allView.length>8||
    new Set(allView.map(x=>x.provenance.design.path)).size!==(composition.designs?.length??0))
  throw Error('Duplicate view IDs, view limit, or unused DESIGN.md import')
 const [view,...additionalViews]=allView
+const browserIdentity=policy.browserIdentity
+if(browserIdentity!==undefined&&(browserIdentity!=='loopback_oidc_v1'||!view||!query))
+ throw Error('Invalid synthetic browser identity binding')
 for(const source of allView){
  const link=source.plan.review?.receiptLink
  if(!link)continue
@@ -92,7 +95,7 @@ if(subscriptions)for(const name of ['subscription-host.mjs','subscription-sqlite
 if(command)await copyFile(join(here,'command-sqlite.mjs'),join(out,'command-sqlite.mjs'))
 if(query){
  for(const name of ['query-runtime.mjs','query-http.mjs'])await copyFile(join(here,'../pac-compiler',name),join(out,name))
- for(const name of ['query-sqlite.mjs','query-host.mjs'])await copyFile(join(here,name),join(out,name))
+ for(const name of ['query-sqlite.mjs','query-host.mjs',...(browserIdentity?['browser-identity.mjs']:[])])await copyFile(join(here,name),join(out,name))
 }
 await writeFile(join(out,'policy-receipt.json'),JSON.stringify({...security,orderEffects,...(command?{commandEffects:Object.fromEntries(command.plan.commands.map(c=>[c.name,c.authority]))}:{})},null,2)+'\n')
 for(const [name,value] of Object.entries({...artifacts,...formalArtifacts(plan)}))await writeFile(join(out,name),value)
@@ -156,4 +159,4 @@ for(const [id,role] of ${JSON.stringify(roleChecks)})test('role denied: '+role+'
  assert.equal(app.dispatch({id:role,role},id,{key:'fixture_000',revision:0,input:{}}).code,'ROLE_DENIED');
  assert.deepEqual(app.read(),before);
 });\n`)
-await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),...(additionalViews.length?{additionalViews:additionalViews.map(v=>({id:v.plan.id,...v.manifest}))}:{}),...(subscriptions?{subscriptionProfile:subscriptions.manifest}:{}),...(media?{mediaProfile:media.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs']):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(media?['media-plan.json','media-host.mjs','media-storage.mjs','media-ffmpeg.mjs']:[]),...(subscriptions?['subscription-plan.json','subscription-host.mjs','subscription-sqlite.mjs']:[]),...additionalViews.flatMap(v=>[v.plan.id+'.html',...Object.keys(v.files).map(f=>v.plan.id+'.'+f)]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')
+await writeFile(join(out,'artifact-manifest.json'),JSON.stringify({app:plan.machine.id,sourceSchema:input.schema,services:Object.keys(plan.services),actions:Object.keys(plan.actions),composition:composition.provenance,productSurface:!!surface,...(browserIdentity?{browserIdentity}:{}),...(query?{queryProfile:query.manifest}:{}),...(command?{commandProfile:command.manifest}:{}),...(view?{viewProfile:view.manifest}:{}),...(additionalViews.length?{additionalViews:additionalViews.map(v=>({id:v.plan.id,...v.manifest}))}:{}),...(subscriptions?{subscriptionProfile:subscriptions.manifest}:{}),...(media?{mediaProfile:media.manifest}:{}),outputs:['app.js','app.generated.json','server.mjs','app.test.mjs','machine.test.mjs','openapi.json','mcp-tools.json','events.json','PacModel.tla','PacAppModel.tla','policy-receipt.json',...(query?Object.keys(query.artifacts).concat(['query-runtime.mjs','query-http.mjs','query-sqlite.mjs','query-host.mjs',...(browserIdentity?['browser-identity.mjs']:[])]):[]),...(command?Object.keys(command.artifacts).concat(['command-sqlite.mjs']):[]),...(media?['media-plan.json','media-host.mjs','media-storage.mjs','media-ffmpeg.mjs']:[]),...(subscriptions?['subscription-plan.json','subscription-host.mjs','subscription-sqlite.mjs']:[]),...additionalViews.flatMap(v=>[v.plan.id+'.html',...Object.keys(v.files).map(f=>v.plan.id+'.'+f)]),...(view?Object.keys(view.files).concat(['index.html','pac-view.js','pac-view.css']):[])]},null,2)+'\n')
